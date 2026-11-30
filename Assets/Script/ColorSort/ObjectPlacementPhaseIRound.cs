@@ -72,6 +72,11 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
 
     ObjectPlacementPhaseSettings settings;
     int activePhase = 1;
+
+    // Super-Guided lesson shell (one teaching item at a time).
+    bool guidedLessonShell;
+    bool guidedTutorialItemLive;
+    bool guidedLastTutorialCorrect;
     bool countingDown;
     bool running;
     bool setOpen;
@@ -115,7 +120,8 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
 
     static void TryCreate(Scene scene)
     {
-        if (!scene.IsValid() || !ModuleScenes.IsColorSort(scene.name) || ModuleScenes.IsGuided(scene.name))
+        // Guided Object Placement uses the same Color Sort scene (SelectedMode = Guided).
+        if (!scene.IsValid() || !ModuleScenes.IsColorSort(scene.name))
             return;
 
         if (Object.FindAnyObjectByType<ObjectPlacementStation>() == null)
@@ -135,12 +141,6 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
 
     void Awake()
     {
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
-        {
-            enabled = false;
-            return;
-        }
-
         station = Object.FindAnyObjectByType<ObjectPlacementStation>();
         if (station == null)
         {
@@ -184,7 +184,7 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         if (!BeltIsRunning)
         {
             waitingForConveyorStart = true;
-            if (Time.time > wrongControlFlashUntil)
+            if (Time.time > wrongControlFlashUntil && !guidedLessonShell)
                 station.SetScreenText("PRESS START");
             return;
         }
@@ -192,10 +192,12 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         if (waitingForConveyorStart)
         {
             waitingForConveyorStart = false;
-            RefreshSetHud();
+            if (!guidedLessonShell)
+                RefreshSetHud();
         }
 
-        if (settings.timeLimited && !timeExpired)
+        // Guided teaching items are untimed; free practice uses phase timers.
+        if (!guidedLessonShell && settings.timeLimited && !timeExpired)
         {
             float left = timeLimitSec - (Time.time - setStartedAt);
             if (left <= 0f)
@@ -505,7 +507,30 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         if (countingDown || running)
             return;
 
-        // Intro director owns the first Btn_Start (unlock walk → dialogue → cutscene).
+        // Guided: step-by-step Dr. Rivera lesson before free practice.
+        if (ObjectPlacementGuidedMode.IsActive)
+        {
+            if (objectiveScreen != null)
+                objectiveScreen.SetActive(false);
+
+            ObjectPlacementGuidedLesson lesson = ObjectPlacementGuidedLesson.Instance;
+            if (lesson == null)
+                lesson = Object.FindAnyObjectByType<ObjectPlacementGuidedLesson>();
+
+            if (lesson != null && !lesson.IsComplete && !lesson.IsRunning)
+            {
+                lesson.BeginFromStartButton();
+                return;
+            }
+
+            if (lesson != null && lesson.IsRunning)
+                return;
+
+            StartCoroutine(CountdownThenStart());
+            return;
+        }
+
+        // Unguided: intro director owns the first Btn_Start (walk → dialogue → cutscene).
         if (!ObjectPlacementIntroDirector.HasCompleted)
         {
             ObjectPlacementIntroDirector.TryConsumeStartButton();
@@ -515,6 +540,82 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         if (objectiveScreen != null)
             objectiveScreen.SetActive(false);
 
+        StartCoroutine(CountdownThenStart());
+    }
+
+    /// <summary>Prepare boxes/station for Guided teaching without starting the timed practice set.</summary>
+    public void BeginGuidedLessonShell()
+    {
+        guidedLessonShell = true;
+        guidedTutorialItemLive = false;
+        guidedLastTutorialCorrect = false;
+        activePhase = ObjectPlacementPhaseConfig.ActivePhase;
+        settings = ObjectPlacementPhaseConfig.Get(activePhase);
+        ApplyPhaseBoxVisibility();
+        RebuildActiveSortBoxes();
+        RestoreBoxHomes();
+        ClearPlacedInBoxes();
+        ClearUnresolvedLive();
+        beltQueue.Clear();
+        spawnQueue.Clear();
+        scorePending.Clear();
+        RefillDecks();
+        setIndex = 0;
+        placedTotal = 0;
+        placedCorrect = 0;
+        setCorrect = 0;
+        setWrong = 0;
+        resolvedSinceSwap = 0;
+        boxDeliveryPhase = false;
+        timeExpired = false;
+        running = true;
+        setOpen = true;
+        SetSortBoxesGrabEnabled(false);
+        waitingForConveyorStart = !BeltIsRunning;
+        if (waitingForConveyorStart && station != null)
+            station.SetScreenText("PRESS START");
+    }
+
+    public void GuidedSpawnTutorialItem(ObjectPlacementGroceryKind kind)
+    {
+        if (!guidedLessonShell)
+            BeginGuidedLessonShell();
+
+        ClearUnresolvedLive();
+        beltQueue.Clear();
+        spawnQueue.Clear();
+        scorePending.Clear();
+        guidedTutorialItemLive = true;
+        guidedLastTutorialCorrect = false;
+        setOpen = true;
+        running = true;
+
+        GameObject template = TakeTemplateForKind(kind);
+        if (template == null)
+        {
+            guidedTutorialItemLive = false;
+            Debug.LogWarning("[ObjectPlacement] Guided tutorial missing template for " + kind);
+            return;
+        }
+
+        spawnQueue.Enqueue(new SpawnSpec { template = template, kind = kind });
+        spawnTimer = 0.05f;
+        // If conveyor already running, TickSpawn will release immediately.
+        if (BeltIsRunning)
+            TickSpawn();
+    }
+
+    public bool GuidedHasUnresolvedTutorialItem => guidedLessonShell && guidedTutorialItemLive;
+
+    public bool GuidedLastTutorialCorrect => guidedLastTutorialCorrect;
+
+    /// <summary>After teaching beats, run the normal phase practice set.</summary>
+    public void EndGuidedLessonAndStartPractice()
+    {
+        guidedLessonShell = false;
+        guidedTutorialItemLive = false;
+        ClearUnresolvedLive();
+        spawnQueue.Clear();
         StartCoroutine(CountdownThenStart());
     }
 
@@ -576,6 +677,8 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         ClearPlacedInBoxes();
         RefillDecks();
         SetSortBoxesGrabEnabled(false);
+        if (ObjectPlacementGuidedMode.IsActive && ObjectPlacementGuidedCoach.Instance != null)
+            ObjectPlacementGuidedCoach.Instance.OnPracticeStarted();
         BeginSet();
         // Conveyor starts only from Btn_Start_World poke — not from UI start.
         waitingForConveyorStart = !BeltIsRunning;
@@ -847,11 +950,22 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
     {
         wrongControlFlashUntil = Time.time + 0.85f;
         station.SetScreenText("USE GRAB · NON-DOMINANT HAND");
+        if (ObjectPlacementGuidedMode.IsActive && ObjectPlacementGuidedCoach.Instance != null)
+            ObjectPlacementGuidedCoach.Instance.OnWrongInput();
     }
 
     public void OnWrongInputMode(ObjectPlacementGroceryItem item, string hint)
     {
         wrongControlFlashUntil = Time.time + 0.95f;
+        if (ObjectPlacementGuidedMode.IsActive && ObjectPlacementGuidedCoach.Instance != null)
+        {
+            if (!string.IsNullOrEmpty(hint) && hint.IndexOf("below", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                ObjectPlacementGuidedCoach.Instance.OnWrongApproach();
+            else
+                ObjectPlacementGuidedCoach.Instance.OnWrongInput();
+            return;
+        }
+
         station.SetScreenText(string.IsNullOrEmpty(hint) ? "WRONG INPUT" : hint);
     }
 
@@ -868,6 +982,8 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         wrongControlFlashUntil = Time.time + 0.9f;
         station.SetScreenText("TOO SLOW");
         BallDropSounds.PlayMiss();
+        if (ObjectPlacementGuidedMode.IsActive && ObjectPlacementGuidedCoach.Instance != null)
+            ObjectPlacementGuidedCoach.Instance.OnTooSlow();
     }
 
     public bool IsFrontOfBeltQueue(ObjectPlacementGroceryItem item)
@@ -995,6 +1111,28 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         if (!setOpen)
             return;
 
+        if (guidedLessonShell)
+        {
+            guidedTutorialItemLive = false;
+            guidedLastTutorialCorrect = correct;
+            if (correct)
+            {
+                BallDropSounds.PlayCatch();
+                if (station != null)
+                    station.SetScreenText("GOOD");
+            }
+            else
+            {
+                BallDropSounds.PlayMiss();
+                if (ObjectPlacementGuidedCoach.Instance != null && item != null)
+                    ObjectPlacementGuidedCoach.Instance.OnWrongBox(item.Kind);
+                if (station != null)
+                    station.SetScreenText("TRY AGAIN");
+            }
+
+            return;
+        }
+
         placedTotal++;
         if (correct)
         {
@@ -1006,6 +1144,8 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         {
             setWrong++;
             BallDropSounds.PlayMiss();
+            if (ObjectPlacementGuidedMode.IsActive && ObjectPlacementGuidedCoach.Instance != null && item != null)
+                ObjectPlacementGuidedCoach.Instance.OnWrongBox(item.Kind);
         }
 
         if (Time.time > wrongControlFlashUntil)
@@ -1026,6 +1166,8 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
             SwapActiveBoxPositions();
             station.SetScreenText("BOXES MOVED");
             wrongControlFlashUntil = Time.time + 1.1f;
+            if (ObjectPlacementGuidedMode.IsActive && ObjectPlacementGuidedCoach.Instance != null)
+                ObjectPlacementGuidedCoach.Instance.OnBoxesMoved();
         }
 
         int remaining = 0;
@@ -1041,7 +1183,7 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
 
     void FinishSet()
     {
-        if (!setOpen)
+        if (!setOpen || guidedLessonShell)
             return;
 
         setOpen = false;
@@ -1143,6 +1285,8 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         if (conveyor != null)
             conveyor.StopConveyors();
         station.SetScreenText("DONE");
+        if (ObjectPlacementGuidedMode.IsActive && ObjectPlacementGuidedCoach.Instance != null)
+            ObjectPlacementGuidedCoach.Instance.OnRoundComplete();
         ShowResults();
     }
 

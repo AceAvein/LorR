@@ -21,11 +21,12 @@ public class ColorSortResults : MonoBehaviour
                 { "accuracy", report.accuracy },
                 { "completionTime", report.completionTime },
                 { "correct", report.correct },
-                { "incorrect", report.incorrect }
+                { "incorrect", report.incorrect },
+                { "phase", ObjectPlacementPhaseConfig.ActivePhase },
+                { "mode", ObjectPlacementGuidedMode.IsActive
+                    ? ProgressionConfig.ModeGuided
+                    : ProgressionConfig.ModeUnguided }
             });
-
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
-            return;
 
         Transform panel = transform.Find("ResultsPanel");
         if (panel == null)
@@ -38,5 +39,8 @@ public class ColorSortResults : MonoBehaviour
         ResultsPanelStyle.AddValue(panel, "Value_CompletionTime", 1).text = report.completionTime + "s";
         ResultsPanelStyle.AddValue(panel, "Value_Correct", 2).text = report.correct.ToString();
         ResultsPanelStyle.AddValue(panel, "Value_Incorrect", 3).text = report.incorrect.ToString();
+
+        if (ObjectPlacementGuidedMode.IsActive || ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+            ObjectPlacementGuidedCoach.AppendGuidanceSummary(panel, report);
     }
 }

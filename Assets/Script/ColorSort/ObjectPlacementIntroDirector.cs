@@ -169,7 +169,10 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
 
     static void TryCreate(Scene scene)
     {
-        if (!scene.IsValid() || !ModuleScenes.IsColorSort(scene.name) || ModuleScenes.IsGuided(scene.name))
+        // Guided runs on the same Color Sort scene with ObjectPlacementGuidedCoach (no Rivera intro).
+        if (!scene.IsValid() || !ModuleScenes.IsColorSort(scene.name))
+            return;
+        if (ModuleScenes.IsGuided(scene.name) || ObjectPlacementGuidedMode.IsActive)
             return;
         if (Object.FindAnyObjectByType<ObjectPlacementStation>() == null)
             return;

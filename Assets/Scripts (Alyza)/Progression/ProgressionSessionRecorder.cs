@@ -26,10 +26,12 @@ public static class ProgressionSessionRecorder
             phase = module != null ? ProgressionConfig.ClampPhase(module.currentPhase) : 1;
         }
 
-        string scene = SceneManager.GetActiveScene().name;
-        string mode = ModuleScenes.IsGuided(scene)
+        // Prefer menu SelectedMode (same-scene Guided), fall back to Guided* scene names.
+        string mode = ProgressionConfig.IsGuided(ProgressionSessionContext.SelectedMode)
             ? ProgressionConfig.ModeGuided
-            : ProgressionConfig.ModeUnguided;
+            : (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name)
+                ? ProgressionConfig.ModeGuided
+                : ProgressionConfig.ModeUnguided);
 
         // Pre-check Simulation day lock (Manila) so logs are clear when blocked.
         if (ProgressionConfig.IsUnguided(mode) &&
