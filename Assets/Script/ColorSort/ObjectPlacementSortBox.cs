@@ -5,7 +5,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 /// <summary>
-/// Phase I end: Yellow/Red crates become two-hand grab only after all sets.
+/// Sort crates become two-hand grab only after all sets.
 /// Drop on the left conveyor → rides into the tunnel and despawns.
 /// </summary>
 [DisallowMultipleComponent]
@@ -14,7 +14,10 @@ public class ObjectPlacementSortBox : MonoBehaviour
     public enum BoxId
     {
         Yellow,
-        Red
+        Red,
+        Blue,
+        Green,
+        Brown
     }
 
     ObjectPlacementPhaseIRound host;

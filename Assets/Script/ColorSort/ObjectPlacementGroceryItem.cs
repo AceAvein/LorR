@@ -4,16 +4,22 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 /// <summary>
-/// Phase I grocery: rides front item belt at FlowMark speed, stops at stopper,
-/// Fruit→Yellow / Vegetable→Red. Grab with profile non-dominant hand only.
+/// Grocery item: rides front item belt, stops at stopper, sorts by category box.
+/// Input mode + optional timed window / approach-from-below (phase rules).
+/// Grab with profile non-dominant hand only.
 /// </summary>
 [DisallowMultipleComponent]
 public class ObjectPlacementGroceryItem : MonoBehaviour
 {
+    public const float TimedWindowSec = 2f;
+
     public string ItemId { get; private set; }
     public ObjectPlacementGroceryKind Kind { get; private set; }
+    public ObjectPlacementInputMode InputMode { get; private set; }
+    public bool RequireApproachFromBelow { get; private set; }
     public bool Resolved { get; private set; }
     public bool IsHeld => grab != null && grab.isSelected;
+    public bool TimedWindowOpen { get; private set; }
 
     ObjectPlacementPhaseIRound host;
     XRGrabInteractable grab;
@@ -28,12 +34,27 @@ public class ObjectPlacementGroceryItem : MonoBehaviour
     bool grabWired;
     bool pendingReject;
     IXRSelectInteractor pendingInteractor;
+    float timedDeadline;
+    bool timedArmed;
+    bool timedExpired;
 
     public void Configure(string id, ObjectPlacementGroceryKind kind)
     {
         ItemId = id;
         Kind = kind;
+        InputMode = ObjectPlacementInputMode.GripOnly;
+        RequireApproachFromBelow = false;
         EnsurePhysics();
+    }
+
+    public void ApplyPhaseRules(ObjectPlacementInputMode mode, bool approachFromBelow)
+    {
+        InputMode = mode;
+        RequireApproachFromBelow = approachFromBelow;
+        timedArmed = false;
+        timedExpired = false;
+        TimedWindowOpen = false;
+        timedDeadline = 0f;
     }
 
     public void Bind(ObjectPlacementPhaseIRound round)
@@ -159,6 +180,8 @@ public class ObjectPlacementGroceryItem : MonoBehaviour
     {
         if (Resolved || GamePauseMenu.IsFrozen)
             return;
+
+        TickTimedWindow();
 
         if (IsHeld || beltRoot == null)
             return;
@@ -322,6 +345,35 @@ public class ObjectPlacementGroceryItem : MonoBehaviour
         }
     }
 
+    void TickTimedWindow()
+    {
+        if (!ObjectPlacementControllerInput.IsTimedMode(InputMode) || Resolved || IsHeld || timedExpired)
+            return;
+
+        // Arm when this item is front of the belt queue (ready to grab).
+        if (!timedArmed)
+        {
+            if (host == null || !host.IsFrontOfBeltQueue(this))
+                return;
+            timedArmed = true;
+            TimedWindowOpen = true;
+            timedDeadline = Time.time + TimedWindowSec;
+            host.OnTimedWindowArmed(this);
+            return;
+        }
+
+        if (Time.time <= timedDeadline)
+            return;
+
+        timedExpired = true;
+        TimedWindowOpen = false;
+        host?.OnTimedWindowExpired(this);
+        // Missed timed grab — send to back of line and clear timer for a fresh arm later.
+        timedArmed = false;
+        timedExpired = false;
+        ReturnToStopper();
+    }
+
     void OnGrabbed(SelectEnterEventArgs args)
     {
         if (Resolved || GamePauseMenu.IsFrozen)
@@ -347,6 +399,31 @@ public class ObjectPlacementGroceryItem : MonoBehaviour
             return;
         }
 
+        if (!ObjectPlacementControllerInput.TryValidate(InputMode, args.interactorObject, out string failHint))
+        {
+            pendingReject = true;
+            pendingInteractor = args.interactorObject;
+            host?.OnWrongInputMode(this, failHint);
+            return;
+        }
+
+        if (RequireApproachFromBelow && !IsApproachingFromBelow(args.interactorObject))
+        {
+            pendingReject = true;
+            pendingInteractor = args.interactorObject;
+            host?.OnWrongInputMode(this, "APPROACH FROM BELOW");
+            return;
+        }
+
+        if (ObjectPlacementControllerInput.IsTimedMode(InputMode) && timedArmed && Time.time > timedDeadline)
+        {
+            pendingReject = true;
+            pendingInteractor = args.interactorObject;
+            host?.OnWrongInputMode(this, "TOO SLOW");
+            return;
+        }
+
+        TimedWindowOpen = false;
         onBelt = false;
         atStopper = false;
         host?.LeaveBeltQueue(this);
@@ -355,6 +432,30 @@ public class ObjectPlacementGroceryItem : MonoBehaviour
             body.isKinematic = true;
             body.useGravity = false;
         }
+    }
+
+    bool IsApproachingFromBelow(IXRSelectInteractor interactor)
+    {
+        if (interactor == null)
+            return false;
+
+        Bounds b = new Bounds(transform.position, Vector3.one * 0.08f);
+        Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+        if (renderers != null && renderers.Length > 0)
+        {
+            b = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++)
+                b.Encapsulate(renderers[i].bounds);
+        }
+
+        Vector3 hand = interactor.transform.position;
+        // Must be under the item center and roughly aligned in XZ.
+        if (hand.y > b.center.y - 0.01f)
+            return false;
+
+        Vector3 flat = hand - b.center;
+        flat.y = 0f;
+        return flat.magnitude <= Mathf.Max(0.14f, b.extents.x + 0.08f);
     }
 
     void OnReleased(SelectExitEventArgs args)

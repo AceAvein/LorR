@@ -64,6 +64,7 @@ public static class ClinicScheduleService
                     MigrateToPerModuleIfNeeded(existing);
                     bool changed = EnsureAllModuleSchedules(existing);
                     changed |= ReconcileFromProgress(existing);
+                    changed |= ProcessPastMisses(existing);
                     if (changed)
                     {
                         Save(existing);
@@ -87,10 +88,158 @@ public static class ClinicScheduleService
         };
         EnsureAllModuleSchedules(state);
         ReconcileFromProgress(state);
+        ProcessPastMisses(state);
         Save(state);
         FirebaseProfileSync.PushClinicSchedule(state);
         Debug.Log("[ClinicSchedule] Seeded per-module Phases 1–4 from " + start + " for " + profileId);
         return state;
+    }
+
+    /// <summary>
+    /// For each module: past planned sessions with no play → Missed + shift same session to next day.
+    /// Runs inside EnsureSchedule (calendar open / day rollover).
+    /// </summary>
+    public static void ProcessPastMisses(string profileId)
+    {
+        EnsureSchedule(profileId);
+    }
+
+    static bool ProcessPastMisses(ClinicScheduleState state)
+    {
+        if (state == null || state.modules == null || string.IsNullOrEmpty(state.profileId))
+            return false;
+
+        string today = ProgressionConfig.TodayManila();
+        bool changed = false;
+
+        for (int m = 0; m < state.modules.Count; m++)
+        {
+            ModuleClinicSchedule mod = state.modules[m];
+            if (mod == null || string.IsNullOrEmpty(mod.moduleId) || mod.days == null)
+                continue;
+
+            // Rest days must never carry a Missed flag.
+            for (int d = 0; d < mod.days.Count; d++)
+            {
+                ClinicDayPlan day = mod.days[d];
+                if (day == null || !day.missed)
+                    continue;
+                if (day.type != (int)ClinicDayPlanType.Rest)
+                    continue;
+                day.missed = false;
+                changed = true;
+            }
+
+            // Old miss replan put Session on the next calendar day (Rest). Undo that.
+            changed |= RepairMissedRestDays(mod);
+
+            // Loop: each miss mutates future days, so always take the earliest remaining miss.
+            int guard = 0;
+            while (guard++ < 32)
+            {
+                ClinicDayPlan miss = FindEarliestUnprocessedMiss(state.profileId, mod, today);
+                if (miss == null)
+                    break;
+
+                int phase = ProgressionConfig.ClampPhase(miss.phase);
+                int slot = Math.Max(1, miss.slot);
+                ClinicScheduleUtil.ReplanAfterMiss(mod, miss.date, phase, slot);
+                ClinicScheduleUtil.RebuildLaterPhases(mod, phase);
+                changed = true;
+                Debug.Log("[ClinicSchedule] Missed " + mod.moduleId + " " + miss.date +
+                          " Phase " + phase + " Session " + slot + " — schedule shifted");
+            }
+        }
+
+        return changed;
+    }
+
+    /// <summary>
+    /// If two consecutive days are both Missed Session N (same phase/slot), the later day was a
+    /// Rest that the old replan turned into a Session. Rebuild from the earlier miss with Rest kept.
+    /// </summary>
+    static bool RepairMissedRestDays(ModuleClinicSchedule mod)
+    {
+        if (mod == null || mod.days == null || mod.days.Count < 2)
+            return false;
+
+        bool changed = false;
+        int guard = 0;
+        while (guard++ < 16)
+        {
+            ClinicDayPlan later = null;
+            ClinicDayPlan earlier = null;
+
+            for (int i = 0; i < mod.days.Count; i++)
+            {
+                ClinicDayPlan day = mod.days[i];
+                if (day == null || !day.missed || day.type != (int)ClinicDayPlanType.Session || day.slot < 1)
+                    continue;
+                if (!ProgressionConfig.TryParseDay(day.date, out DateTime dayDt))
+                    continue;
+
+                string prevDate = dayDt.AddDays(-1).ToString("yyyy-MM-dd");
+                ClinicDayPlan prev = ClinicScheduleUtil.FindDay(mod, prevDate);
+                if (prev == null || !prev.missed)
+                    continue;
+                if (prev.type != (int)ClinicDayPlanType.Session)
+                    continue;
+                if (prev.phase != day.phase || prev.slot != day.slot)
+                    continue;
+
+                // Consecutive same-slot misses → later day should have been Rest.
+                later = day;
+                earlier = prev;
+                break;
+            }
+
+            if (later == null || earlier == null)
+                break;
+
+            mod.days.Remove(later);
+            ClinicScheduleUtil.ReplanAfterMiss(mod, earlier.date, earlier.phase, earlier.slot);
+            ClinicScheduleUtil.RebuildLaterPhases(mod, earlier.phase);
+            changed = true;
+            Debug.Log("[ClinicSchedule] Repaired false Rest-miss " + mod.moduleId + " " + later.date +
+                      " — kept Rest after miss " + earlier.date);
+        }
+
+        return changed;
+    }
+
+    static ClinicDayPlan FindEarliestUnprocessedMiss(string profileId, ModuleClinicSchedule mod, string today)
+    {
+        if (mod == null || mod.days == null)
+            return null;
+
+        HashSet<string> playDates = CollectModulePlayDates(profileId, mod.moduleId);
+        ClinicDayPlan earliest = null;
+
+        for (int i = 0; i < mod.days.Count; i++)
+        {
+            ClinicDayPlan day = mod.days[i];
+            if (day == null || string.IsNullOrEmpty(day.date))
+                continue;
+            if (string.CompareOrdinal(day.date, today) >= 0)
+                continue; // today / future — not missed yet
+            if (day.type != (int)ClinicDayPlanType.Session)
+                continue;
+            if (day.missed)
+                continue; // already recorded as miss history
+            if (day.slot < 1)
+                continue;
+            if (playDates.Contains(day.date))
+                continue; // played that calendar day
+
+            int completed = CountCompletedSessionsInPhase(profileId, mod.moduleId, day.phase);
+            if (completed >= day.slot)
+                continue; // slot already credited (e.g. early play)
+
+            if (earliest == null || string.CompareOrdinal(day.date, earliest.date) < 0)
+                earliest = day;
+        }
+
+        return earliest;
     }
 
     /// <summary>
@@ -467,6 +616,9 @@ public static class ClinicScheduleService
         bool anyRest = false;
         bool anyEarlyPlay = false;
 
+        bool anyMissed = false;
+        bool anyCompletedSlot = false;
+
         if (state != null && state.modules != null)
         {
             for (int i = 0; i < state.modules.Count; i++)
@@ -482,19 +634,44 @@ public static class ClinicScheduleService
                     continue;
                 }
 
+                // Rest days are never misses — soft rest with no play is still just Rest.
+                if (plan.type == (int)ClinicDayPlanType.Rest)
+                {
+                    anyRest = true;
+                    if (modPlayed)
+                        anyEarlyPlay = true;
+                    continue;
+                }
+
+                if (plan.missed)
+                {
+                    anyMissed = true;
+                    continue;
+                }
+
                 bool plannedSession = plan.type == (int)ClinicDayPlanType.Session;
                 if (modPlayed && !plannedSession)
                     anyEarlyPlay = true;
                 if (plannedSession)
+                {
                     anySession = true;
-                else
-                    anyRest = true;
+                    int completed = CountCompletedSessionsInPhase(profileId, mod.moduleId, plan.phase);
+                    if (plan.slot > 0 && completed >= plan.slot)
+                        anyCompletedSlot = true;
+                }
             }
         }
+
+        if (anyMissed && !played && !anyCompletedSlot)
+            return ClinicDayMark.Missed;
 
         if (played)
             return anyEarlyPlay ? ClinicDayMark.CompletedEarly : ClinicDayMark.CompletedOnPlan;
 
+        if (anyCompletedSlot)
+            return ClinicDayMark.CompletedOnPlan;
+
+        // Past unplayed Session only — Rest days never become Missed.
         if (anySession && isPast)
             return ClinicDayMark.Missed;
 
@@ -522,15 +699,29 @@ public static class ClinicScheduleService
             return isToday ? ClinicDayMark.Today : ClinicDayMark.None;
         }
 
+        // Rest day is never Missed (even if a bad missed flag was stored).
+        if (plan.type == (int)ClinicDayPlanType.Rest)
+        {
+            if (played) return ClinicDayMark.CompletedEarly;
+            return ClinicDayMark.PlannedRest;
+        }
+
+        if (plan.missed)
+            return ClinicDayMark.Missed;
+
         bool plannedSession = plan.type == (int)ClinicDayPlanType.Session;
         if (played)
             return plannedSession ? ClinicDayMark.CompletedOnPlan : ClinicDayMark.CompletedEarly;
 
-        if (plannedSession && isPast)
-            return ClinicDayMark.Missed;
-
         if (plannedSession)
+        {
+            int completed = CountCompletedSessionsInPhase(profileId, moduleId, plan.phase);
+            if (plan.slot > 0 && completed >= plan.slot)
+                return ClinicDayMark.CompletedOnPlan;
+            if (isPast)
+                return ClinicDayMark.Missed;
             return ClinicDayMark.PlannedSession;
+        }
 
         return ClinicDayMark.PlannedRest;
     }

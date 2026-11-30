@@ -26,6 +26,8 @@ public class ClinicDayPlan
     public int slot; // 1..4 when session
     public int phase;
     public string moduleId; // per-module adaptive schedule
+    /// <summary>Past planned session with no play — kept as history; slot is re-queued after this date.</summary>
+    public bool missed;
 }
 
 [Serializable]
@@ -189,6 +191,52 @@ public static class ClinicScheduleUtil
     }
 
     /// <summary>
+    /// Past session with no play: keep date as Session N Missed, keep soft P-R pattern
+    /// (next day = Rest), then re-queue Session N on the following session day.
+    /// Example: miss Nov 26 S1 → Nov 26 Missed, Nov 27 Rest, Nov 28 S1 again.
+    /// </summary>
+    public static void ReplanAfterMiss(ModuleClinicSchedule moduleSched, string missedDate, int phase, int slot)
+    {
+        if (moduleSched == null || string.IsNullOrEmpty(missedDate))
+            return;
+
+        phase = ProgressionConfig.ClampPhase(phase);
+        slot = Math.Max(1, Math.Min(slot, ProgressionConfig.MaxPlayDaysPerWeek));
+
+        if (moduleSched.days == null)
+            moduleSched.days = new List<ClinicDayPlan>();
+
+        ClinicDayPlan missed = FindDay(moduleSched, missedDate);
+        if (missed == null)
+        {
+            missed = new ClinicDayPlan { date = missedDate, moduleId = moduleSched.moduleId };
+            moduleSched.days.Add(missed);
+        }
+
+        missed.type = (int)ClinicDayPlanType.Session;
+        missed.phase = phase;
+        missed.slot = slot;
+        missed.moduleId = moduleSched.moduleId;
+        missed.missed = true;
+
+        // Drop future days for this phase after the miss; rebuild soft Rest → Session N…
+        moduleSched.days.RemoveAll(d =>
+            d != null &&
+            d.phase == phase &&
+            string.CompareOrdinal(d.date, missedDate) > 0);
+
+        if (!ProgressionConfig.TryParseDay(missedDate, out DateTime missDay))
+        {
+            SortDays(moduleSched);
+            return;
+        }
+
+        // Keep Rest day after a missed session — do not turn Rest into Session.
+        ReplotPhaseFrom(moduleSched, phase, missDay.AddDays(1), slot, startWithRest: true);
+        SortDays(moduleSched);
+    }
+
+    /// <summary>
     /// After a play (session slot just completed):
     /// - If played early on a Rest day, credit the next planned Session day for that slot (e.g. S2 Done on day 3).
     /// - Played-on rest day stays Rest in the plot (early play is tracked via progress playDates).
@@ -231,6 +279,7 @@ public static class ClinicScheduleUtil
         credited.phase = phase;
         credited.slot = completedSlot;
         credited.moduleId = moduleSched.moduleId;
+        credited.missed = false;
 
         // Drop future days for this phase after the credited session day.
         moduleSched.days.RemoveAll(d =>
@@ -248,17 +297,40 @@ public static class ClinicScheduleUtil
             return;
 
         // After credited session: Rest, Session, Rest, Session... until slots filled.
-        int nextSlot = completedSlot + 1;
-        DateTime cursor = creditDay.AddDays(1);
-        bool expectRest = true;
+        ReplotPhaseFrom(moduleSched, phase, creditDay.AddDays(1), completedSlot + 1, startWithRest: true);
+        SortDays(moduleSched);
+    }
+
+    /// <summary>
+    /// Plot remaining phase days from cursor.
+    /// startWithRest=false → Session first (miss re-queue); true → Rest first (after a completed session).
+    /// </summary>
+    static void ReplotPhaseFrom(
+        ModuleClinicSchedule moduleSched,
+        int phase,
+        DateTime cursor,
+        int nextSlot,
+        bool startWithRest = false)
+    {
+        if (moduleSched == null || nextSlot > ProgressionConfig.MaxPlayDaysPerWeek)
+            return;
+
+        bool expectRest = startWithRest;
         int guard = 0;
-        while (nextSlot <= ProgressionConfig.MaxPlayDaysPerWeek && guard++ < 21)
+        while (nextSlot <= ProgressionConfig.MaxPlayDaysPerWeek && guard++ < 28)
         {
             string date = cursor.ToString("yyyy-MM-dd");
-            // Don't overwrite the early-play rest day if it's still in the past relative to credit.
+            ClinicDayPlan existing = FindDay(moduleSched, date);
+
+            // Never overwrite a historical missed marker on an earlier date (shouldn't happen here).
+            if (existing != null && existing.missed)
+            {
+                cursor = cursor.AddDays(1);
+                continue;
+            }
+
             if (expectRest)
             {
-                ClinicDayPlan existing = FindDay(moduleSched, date);
                 if (existing == null)
                 {
                     moduleSched.days.Add(new ClinicDayPlan
@@ -267,22 +339,23 @@ public static class ClinicScheduleUtil
                         moduleId = moduleSched.moduleId,
                         phase = phase,
                         type = (int)ClinicDayPlanType.Rest,
-                        slot = 0
+                        slot = 0,
+                        missed = false
                     });
                 }
-                else if (string.CompareOrdinal(date, creditDate) > 0)
+                else
                 {
                     existing.type = (int)ClinicDayPlanType.Rest;
                     existing.phase = phase;
                     existing.slot = 0;
                     existing.moduleId = moduleSched.moduleId;
+                    existing.missed = false;
                 }
 
                 expectRest = false;
             }
             else
             {
-                ClinicDayPlan existing = FindDay(moduleSched, date);
                 if (existing == null)
                 {
                     moduleSched.days.Add(new ClinicDayPlan
@@ -291,7 +364,8 @@ public static class ClinicScheduleUtil
                         moduleId = moduleSched.moduleId,
                         phase = phase,
                         type = (int)ClinicDayPlanType.Session,
-                        slot = nextSlot
+                        slot = nextSlot,
+                        missed = false
                     });
                 }
                 else
@@ -300,6 +374,7 @@ public static class ClinicScheduleUtil
                     existing.phase = phase;
                     existing.slot = nextSlot;
                     existing.moduleId = moduleSched.moduleId;
+                    existing.missed = false;
                 }
 
                 nextSlot++;
@@ -308,8 +383,6 @@ public static class ClinicScheduleUtil
 
             cursor = cursor.AddDays(1);
         }
-
-        SortDays(moduleSched);
     }
 
     /// <summary>

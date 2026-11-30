@@ -13,6 +13,8 @@ public class ObjectPlacementStation : MonoBehaviour
     public Transform redBox;
     public Transform blueBox;
     public Transform yellowBox;
+    public Transform greenBox;
+    public Transform brownBox;
     public Transform startButton;
 
     [Header("Front conveyor (items in)")]

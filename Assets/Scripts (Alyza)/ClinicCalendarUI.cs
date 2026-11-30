@@ -293,7 +293,12 @@ public class ClinicCalendarUI : MonoBehaviour
             bool unlocked = ProgressionService.IsPhaseUnlocked(profileId, row.moduleId, phase);
             int completedSlots = CountCompletedSessionsInPhase(module, phase);
             bool playedThisDate = ModuleFinishedOnDate(profileId, row.moduleId, phase, date);
+            // Rest days are never Missed — only past unplayed Session slots.
+            bool isMissed = plan != null &&
+                            plan.missed &&
+                            plan.type == (int)ClinicDayPlanType.Session;
             bool sessionSlotDone = plan != null &&
+                                   !isMissed &&
                                    plan.type == (int)ClinicDayPlanType.Session &&
                                    plan.slot > 0 &&
                                    completedSlots >= plan.slot;
@@ -302,16 +307,25 @@ public class ClinicCalendarUI : MonoBehaviour
                                                (plan == null || plan.type == (int)ClinicDayPlanType.Session));
 
             if (row.nameLabel != null)
-                row.nameLabel.text = BuildModuleRowLabel(row.moduleId, plan, module, phase, unlocked);
+                row.nameLabel.text = BuildModuleRowLabel(
+                    row.moduleId, plan, module, phase, unlocked, isMissed, showDone);
 
             // Soft rest: Start still allowed today if gate says CanPlay (replan credits next session day).
-            bool canStart = isToday && unlocked && !playedThisDate &&
+            bool canStart = isToday && unlocked && !playedThisDate && !isMissed &&
                             ProgressionService.CanPlay(profileId, row.moduleId, phase, out _, out _);
 
             if (row.actionButton == null || row.actionLabel == null)
                 continue;
 
-            if (showDone)
+            if (isMissed)
+            {
+                row.actionButton.gameObject.SetActive(true);
+                row.actionButton.interactable = false;
+                row.actionLabel.text = "Missed";
+                if (row.actionBg != null)
+                    row.actionBg.color = MissedMark;
+            }
+            else if (showDone)
             {
                 row.actionButton.gameObject.SetActive(true);
                 row.actionButton.interactable = false;
@@ -339,7 +353,9 @@ public class ClinicCalendarUI : MonoBehaviour
         ClinicDayPlan plan,
         ModuleProgress module,
         int phase,
-        bool unlocked)
+        bool unlocked,
+        bool isMissed,
+        bool isCompleted)
     {
         string name = ModuleDisplayName(moduleId);
 
@@ -358,7 +374,11 @@ public class ClinicCalendarUI : MonoBehaviour
             session = ResolveModuleSessionNumber(module, phase, plan != null ? plan.date : null);
 
         string label = name + " Phase " + phase + " Session " + session;
-        if (!unlocked)
+        if (isMissed)
+            label += " — Missed";
+        else if (isCompleted)
+            label += " — Completed";
+        else if (!unlocked)
             label += " (locked)";
         return label;
     }
