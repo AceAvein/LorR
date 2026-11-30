@@ -7,24 +7,21 @@ public class BallDropSystem : MonoBehaviour
     public Transform transformAbove;
     public float targetDiameter = 0.15f;
 
-    // TEMP OVERRIDE (not bible Phase I — Ball Drop has no formal Phase I).
-    // Bible Phase II = 3×10 = 30 with progression. Revert when wiring real Phase II.
-    const bool TemporaryEasyOnly = true;
-    public const int BallTotal = TemporaryEasyOnly ? 10 : 30;
-    const int ballsPerLevel = 10;
-    const float easyFallSpeed = 0.6f;
-    const float moderateFallSpeed = 1.2f;
-    const float hardFallSpeed = 2f;
-    const float easySpawnInterval = 2.6f;
-    const float moderateSpawnInterval = 2f;
-    const float hardSpawnInterval = 1.4f;
+    /// <summary>Active phase ball count (dynamic). Prefer CurrentBallTotal.</summary>
+    public static int BallTotal => CurrentBallTotal;
+
+    public static int CurrentBallTotal { get; set; } = 30;
 
     readonly List<GameObject> ballTemplates = new List<GameObject>();
     BallAssignController assign;
     Transform[] spawnPoints;
+    BallDropPhaseSettings settings;
+    int activePhase = 1;
     int spawnedBalls;
     bool spawning;
     Coroutine spawnLoop;
+    public int ActivePhase => activePhase;
+    public BallDropPhaseSettings Settings => settings;
 
     public void Begin(BallAssignController assignController, IList<GameObject> templates)
     {
@@ -38,6 +35,11 @@ public class BallDropSystem : MonoBehaviour
                     ballTemplates.Add(templates[i]);
             }
         }
+
+        activePhase = BallDropPhaseConfig.ActivePhase;
+        settings = BallDropPhaseConfig.Get(activePhase);
+        CurrentBallTotal = Mathf.Max(1, settings.totalBalls);
+        BallDropControllerInput.EnsureBound();
 
         spawnedBalls = 0;
         spawning = ballTemplates.Count > 0;
@@ -65,7 +67,7 @@ public class BallDropSystem : MonoBehaviour
 
     void OnEnable()
     {
-        if (spawning && spawnedBalls < BallTotal && spawnLoop == null)
+        if (spawning && spawnedBalls < CurrentBallTotal && spawnLoop == null)
             spawnLoop = StartCoroutine(SpawnLoop());
     }
 
@@ -100,7 +102,6 @@ public class BallDropSystem : MonoBehaviour
             }
         }
 
-        // Fallback: treat direct children as spawn points (legacy flat layout).
         if (found.Count == 0)
         {
             for (int i = 0; i < transformAbove.childCount; i++)
@@ -140,10 +141,10 @@ public class BallDropSystem : MonoBehaviour
 
     IEnumerator SpawnLoop()
     {
-        while (spawning && spawnedBalls < BallTotal)
+        while (spawning && spawnedBalls < CurrentBallTotal)
         {
-            float fallSpeed = FallSpeedForBall(spawnedBalls);
-            float interval = SpawnIntervalForBall(spawnedBalls);
+            float fallSpeed = Random.Range(settings.fallSpeedMin, settings.fallSpeedMax);
+            float interval = Random.Range(settings.spawnIntervalMin, settings.spawnIntervalMax);
             SpawnBall(fallSpeed);
 
             float waited = 0f;
@@ -157,42 +158,18 @@ public class BallDropSystem : MonoBehaviour
         }
     }
 
-    static float FallSpeedForBall(int ballIndex)
-    {
-        if (TemporaryEasyOnly)
-            return easyFallSpeed;
-
-        int level = ballIndex / ballsPerLevel;
-        if (level <= 0)
-            return easyFallSpeed;
-        if (level == 1)
-            return moderateFallSpeed;
-        return hardFallSpeed;
-    }
-
-    static float SpawnIntervalForBall(int ballIndex)
-    {
-        if (TemporaryEasyOnly)
-            return easySpawnInterval;
-
-        int level = ballIndex / ballsPerLevel;
-        if (level <= 0)
-            return easySpawnInterval;
-        if (level == 1)
-            return moderateSpawnInterval;
-        return hardSpawnInterval;
-    }
-
     void SpawnBall(float fallSpeed)
     {
         if (!spawning || spawnPoints == null || spawnPoints.Length == 0 || ballTemplates.Count == 0)
             return;
 
-        int tier = TemporaryEasyOnly ? 0 : spawnedBalls / ballsPerLevel;
-        if (tier > 2)
-            tier = 2;
+        int setIndex = spawnedBalls / Mathf.Max(1, settings.trialsPerSet);
+        int tier = Mathf.Clamp(setIndex, 0, 2);
 
-        GameObject template = ballTemplates[Random.Range(0, ballTemplates.Count)];
+        GameObject template = PickTemplate();
+        if (template == null)
+            return;
+
         if (assign != null)
             assign.ShowUpcomingBall(template);
 
@@ -201,14 +178,50 @@ public class BallDropSystem : MonoBehaviour
         if (BallDropRound.Instance != null)
             forNdhLeft = BallDropRound.Instance.nonDominantIsLeft;
 
-        SpawnWrapped(template, forNdhLeft, tier, spawnPoints[randomPoint].position, fallSpeed);
+        BallDropKind kind = BallDropPhaseConfig.ClassifyTemplateName(template.name);
+        BallDropAction action = BallDropPhaseConfig.ActionFor(activePhase, kind, settings.useBallTypeRules);
+        if (settings.useBallTypeRules && kind == BallDropKind.AnyCatch)
+        {
+            // Unmapped ball names: rotate catch / pinch / deflect.
+            int rot = spawnedBalls % 3;
+            if (rot == 1) action = BallDropAction.CatchTrigger;
+            else if (rot == 2) action = BallDropAction.Deflect;
+            else action = BallDropAction.CatchGrip;
+        }
+
+        SpawnWrapped(template, forNdhLeft, tier, spawnPoints[randomPoint].position, fallSpeed, action, kind);
         spawnedBalls++;
 
         if (BallDropRound.Instance != null)
-            BallDropRound.Instance.BallSpawned(spawnedBalls, tier);
+            BallDropRound.Instance.BallSpawned(spawnedBalls, tier, action);
 
-        if (spawnedBalls >= BallTotal)
+        if (spawnedBalls >= CurrentBallTotal)
             spawning = false;
+    }
+
+    GameObject PickTemplate()
+    {
+        if (!settings.useBallTypeRules)
+            return ballTemplates[Random.Range(0, ballTemplates.Count)];
+
+        // Prefer bible kinds when present: catch / baseball / football.
+        BallDropKind want;
+        int slot = spawnedBalls % 3;
+        if (slot == 0) want = BallDropKind.VolleyballBasketball;
+        else if (slot == 1) want = BallDropKind.Baseball;
+        else want = BallDropKind.Football;
+
+        List<GameObject> matches = new List<GameObject>();
+        for (int i = 0; i < ballTemplates.Count; i++)
+        {
+            if (BallDropPhaseConfig.NameMatchesKind(ballTemplates[i].name, want))
+                matches.Add(ballTemplates[i]);
+        }
+
+        if (matches.Count > 0)
+            return matches[Random.Range(0, matches.Count)];
+
+        return ballTemplates[Random.Range(0, ballTemplates.Count)];
     }
 
     public GameObject SpawnOne(GameObject template, bool forLeftHand, float fallSpeed)
@@ -218,7 +231,8 @@ public class BallDropSystem : MonoBehaviour
 
         CacheSpawnPoints();
         Vector3 position = PickSpawnPosition();
-        return SpawnWrapped(template, forLeftHand, 0, position, fallSpeed);
+        BallDropKind kind = BallDropPhaseConfig.ClassifyTemplateName(template.name);
+        return SpawnWrapped(template, forLeftHand, 0, position, fallSpeed, BallDropAction.CatchGrip, kind);
     }
 
     Vector3 PickSpawnPosition()
@@ -251,7 +265,14 @@ public class BallDropSystem : MonoBehaviour
         return spawnPoints[best].position;
     }
 
-    GameObject SpawnWrapped(GameObject template, bool forLeftHand, int tier, Vector3 position, float fallSpeed)
+    GameObject SpawnWrapped(
+        GameObject template,
+        bool forLeftHand,
+        int tier,
+        Vector3 position,
+        float fallSpeed,
+        BallDropAction action,
+        BallDropKind kind)
     {
         GameObject root = new GameObject(template.name);
         root.transform.SetPositionAndRotation(position, Quaternion.identity);
@@ -282,6 +303,9 @@ public class BallDropSystem : MonoBehaviour
         identity.forLeftHand = forLeftHand;
         identity.tier = tier;
         identity.spawnedAt = Time.time;
+        identity.requiredAction = action;
+        identity.ballKind = kind;
+        identity.templateName = template.name;
 
         BallFall fall = root.AddComponent<BallFall>();
         fall.fallSpeed = fallSpeed;

@@ -119,17 +119,26 @@ VR should support the exercise, **not change** prescribed training requirements.
 
 **Story flow:** NPC explains objectives + metrics → enter training court / play zone → perform drops → metrics on monitor/LED → fade + UI
 
-### Critical rule
-- Protocol does **not** prescribe Ball Drop for Phase I
-- **Do not implement Ball Drop as required Phase I training**
-- May show as preview/tutorial only; tutorial results do **not** count as formal training
-- Can remain locked until participant reaches Phase II
+### Critical rule — TEAM OVERRIDE (2026-11-30)
+- Original protocol note: Ball Drop was not prescribed for Phase I / could stay locked until Phase II.
+- **Team override:** Ball Drop **does** include formal **Unguided Phase I** baseline training (aligned to Architecture + Flow Guided Phase I params).
+- Phase I Unguided results **do count** toward progression unlock of Phase II.
+- Guided Phase I remains available as tutorial; Guided still never unlocks phases by itself.
+
+### Phase I — Baseline / Orientation (override)
+- Drop height ~30 cm
+- Fall speed ~1.0 m/s
+- Unpredictable release timing
+- 3 sets × 10 trials (30 total)
+- Basic NDH catch with **Grip**
+- Metrics: success/fail counts, success rate, response time if reliable
 
 ### Phase II
 - Drop height ~30 cm
+- Fall speed ~1.5 m/s
 - Unpredictable drop behavior
 - 3 sets × 10 trials (30 total)
-- Catch or designated finger interception
+- Catch or designated finger interception (Grip catch)
 - Metrics: success/fail counts, success rate, response time if reliable, correct designated-finger responses if used
 
 ### Phase III
@@ -245,9 +254,9 @@ Metrics: correct/incorrect placements, placement accuracy, completion time (supp
 
 ## Protocol gaps (do not invent silently)
 
-1. No Ball Drop in Phase I
+1. ~~No Ball Drop in Phase I~~ — **overridden:** formal Phase I baseline is implemented (see Ball Drop critical rule)
 2. No exact Pen Tracing line widths from protocol
-3. No exact Phase IV Ball Drop distractor type
+3. No exact Phase IV Ball Drop distractor type (implementation uses quick on-screen poke button)
 4. No exact Reaction Light response timeout
 5. No exact object names / container designs prescribed
 
@@ -320,7 +329,7 @@ Also:
 
 1. Replace Easy/Moderate/Hard presentation with Phase + Session model
 2. Implement scheduling / no calendar-only unlocks
-3. Ball Drop: remove/skip required Phase I; start formal training at Phase II
+3. Ball Drop: **override** — implement formal Phase I baseline; then Phase II–IV progression
 4. Map Reaction Light finger rules to Trigger/Grip (not literal fingers)
 5. Object Placement: grocery categories + grip/trigger rules per phase
 6. Post-session fade + metrics UI buttons per guide

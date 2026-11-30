@@ -11,6 +11,9 @@ public class BallDropResults : MonoBehaviour
 
     public void Show(BallDropReport report)
     {
+        int distractorHits = BallDropRound.Instance != null ? BallDropRound.Instance.DistractorHits : 0;
+        int distractorMisses = BallDropRound.Instance != null ? BallDropRound.Instance.DistractorMisses : 0;
+
         ProgressionSessionRecorder.Record(
             ProgressionConfig.BallDrop,
             report.interceptionRate,
@@ -19,7 +22,10 @@ public class BallDropResults : MonoBehaviour
                 { "interceptionRate", report.interceptionRate },
                 { "success", report.success },
                 { "fail", report.fail },
-                { "averageReaction", report.averageReaction }
+                { "averageReaction", report.averageReaction },
+                { "distractorHits", distractorHits },
+                { "distractorMisses", distractorMisses },
+                { "phase", BallDropRound.Instance != null ? BallDropRound.Instance.ActivePhase : BallDropPhaseConfig.ActivePhase }
             });
 
         EnsureVisuals();

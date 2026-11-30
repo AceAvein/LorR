@@ -105,6 +105,18 @@ public class BallCollision : MonoBehaviour
             return;
         }
 
+        BallDropAction required = identity != null ? identity.requiredAction : BallDropAction.CatchGrip;
+        if (!BallDropControllerInput.TryValidate(required, args.interactorObject, out string failHint))
+        {
+            if (BallDropRound.Instance != null)
+                BallDropRound.Instance.WrongAction(identity, failHint);
+
+            DropBall.NotifyGrab(identity, false);
+            pendingReject = true;
+            pendingInteractor = args.interactorObject;
+            return;
+        }
+
         counted = true;
         DropBall.NotifyGrab(identity, true);
 

@@ -11,6 +11,9 @@ public class DropBall : MonoBehaviour
     public float spawnedAt;
     public int wrongAttempts;
     public bool resolved;
+    public BallDropAction requiredAction = BallDropAction.CatchGrip;
+    public BallDropKind ballKind = BallDropKind.AnyCatch;
+    public string templateName;
 
     public static void NotifyGrab(DropBall ball, bool correct)
     {

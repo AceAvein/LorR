@@ -23,11 +23,12 @@ public class BallDropRound : MonoBehaviour
 {
     public static BallDropRound Instance { get; private set; }
 
-    public float timeLimit = 30f;
+    public float timeLimit = 90f;
     public float catchBonus = 2f;
 
     public bool nonDominantIsLeft { get; private set; }
     public bool running { get; private set; }
+    public int ActivePhase { get; private set; } = 1;
 
     readonly List<BallRecord> records = new List<BallRecord>();
 
@@ -43,6 +44,8 @@ public class BallDropRound : MonoBehaviour
     GameObject gameCanvas;
     BallDropSystem dropSystem;
     BallDropGameManager hud;
+    BallDropDistractor distractor;
+    BallDropPhaseSettings phaseSettings;
 
     float timeRemaining;
     float elapsed;
@@ -50,8 +53,11 @@ public class BallDropRound : MonoBehaviour
     int spawnedCount;
     int currentTier;
     int wrongGrabs;
+    int wrongActions;
     bool ended;
     bool feedbackShowing;
+    string actionFlash;
+    float actionFlashUntil;
 
     void Awake()
     {
@@ -91,14 +97,20 @@ public class BallDropRound : MonoBehaviour
     {
         dropSystem = system;
         gameCanvas = canvas;
+        ActivePhase = BallDropPhaseConfig.ActivePhase;
+        phaseSettings = BallDropPhaseConfig.Get(ActivePhase);
+        BallDropSystem.CurrentBallTotal = phaseSettings.totalBalls;
         records.Clear();
         wrongGrabs = 0;
+        wrongActions = 0;
         elapsed = 0f;
+        timeLimit = phaseSettings.timeLimitSec;
         timeRemaining = timeLimit;
         spawnedCount = 0;
         currentTier = 0;
         ended = false;
         running = true;
+        actionFlash = null;
         LevelVoices.Reset();
         HideFeedback();
         ScreenHudFit screenHud = FindFirstObjectByType<ScreenHudFit>(FindObjectsInactive.Include);
@@ -108,9 +120,28 @@ public class BallDropRound : MonoBehaviour
         if (hud != null)
             hud.ResetCount();
 
+        EnsureDistractor();
+        if (distractor != null)
+        {
+            if (phaseSettings.useDistractor)
+                distractor.Begin();
+            else
+                distractor.Stop();
+        }
+
         ShowWristHud();
         RefreshHud();
         ApplySky(0);
+    }
+
+    void EnsureDistractor()
+    {
+        distractor = BallDropDistractor.Instance;
+        if (distractor == null)
+        {
+            GameObject host = new GameObject("BallDropDistractor");
+            distractor = host.AddComponent<BallDropDistractor>();
+        }
     }
 
     public void HideWristHud()
@@ -165,10 +196,29 @@ public class BallDropRound : MonoBehaviour
 
     public void BallSpawned(int count, int tier)
     {
+        BallSpawned(count, tier, BallDropAction.CatchGrip);
+    }
+
+    public void BallSpawned(int count, int tier, BallDropAction action)
+    {
         spawnedCount = count;
         currentTier = tier;
-        LevelVoices.PlayTier(tier);
-        ApplySky(tier);
+        LevelVoices.PlayTier(Mathf.Clamp(ActivePhase - 1, 0, 2));
+        ApplySky(Mathf.Clamp(ActivePhase - 1, 0, 2));
+        actionFlash = BallDropPhaseConfig.ActionHint(action);
+        actionFlashUntil = Time.time + 1.25f;
+        RefreshHud();
+    }
+
+    public void WrongAction(DropBall ball, string hint)
+    {
+        if (!running || ball == null || ball.resolved)
+            return;
+
+        ball.wrongAttempts++;
+        wrongActions++;
+        actionFlash = string.IsNullOrEmpty(hint) ? "WRONG ACTION" : hint;
+        actionFlashUntil = Time.time + 0.9f;
         RefreshHud();
     }
 
@@ -190,6 +240,12 @@ public class BallDropRound : MonoBehaviour
 
         if (feedbackShowing && Time.time >= feedbackHideAt)
             HideFeedback();
+
+        if (!string.IsNullOrEmpty(actionFlash) && Time.time >= actionFlashUntil)
+        {
+            actionFlash = null;
+            RefreshHud();
+        }
 
         if (!running)
             return;
@@ -273,6 +329,8 @@ public class BallDropRound : MonoBehaviour
         ended = true;
         running = false;
         StopSpawning();
+        if (distractor != null)
+            distractor.Stop();
         ResolveLeftovers();
 
         BallDropWalk walk = BallDropWalk.FindActive();
@@ -335,6 +393,9 @@ public class BallDropRound : MonoBehaviour
         return report;
     }
 
+    public int DistractorHits => distractor != null ? distractor.promptsHit : 0;
+    public int DistractorMisses => distractor != null ? distractor.promptsMissed : 0;
+
     string LastBallText()
     {
         if (records.Count == 0)
@@ -382,7 +443,10 @@ public class BallDropRound : MonoBehaviour
 
         if (levelValues.Count == 0)
             FindTexts("Level Value", levelValues);
-        SetTexts(levelValues, TierName(currentTier));
+        string levelLabel = !string.IsNullOrEmpty(actionFlash)
+            ? actionFlash
+            : BallDropPhaseConfig.PhaseLabel(ActivePhase);
+        SetTexts(levelValues, levelLabel);
 
         if (timerValues.Count == 0)
             FindTexts("Timer Value", timerValues);
@@ -390,7 +454,7 @@ public class BallDropRound : MonoBehaviour
 
         if (ballsValues.Count == 0)
             FindTexts("Balls Value", ballsValues);
-        SetTexts(ballsValues, spawnedCount + "/" + BallDropSystem.BallTotal);
+        SetTexts(ballsValues, spawnedCount + "/" + BallDropSystem.CurrentBallTotal);
     }
 
     void ShowFeedback(bool caught)
@@ -416,11 +480,7 @@ public class BallDropRound : MonoBehaviour
 
     static string TierName(int tier)
     {
-        if (tier <= 0)
-            return "Easy";
-        if (tier == 1)
-            return "Moderate";
-        return "Hard";
+        return BallDropPhaseConfig.PhaseLabel(tier + 1);
     }
 
     static void SetTexts(List<TMP_Text> labels, string value)
