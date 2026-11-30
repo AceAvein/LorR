@@ -30,7 +30,10 @@ public class ReactionLightResults : MonoBehaviour
                 { "averageReactionMs", report.averageReactionMs },
                 { "correct", report.correct },
                 { "incorrect", report.incorrect },
-                { "missed", report.missed }
+                { "missed", report.missed },
+                { "phase", ReactionLightRound.Instance != null
+                    ? ReactionLightRound.Instance.ActivePhase
+                    : ReactionLightPhaseConfig.ActivePhase }
             });
 
         if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
