@@ -36,7 +36,8 @@ public class BallAssignController : MonoBehaviour
         ResolveReferences();
         BindTemplates();
 
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+        // Legacy Guided * scene still disabled; same-scene Guided uses BallDropGuidedLesson.
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !BallDropGuidedMode.IsActive)
         {
             ShowObjective();
             enabled = false;
@@ -128,11 +129,45 @@ public class BallAssignController : MonoBehaviour
 
     void OnObjectiveStartPressed()
     {
-        // Color Sort pattern: first Start unlocks walk + Dialogue circle; game starts later via pole StartButton.
+        if (BallDropGuidedMode.IsActive)
+        {
+            BeginGuidedOrPractice();
+            return;
+        }
+
+        // Unguided: first Start unlocks walk + Dialogue circle; game starts later via pole StartButton.
         if (BallDropIntroDirector.TryConsumeStartButton())
             return;
 
         StartFromObjective();
+    }
+
+    void BeginGuidedOrPractice()
+    {
+        BallDropGuidedLesson lesson = BallDropGuidedLesson.Instance;
+        if (lesson == null)
+            lesson = FindFirstObjectByType<BallDropGuidedLesson>();
+
+        if (lesson != null && !lesson.IsComplete && !lesson.IsRunning)
+        {
+            if (objectiveScreen != null)
+                objectiveScreen.SetActive(false);
+            lesson.BeginFromStartButton();
+            return;
+        }
+
+        if (lesson != null && lesson.IsRunning)
+            return;
+
+        StartFromPoleButtonAfterCheck();
+    }
+
+    /// <summary>Called by BallDropGuidedLesson after teaching beats.</summary>
+    public void StartGuidedPracticeAfterLesson()
+    {
+        if (round != null)
+            round.EndGuidedLessonShell();
+        StartFromPoleButtonAfterCheck();
     }
 
     public void ShowObjective()
@@ -217,6 +252,13 @@ public class BallAssignController : MonoBehaviour
     {
         if (countingDown)
             return;
+
+        if (BallDropGuidedMode.IsActive)
+        {
+            BeginGuidedOrPractice();
+            return;
+        }
+
         if (round != null && round.running)
             return;
         if (!BallDropIntroDirector.IsTrainingUnlocked)

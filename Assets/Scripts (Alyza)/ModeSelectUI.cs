@@ -179,11 +179,14 @@ public class ModeSelectUI : MonoBehaviour
         string mode = pendingGuided ? ProgressionConfig.ModeGuided : ProgressionConfig.ModeUnguided;
         ProgressionSessionContext.Set(moduleId, mode, phase);
 
-        // Object Placement Guided uses the same Simulation scene (phase via SelectedPhase).
+        // Color Sort + Ball Drop Guided use the same Simulation scene (phase via SelectedPhase).
         // Other modules still use separate Guided * scenes until migrated.
-        bool colorSortSameScene = ModuleScenes.IsColorSort(pendingMode) ||
-                                  string.Equals(pendingMode, "Color Sort", System.StringComparison.OrdinalIgnoreCase);
-        string sceneName = (pendingGuided && !colorSortSameScene)
+        bool sameSceneGuided =
+            ModuleScenes.IsColorSort(pendingMode) ||
+            ModuleScenes.IsBallDrop(pendingMode) ||
+            string.Equals(pendingMode, "Color Sort", System.StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(pendingMode, "Ball Drop", System.StringComparison.OrdinalIgnoreCase);
+        string sceneName = (pendingGuided && !sameSceneGuided)
             ? ("Guided " + pendingMode)
             : pendingMode;
         HideSelect();

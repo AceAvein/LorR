@@ -235,6 +235,64 @@ public class BallDropSystem : MonoBehaviour
         return SpawnWrapped(template, forLeftHand, 0, position, fallSpeed, BallDropAction.CatchGrip, kind);
     }
 
+    /// <summary>Guided lesson: one ball of a specific kind/action (no spawn-loop counting).</summary>
+    public GameObject SpawnTutorial(BallDropKind wantKind, BallDropAction action, float fallSpeed)
+    {
+        StopSpawning();
+        EnsureTemplatesFromScene();
+        CacheSpawnPoints();
+
+        GameObject template = FindTemplateForKind(wantKind);
+        if (template == null && ballTemplates.Count > 0)
+            template = ballTemplates[0];
+        if (template == null)
+            return null;
+
+        bool forNdhLeft = ProfileManager.IsNonDominantLeft();
+        if (BallDropRound.Instance != null)
+            forNdhLeft = BallDropRound.Instance.nonDominantIsLeft;
+
+        if (assign != null)
+            assign.ShowUpcomingBall(template);
+
+        BallDropKind kind = BallDropPhaseConfig.ClassifyTemplateName(template.name);
+        if (wantKind != BallDropKind.AnyCatch)
+            kind = wantKind;
+
+        Vector3 position = PickSpawnPosition();
+        GameObject go = SpawnWrapped(template, forNdhLeft, 0, position, fallSpeed, action, kind);
+        if (BallDropRound.Instance != null)
+            BallDropRound.Instance.BallSpawned(1, 0, action);
+        return go;
+    }
+
+    void EnsureTemplatesFromScene()
+    {
+        if (ballTemplates.Count > 0)
+            return;
+        if (assign != null)
+        {
+            // Templates filled on Begin; for lesson before Begin, pull from assign.
+            for (int i = 0; i < assign.sportsBalls.Length; i++)
+            {
+                if (assign.sportsBalls[i] != null && assign.sportsBalls[i].template != null)
+                    ballTemplates.Add(assign.sportsBalls[i].template);
+            }
+        }
+    }
+
+    GameObject FindTemplateForKind(BallDropKind want)
+    {
+        EnsureTemplatesFromScene();
+        for (int i = 0; i < ballTemplates.Count; i++)
+        {
+            if (ballTemplates[i] != null && BallDropPhaseConfig.NameMatchesKind(ballTemplates[i].name, want))
+                return ballTemplates[i];
+        }
+
+        return null;
+    }
+
     Vector3 PickSpawnPosition()
     {
         if (spawnPoints == null || spawnPoints.Length == 0)

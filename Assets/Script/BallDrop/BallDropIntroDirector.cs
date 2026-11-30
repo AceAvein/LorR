@@ -134,7 +134,8 @@ public class BallDropIntroDirector : MonoBehaviour
     {
         if (!scene.IsValid() || !ModuleScenes.IsBallDrop(scene.name))
             return;
-        if (ModuleScenes.IsGuided(scene.name))
+        // Guided uses BallDropGuidedLesson on the same Simulation scene (no Rivera walk-in intro).
+        if (ModuleScenes.IsGuided(scene.name) || BallDropGuidedMode.IsActive)
             return;
         if (Object.FindAnyObjectByType<BallDropIntroDirector>() != null)
             return;

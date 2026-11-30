@@ -25,7 +25,10 @@ public class BallDropResults : MonoBehaviour
                 { "averageReaction", report.averageReaction },
                 { "distractorHits", distractorHits },
                 { "distractorMisses", distractorMisses },
-                { "phase", BallDropRound.Instance != null ? BallDropRound.Instance.ActivePhase : BallDropPhaseConfig.ActivePhase }
+                { "phase", BallDropRound.Instance != null ? BallDropRound.Instance.ActivePhase : BallDropPhaseConfig.ActivePhase },
+                { "mode", BallDropGuidedMode.IsActive
+                    ? ProgressionConfig.ModeGuided
+                    : ProgressionConfig.ModeUnguided }
             });
 
         EnsureVisuals();
@@ -34,6 +37,39 @@ public class BallDropResults : MonoBehaviour
         successCount.text = report.success.ToString();
         failCount.text = report.fail.ToString();
         averageReaction.text = report.averageReaction.ToString("0.0") + "s";
+
+        if (BallDropGuidedMode.IsActive)
+            AppendGuidanceSummary(report);
+    }
+
+    void AppendGuidanceSummary(BallDropReport report)
+    {
+        Transform panel = transform.Find("ResultsPanel");
+        if (panel == null)
+            return;
+
+        string summary = BallDropGuidedDialogue.GuidanceSummary(
+            BallDropPhaseConfig.ActivePhase, report.interceptionRate);
+
+        GameObject go = new GameObject("Value_GuidanceSummary");
+        go.transform.SetParent(panel, false);
+        RectTransform rect = go.AddComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0.08f, 0.02f);
+        rect.anchorMax = new Vector2(0.92f, 0.12f);
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+
+        TextMeshProUGUI text = go.AddComponent<TextMeshProUGUI>();
+        text.font = TMP_Settings.defaultFontAsset;
+        if (text.font == null)
+            text.font = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
+        text.fontSize = 2.2f;
+        text.fontStyle = FontStyles.Bold;
+        text.alignment = TextAlignmentOptions.Center;
+        text.color = new Color(0.1f, 0.25f, 0.35f, 1f);
+        text.enableWordWrapping = true;
+        text.raycastTarget = false;
+        text.text = summary;
     }
 
     void EnsureVisuals()

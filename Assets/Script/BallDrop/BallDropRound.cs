@@ -59,6 +59,10 @@ public class BallDropRound : MonoBehaviour
     string actionFlash;
     float actionFlashUntil;
 
+    bool guidedLessonShell;
+    bool guidedAwaitingTutorial;
+    bool guidedLastTutorialSuccess;
+
     void Awake()
     {
         Instance = this;
@@ -220,6 +224,8 @@ public class BallDropRound : MonoBehaviour
         actionFlash = string.IsNullOrEmpty(hint) ? "WRONG ACTION" : hint;
         actionFlashUntil = Time.time + 0.9f;
         RefreshHud();
+        // Guided lesson treats wrong action as fail for this drop (ball keeps falling / reject).
+        // Miss path or later resolve will clear awaiting if needed.
     }
 
     static void ApplySky(int tier)
@@ -250,6 +256,12 @@ public class BallDropRound : MonoBehaviour
         if (!running)
             return;
 
+        if (guidedLessonShell)
+        {
+            RefreshHud();
+            return;
+        }
+
         timeRemaining -= Time.deltaTime;
         elapsed += Time.deltaTime;
 
@@ -262,6 +274,52 @@ public class BallDropRound : MonoBehaviour
         }
 
         RefreshHud();
+    }
+
+    public void BeginGuidedLessonShell(BallDropSystem system)
+    {
+        dropSystem = system;
+        guidedLessonShell = true;
+        guidedAwaitingTutorial = false;
+        guidedLastTutorialSuccess = false;
+        ActivePhase = BallDropPhaseConfig.ActivePhase;
+        phaseSettings = BallDropPhaseConfig.Get(ActivePhase);
+        records.Clear();
+        wrongGrabs = 0;
+        wrongActions = 0;
+        elapsed = 0f;
+        timeRemaining = 9999f;
+        spawnedCount = 0;
+        ended = false;
+        running = true;
+        actionFlash = "GUIDED";
+        HideFeedback();
+        ShowWristHud();
+        if (system != null)
+            system.StopSpawning();
+        RefreshHud();
+    }
+
+    public void GuidedArmForTutorialDrop()
+    {
+        guidedLessonShell = true;
+        guidedAwaitingTutorial = true;
+        guidedLastTutorialSuccess = false;
+        running = true;
+        ended = false;
+    }
+
+    public bool GuidedAwaitingTutorialResult => guidedAwaitingTutorial;
+
+    public bool GuidedLastTutorialSuccess => guidedLastTutorialSuccess;
+
+    public void EndGuidedLessonShell()
+    {
+        guidedLessonShell = false;
+        guidedAwaitingTutorial = false;
+        running = false;
+        if (dropSystem != null)
+            dropSystem.StopSpawning();
     }
 
     public void WrongGrab(DropBall ball)
@@ -280,6 +338,17 @@ public class BallDropRound : MonoBehaviour
 
         ball.resolved = true;
         float reaction = ball.spawnedAt <= 0f ? 0f : Time.time - ball.spawnedAt;
+
+        if (guidedLessonShell)
+        {
+            guidedAwaitingTutorial = false;
+            guidedLastTutorialSuccess = true;
+            BallDropSounds.PlayCatch();
+            ShowFeedback(true);
+            RefreshHud();
+            return;
+        }
+
         records.Add(MakeRecord(ball, true, reaction));
         BallDropSounds.PlayCatch();
 
@@ -300,6 +369,18 @@ public class BallDropRound : MonoBehaviour
             return;
 
         ball.resolved = true;
+
+        if (guidedLessonShell)
+        {
+            guidedAwaitingTutorial = false;
+            guidedLastTutorialSuccess = false;
+            BallDropSounds.PlayMiss();
+            ShowFeedback(false);
+            Destroy(ball.gameObject);
+            RefreshHud();
+            return;
+        }
+
         records.Add(MakeRecord(ball, false, 0f));
         BallDropSounds.PlayMiss();
         ShowFeedback(false);
@@ -309,6 +390,8 @@ public class BallDropRound : MonoBehaviour
 
     void TryFinishDeck()
     {
+        if (guidedLessonShell)
+            return;
         if (!running || records.Count < BallDropSystem.BallTotal)
             return;
 

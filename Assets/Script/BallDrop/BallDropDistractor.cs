@@ -74,6 +74,14 @@ public class BallDropDistractor : MonoBehaviour
             panel.SetActive(false);
     }
 
+    /// <summary>Guided lesson: force a prompt immediately.</summary>
+    public void ForceShowPrompt()
+    {
+        if (!running)
+            Begin();
+        ShowPromptNow();
+    }
+
     void MaybeShow()
     {
         if (!running || GamePauseMenu.IsFrozen || armed)
@@ -81,6 +89,11 @@ public class BallDropDistractor : MonoBehaviour
         if (Random.value > 0.55f)
             return;
 
+        ShowPromptNow();
+    }
+
+    void ShowPromptNow()
+    {
         EnsureUi();
         PlaceInFront();
         panel.SetActive(true);
@@ -88,7 +101,7 @@ public class BallDropDistractor : MonoBehaviour
             label.text = "TAP!";
         armed = true;
         promptsShown++;
-        hideAt = Time.time + 2.0f;
+        hideAt = Time.time + 2.4f;
     }
 
     void OnHit()
