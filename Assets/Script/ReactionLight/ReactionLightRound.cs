@@ -82,6 +82,11 @@ public class ReactionLightRound : MonoBehaviour
     float inputFlashUntil;
     int flashMisses;
 
+    bool guidedLessonShell;
+    bool guidedAwaitingTutorial;
+    bool guidedLastTutorialSuccess;
+    bool guidedLastWasMiss;
+
     static readonly Color Red = new Color(0.85f, 0.08f, 0.08f);
     static readonly Color Green = new Color(0.1f, 0.9f, 0.2f);
     static readonly Color Blue = new Color(0.15f, 0.45f, 1f);
@@ -104,7 +109,8 @@ public class ReactionLightRound : MonoBehaviour
         if (!scene.IsValid() || !ModuleScenes.IsReactionLight(scene.name))
             return;
 
-        if (ModuleScenes.IsGuided(scene.name))
+        // Legacy Guided * scene skipped; same-scene Guided uses ReactionLightGuidedLesson.
+        if (ModuleScenes.IsGuided(scene.name) && !ReactionLightGuidedMode.IsActive)
             return;
 
         if (Instance != null)
@@ -161,6 +167,15 @@ public class ReactionLightRound : MonoBehaviour
         if (!running)
             return;
 
+        if (guidedLessonShell)
+        {
+            RefreshHud();
+            ReadPokes();
+            if (setOpen && flashOpen && Time.time >= flashEndsAt)
+                MissFlash();
+            return;
+        }
+
         timeRemaining -= Time.deltaTime;
         if (timeRemaining <= 0f)
         {
@@ -199,6 +214,12 @@ public class ReactionLightRound : MonoBehaviour
 
     public void StartFromObjective()
     {
+        if (ReactionLightGuidedMode.IsActive)
+        {
+            BeginGuidedOrPractice();
+            return;
+        }
+
         if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
             return;
 
@@ -215,6 +236,12 @@ public class ReactionLightRound : MonoBehaviour
     /// <summary>World Btn_Start_World poke — starts countdown + round after intro unlock.</summary>
     public void StartFromWorldButton()
     {
+        if (ReactionLightGuidedMode.IsActive)
+        {
+            BeginGuidedOrPractice();
+            return;
+        }
+
         if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
             return;
         if (running || countingDown)
@@ -225,15 +252,137 @@ public class ReactionLightRound : MonoBehaviour
         StartFromWorldAfterCheck();
     }
 
+    void BeginGuidedOrPractice()
+    {
+        ReactionLightGuidedLesson lesson = ReactionLightGuidedLesson.Instance;
+        if (lesson == null)
+            lesson = Object.FindAnyObjectByType<ReactionLightGuidedLesson>();
+
+        if (lesson != null && !lesson.IsComplete && !lesson.IsRunning)
+        {
+            if (objectiveScreen != null)
+                objectiveScreen.SetActive(false);
+            lesson.BeginFromStartButton();
+            return;
+        }
+
+        if (lesson != null && lesson.IsRunning)
+            return;
+
+        StartFromWorldAfterCheck();
+    }
+
     void StartFromWorldAfterCheck()
     {
         if (running || countingDown)
             return;
-        if (!ReactionLightIntroDirector.IsTrainingUnlocked)
+        if (!ReactionLightGuidedMode.IsActive && !ReactionLightIntroDirector.IsTrainingUnlocked)
             return;
 
         ProfileManager.TryGetNonDominantLeft(out bool leftHand);
         BeginCountdown(!leftHand);
+    }
+
+    public void BeginGuidedLessonShell()
+    {
+        guidedLessonShell = true;
+        guidedAwaitingTutorial = false;
+        guidedLastTutorialSuccess = false;
+        guidedLastWasMiss = false;
+        ActivePhase = ReactionLightPhaseConfig.ActivePhase;
+        phaseSettings = ReactionLightPhaseConfig.Get(ActivePhase);
+        ProfileManager.TryGetNonDominantLeft(out bool leftHand);
+        useRightHand = !leftHand;
+        BindHand();
+        greenHits = 0;
+        redHits = 0;
+        flashMisses = 0;
+        timeRemaining = 9999f;
+        setOpen = true;
+        flashOpen = false;
+        running = true;
+        countingDown = false;
+        SetBallsVisible(true);
+        PlaceBalls();
+        AssignColumns();
+        PaintAll(LightKind.Red);
+        ShowGameplayHud();
+        ShowWristHud();
+        if (objectiveScreen != null)
+            objectiveScreen.SetActive(false);
+        RefreshHud();
+    }
+
+    public void GuidedSpawnTutorialFlash(ReactionLightGuidedBeat beat)
+    {
+        if (!guidedLessonShell)
+            BeginGuidedLessonShell();
+
+        ClearLiveTargets();
+        PaintAll(LightKind.Red);
+        if (balls.Count == 0)
+        {
+            guidedAwaitingTutorial = false;
+            guidedLastTutorialSuccess = false;
+            return;
+        }
+
+        Target ball = PickTutorialBall(beat);
+        ReactionLightInputNeed need = beat.need;
+        LightKind paint = need == ReactionLightInputNeed.Grip ? LightKind.Blue : LightKind.Green;
+        if (need == ReactionLightInputNeed.Any)
+            paint = LightKind.Green;
+        // Phase IV teaching: force paint family from beat.
+        if (phaseSettings.mode == ReactionLightRuleMode.ColorPosition)
+            paint = beat.useTriggerFamilyPaint ? LightKind.Green : LightKind.Blue;
+
+        Paint(ball, paint, need, true);
+        liveTargets.Add(ball);
+        flashOpen = true;
+        flashEndsAt = Time.time + Mathf.Max(2.5f, phaseSettings.flashIntervalSec * 2f);
+        guidedAwaitingTutorial = true;
+        guidedLastTutorialSuccess = false;
+        guidedLastWasMiss = false;
+        setOpen = true;
+        running = true;
+        inputFlash = ReactionLightPhaseConfig.InputHint(need);
+        inputFlashUntil = Time.time + 1.2f;
+        RefreshHud();
+    }
+
+    Target PickTutorialBall(ReactionLightGuidedBeat beat)
+    {
+        if (beat.preferLeftColumn || beat.preferRightColumn)
+        {
+            for (int i = 0; i < balls.Count; i++)
+            {
+                Target t = balls[i];
+                if (t == null)
+                    continue;
+                bool left = t.column < Columns / 2;
+                if (beat.preferLeftColumn && left)
+                    return t;
+                if (beat.preferRightColumn && !left)
+                    return t;
+            }
+        }
+
+        return balls[Random.Range(0, balls.Count)];
+    }
+
+    public bool GuidedAwaitingTutorialResult => guidedAwaitingTutorial;
+    public bool GuidedLastTutorialSuccess => guidedLastTutorialSuccess;
+    public bool GuidedLastWasMiss => guidedLastWasMiss;
+
+    public void EndGuidedLessonAndStartPractice()
+    {
+        guidedLessonShell = false;
+        guidedAwaitingTutorial = false;
+        ClearLiveTargets();
+        PaintAll(LightKind.Red);
+        running = false;
+        setOpen = false;
+        StartFromWorldAfterCheck();
     }
 
     public void ChooseLeftHand()
@@ -431,6 +580,18 @@ public class ReactionLightRound : MonoBehaviour
             return;
 
         flashOpen = false;
+        if (guidedLessonShell)
+        {
+            guidedAwaitingTutorial = false;
+            guidedLastTutorialSuccess = false;
+            guidedLastWasMiss = true;
+            ShowWord("Oops");
+            BallDropSounds.PlayMiss();
+            ClearLiveTargets();
+            PaintAll(LightKind.Red);
+            return;
+        }
+
         flashMisses++;
         ShowWord("Oops");
         BallDropSounds.PlayMiss();
@@ -528,7 +689,8 @@ public class ReactionLightRound : MonoBehaviour
 
     void ShowResults()
     {
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+        // Legacy Guided-only scenes may skip; same-scene Guided shows results + Guidance Summary.
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !ReactionLightGuidedMode.IsActive)
             return;
 
         GameObject screen = FindNamed("ResultsScreen");
@@ -615,6 +777,19 @@ public class ReactionLightRound : MonoBehaviour
         {
             if (!InputMatches(ball.required))
             {
+                if (guidedLessonShell)
+                {
+                    guidedAwaitingTutorial = false;
+                    guidedLastTutorialSuccess = false;
+                    guidedLastWasMiss = false;
+                    ShowWord("Wrong");
+                    BallDropSounds.PlayMiss();
+                    flashOpen = false;
+                    ClearLiveTargets();
+                    PaintAll(LightKind.Red);
+                    return;
+                }
+
                 redHits++;
                 ShowWord("Wrong");
                 BallDropSounds.PlayMiss();
@@ -626,6 +801,20 @@ public class ReactionLightRound : MonoBehaviour
                     timeRemaining = 0f;
                     EndRound();
                 }
+                return;
+            }
+
+            if (guidedLessonShell)
+            {
+                guidedAwaitingTutorial = false;
+                guidedLastTutorialSuccess = true;
+                guidedLastWasMiss = false;
+                ShowWord("Great");
+                BallDropSounds.PlayCatch();
+                flashOpen = false;
+                flashEndsAt = float.PositiveInfinity;
+                ClearLiveTargets();
+                PaintAll(LightKind.Red);
                 return;
             }
 
@@ -642,6 +831,9 @@ public class ReactionLightRound : MonoBehaviour
         }
 
         // Red (idle / non-target) = error.
+        if (guidedLessonShell)
+            return;
+
         redHits++;
         ShowWord("Wrong");
         BallDropSounds.PlayMiss();

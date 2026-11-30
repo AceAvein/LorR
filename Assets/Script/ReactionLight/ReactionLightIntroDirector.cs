@@ -106,7 +106,8 @@ public class ReactionLightIntroDirector : MonoBehaviour
     {
         if (!scene.IsValid() || !ModuleScenes.IsReactionLight(scene.name))
             return;
-        if (ModuleScenes.IsGuided(scene.name))
+        // Guided uses ReactionLightGuidedLesson on the same Simulation scene.
+        if (ModuleScenes.IsGuided(scene.name) || ReactionLightGuidedMode.IsActive)
             return;
         if (Object.FindAnyObjectByType<ReactionLightIntroDirector>() != null)
             return;

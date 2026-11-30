@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -33,10 +34,14 @@ public class ReactionLightResults : MonoBehaviour
                 { "missed", report.missed },
                 { "phase", ReactionLightRound.Instance != null
                     ? ReactionLightRound.Instance.ActivePhase
-                    : ReactionLightPhaseConfig.ActivePhase }
+                    : ReactionLightPhaseConfig.ActivePhase },
+                { "mode", ReactionLightGuidedMode.IsActive
+                    ? ProgressionConfig.ModeGuided
+                    : ProgressionConfig.ModeUnguided }
             });
 
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+        // Legacy Guided-only scenes may skip UI; same-scene Guided shows results + Guidance Summary.
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !ReactionLightGuidedMode.IsActive)
             return;
 
         Transform panel = transform.Find("ResultsPanel");
@@ -51,6 +56,35 @@ public class ReactionLightResults : MonoBehaviour
         ResultsPanelStyle.AddValue(panel, "Value_Correct", 2).text = report.correct.ToString();
         ResultsPanelStyle.AddValue(panel, "Value_Incorrect", 3).text = report.incorrect.ToString();
         ResultsPanelStyle.AddValue(panel, "Value_Missed", 4).text = report.missed.ToString();
+
+        if (ReactionLightGuidedMode.IsActive)
+            AppendGuidanceSummary(panel, report);
+    }
+
+    static void AppendGuidanceSummary(Transform panel, ReactionLightReport report)
+    {
+        string summary = ReactionLightGuidedDialogue.GuidanceSummary(
+            ReactionLightPhaseConfig.ActivePhase, report.accuracy);
+
+        GameObject go = new GameObject("Value_GuidanceSummary");
+        go.transform.SetParent(panel, false);
+        RectTransform rect = go.AddComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0.08f, 0.02f);
+        rect.anchorMax = new Vector2(0.92f, 0.12f);
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+
+        TextMeshProUGUI text = go.AddComponent<TextMeshProUGUI>();
+        text.font = TMP_Settings.defaultFontAsset;
+        if (text.font == null)
+            text.font = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
+        text.fontSize = 2.2f;
+        text.fontStyle = FontStyles.Bold;
+        text.alignment = TextAlignmentOptions.Center;
+        text.color = new Color(0.1f, 0.25f, 0.35f, 1f);
+        text.enableWordWrapping = true;
+        text.raycastTarget = false;
+        text.text = summary;
     }
 
     Transform CreatePanel()
