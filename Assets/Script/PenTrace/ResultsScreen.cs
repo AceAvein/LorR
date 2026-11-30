@@ -35,7 +35,7 @@ public class ResultsScreen : MonoBehaviour
 
     void Awake()
     {
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
         {
             gameObject.SetActive(false);
             return;
@@ -62,10 +62,13 @@ public class ResultsScreen : MonoBehaviour
                 { "patternTotal", report.patternTotal },
                 { "timeUsed", report.timeUsed },
                 { "completionPct", completionPct },
-                { "phase", PenTracePhaseConfig.ActivePhase }
+                { "phase", PenTracePhaseConfig.ActivePhase },
+                { "mode", PenTraceGuidedMode.IsActive
+                    ? ProgressionConfig.ModeGuided
+                    : ProgressionConfig.ModeUnguided }
             });
 
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
             return;
 
         EnsureVisuals();
@@ -74,6 +77,42 @@ public class ResultsScreen : MonoBehaviour
         maxDeviation.text = report.maxDeviationMm.ToString("0.0") + " mm";
         pathCompletion.text = report.patternsCompleted + " / " + report.patternTotal;
         timeUsed.text = report.timeUsed + "s";
+
+        if (PenTraceGuidedMode.IsActive)
+            AppendGuidanceSummary(report);
+    }
+
+    void AppendGuidanceSummary(RoundReport report)
+    {
+        if (valueRoot == null)
+            return;
+
+        Transform existing = valueRoot.Find("Value_GuidanceSummary");
+        if (existing != null)
+            Destroy(existing.gameObject);
+
+        string summary = PenTraceGuidedDialogue.GuidanceSummary(
+            PenTracePhaseConfig.ActivePhase, report.avgDeviationMm);
+
+        GameObject go = new GameObject("Value_GuidanceSummary");
+        go.transform.SetParent(valueRoot, false);
+        RectTransform rect = go.AddComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0.08f, 0.02f);
+        rect.anchorMax = new Vector2(0.92f, 0.12f);
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+
+        TextMeshProUGUI text = go.AddComponent<TextMeshProUGUI>();
+        text.font = TMP_Settings.defaultFontAsset;
+        if (text.font == null)
+            text.font = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
+        text.fontSize = 2.2f;
+        text.fontStyle = FontStyles.Bold;
+        text.alignment = TextAlignmentOptions.Center;
+        text.color = new Color(0.1f, 0.25f, 0.35f, 1f);
+        text.enableWordWrapping = true;
+        text.raycastTarget = false;
+        text.text = summary;
     }
 
     void EnsureVisuals()

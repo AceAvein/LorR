@@ -73,7 +73,11 @@ public class PathManager : MonoBehaviour
             PaintGuide();
             patternCompleted = true;
             PatternReachedEnd?.Invoke();
-            if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+
+            // Lesson shell / legacy Guided scene: wait for lesson handler.
+            if (patternManager != null && patternManager.GuidedLessonShellActive)
+                return;
+            if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
                 return;
 
             StartCoroutine(PatternComplete());
@@ -136,7 +140,8 @@ public class PathManager : MonoBehaviour
         }
 
         float allowed = followDistance;
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+        if ((patternManager != null && patternManager.GuidedLessonShellActive) ||
+            (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive))
             allowed = 0.045f;
 
         if (found && bestDistance <= allowed && bestAlong > progress)

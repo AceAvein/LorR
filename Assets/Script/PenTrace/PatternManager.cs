@@ -54,13 +54,28 @@ public class PatternManager : MonoBehaviour
     readonly List<GuideStar> stars = new List<GuideStar>();
     readonly List<float> starDistances = new List<float>();
     int nextRecipe = -1;
+    bool guidedLessonShell;
     static Mesh starMesh;
     static Material starMaterial;
 
+    public bool GuidedLessonShellActive => guidedLessonShell;
+
     void Start()
     {
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+        // Legacy Guided-only scene (pre same-scene migration).
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
             return;
+
+        // Same-scene Guided: lesson owns first paths.
+        if (PenTraceGuidedMode.IsActive)
+        {
+            for (int i = 0; i < patterns.Length; i++)
+            {
+                if (patterns[i] != null)
+                    patterns[i].SetActive(false);
+            }
+            return;
+        }
 
         // Intro cutscene owns the first board reveal — defer live path until unlock.
         if (PenTraceIntroDirector.InstancePending())
@@ -84,13 +99,84 @@ public class PatternManager : MonoBehaviour
     /// </summary>
     public void BeginTrainingPaths()
     {
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
             return;
 
         if (generateRandomPatterns)
             ShowGenerated(true);
         else
             ShowPattern(0);
+    }
+
+    public void BeginGuidedLessonShell()
+    {
+        guidedLessonShell = true;
+        for (int i = 0; i < patterns.Length; i++)
+        {
+            if (patterns[i] != null)
+                patterns[i].SetActive(false);
+        }
+
+        HideGuidedPath();
+        if (pathManager != null)
+            pathManager.ClearRound();
+    }
+
+    /// <summary>
+    /// Show a gated tutorial path on Desk 1 for Guided lesson.
+    /// </summary>
+    public void ShowTutorialRecipe(PenTraceRecipe src, float guideWidth)
+    {
+        for (int i = 0; i < patterns.Length; i++)
+        {
+            if (patterns[i] != null)
+                patterns[i].SetActive(false);
+        }
+
+        EnsureGeneratedGuide();
+        // Force CurrentSetIndex = 0 (TracingBoard_Set1).
+        nextRecipe = 1;
+
+        Recipe recipe = ToRecipe(src);
+        FillRecipe(recipe);
+        generatedPath.transform.localPosition = new Vector3(0f, GuideSurfaceLift, 0f);
+        StyleGeneratedGuide(guideWidth);
+
+        PlaceIntroTracingAreaOnSet1();
+        FitPointsToActivePaper();
+        SnapPointsToPaperSurface();
+
+        generatedPath.gameObject.SetActive(true);
+        generatedPath.positionCount = generatedPoints.Count;
+        generatedPath.SetPositions(generatedPoints.ToArray());
+
+        PlaceLabel(startLabel, 0);
+        PlaceLabel(endLabel, generatedPoints.Count - 1);
+        if (startLabel != null)
+            startLabel.gameObject.SetActive(true);
+        if (endLabel != null)
+            endLabel.gameObject.SetActive(true);
+        PlaceStars(recipe.stars, true);
+
+        if (pathManager != null)
+        {
+            pathManager.guideWorldWidth = guideWidth;
+            pathManager.tracePath = generatedPath;
+            pathManager.traceEnd = endLabel != null ? endLabel.transform : null;
+            pathManager.ResetPattern();
+        }
+    }
+
+    public void EndGuidedLessonAndStartPractice()
+    {
+        guidedLessonShell = false;
+        HideGuidedPath();
+
+        Countdown countdown = FindFirstObjectByType<Countdown>(FindObjectsInactive.Include);
+        if (countdown != null)
+            countdown.StartCountdown();
+        else
+            BeginTrainingPaths();
     }
 
     /// <summary>
@@ -254,7 +340,9 @@ public class PatternManager : MonoBehaviour
 
     public void NextPattern()
     {
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+        if (guidedLessonShell)
+            return;
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
             return;
 
         if (generateRandomPatterns)
@@ -386,7 +474,7 @@ public class PatternManager : MonoBehaviour
 
     void PlaceOnCurrentSet()
     {
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
             return;
 
         Countdown countdown = FindFirstObjectByType<Countdown>(FindObjectsInactive.Include);

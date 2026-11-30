@@ -120,7 +120,7 @@ public class PenTraceIntroDirector : MonoBehaviour
     {
         if (!scene.IsValid() || !ModuleScenes.IsPenTrace(scene.name))
             return;
-        if (ModuleScenes.IsGuided(scene.name))
+        if (ModuleScenes.IsGuided(scene.name) || PenTraceGuidedMode.IsActive)
             return;
         if (Object.FindAnyObjectByType<PenTraceIntroDirector>() != null)
             return;

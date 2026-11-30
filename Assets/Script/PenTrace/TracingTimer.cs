@@ -50,7 +50,7 @@ public class TracingTimer : MonoBehaviour
 
     public void StartTimer()
     {
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
             return;
 
         gameObject.SetActive(true);
@@ -258,7 +258,7 @@ public class TracingTimer : MonoBehaviour
 
     public void CompleteGame()
     {
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
             return;
 
         if (!timerRunning)
@@ -275,7 +275,7 @@ public class TracingTimer : MonoBehaviour
 
     void ShowResults(bool deckCleared)
     {
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
             return;
 
         if (pathManager == null)

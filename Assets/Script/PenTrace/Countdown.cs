@@ -15,10 +15,11 @@ public class Countdown : MonoBehaviour
 
     public void StartCountdown()
     {
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
             return;
 
-        objectiveScreen.SetActive(false);
+        if (objectiveScreen != null)
+            objectiveScreen.SetActive(false);
 
         PathManager paths = FindFirstObjectByType<PathManager>();
         if (paths != null)
@@ -47,6 +48,14 @@ public class Countdown : MonoBehaviour
         countdownScreen.SetActive(false);
         PlaceTracingArea();
         tracingArea.SetActive(true);
+
+        if (PenTraceGuidedMode.IsActive)
+        {
+            PatternManager patterns = FindFirstObjectByType<PatternManager>(FindObjectsInactive.Include);
+            if (patterns != null)
+                patterns.BeginTrainingPaths();
+        }
+
         tracingTimer.StartTimer();
     }
 
