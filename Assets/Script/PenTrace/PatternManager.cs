@@ -33,12 +33,15 @@ public class PatternManager : MonoBehaviour
     // TracingBoard is local-rotated -90° X; lift is applied by SnapPointsToPaperSurface.
     const float GuideSurfaceLift = 0f;
     const float PaperSurfaceLift = 0.01f;
-    const float GuideLineWidthEasy = 0.022f;
-    const float GuideLineWidthModerate = 0.016f;
-    const float GuideLineWidthHard = 0.012f;
+    const float GuideLineWidthEasy = PenTracePhaseConfig.WidthPhaseI;
+    const float GuideLineWidthModerate = PenTracePhaseConfig.WidthPhaseII;
+    const float GuideLineWidthHard = PenTracePhaseConfig.WidthPhaseIII;
     static readonly Color GuideLineColor = new Color(0.2f, 0.85f, 0.35f, 1f);
 
+    int activePhase = 1;
     int currentPattern;
+
+    public int ActivePhase => activePhase;
     LineRenderer generatedPath;
     TextMeshPro startLabel;
     TextMeshPro endLabel;
@@ -335,7 +338,7 @@ public class PatternManager : MonoBehaviour
         generatedPath.transform.localPosition = new Vector3(0f, GuideSurfaceLift, 0f);
         Recipe recipe = DrawRecipe(newPlay);
         int tier = CurrentTier();
-        float guideWidth = GuideWidthForTier(tier);
+        float guideWidth = GuideWidthForActivePhase();
         StyleGeneratedGuide(guideWidth);
         FillRecipe(recipe);
 
@@ -357,7 +360,7 @@ public class PatternManager : MonoBehaviour
             endLabel.gameObject.SetActive(true);
         PlaceStars(recipe.stars, false);
 
-        // Tier-scaled width (Easy thicker, Hard thinner).
+        // Phase-scaled width (Phase I wider → Phase IV narrow).
         pathManager.guideWorldWidth = guideWidth;
         pathManager.tracePath = generatedPath;
         pathManager.traceEnd = endLabel.transform;
@@ -366,8 +369,14 @@ public class PatternManager : MonoBehaviour
         AnnounceTier(tier);
     }
 
+    float GuideWidthForActivePhase()
+    {
+        return PenTracePhaseConfig.GuideWidth(activePhase);
+    }
+
     static float GuideWidthForTier(int tier)
     {
+        // Legacy helper (intro / fallback). Live training uses GuideWidthForActivePhase.
         if (tier <= 0)
             return GuideLineWidthEasy;
         if (tier == 1)
@@ -392,12 +401,13 @@ public class PatternManager : MonoBehaviour
 
     void AnnounceTier(int tier)
     {
-        BallDropSky.ApplyCurrent(tier);
+        int skyTier = Mathf.Clamp(activePhase - 1, 0, 2);
+        BallDropSky.ApplyCurrent(skyTier);
         TracingTimer timer = FindFirstObjectByType<TracingTimer>(FindObjectsInactive.Include);
         if (timer == null || !timer.IsRunning)
             return;
 
-        LevelVoices.PlayTier(tier);
+        LevelVoices.PlayTier(skyTier);
     }
 
     void RefreshTracingHud()
@@ -843,59 +853,44 @@ public class PatternManager : MonoBehaviour
 
     void BuildDeck()
     {
-        List<Recipe> easy = new List<Recipe>();
-        List<Recipe> moderate = new List<Recipe>();
-        List<Recipe> hard = new List<Recipe>();
+        activePhase = PenTracePhaseConfig.ActivePhase;
 
-        AddGuide(easy, 0, 1, 0.1f, 0.2f, 1, 3);
-        AddGuide(easy, 0, 2, 0.09f, 0.22f, 1, 3);
-        AddGuide(easy, 0, 3, 0.07f, 0.22f, 1, 3);
-        AddGuide(easy, 1, 2, 0.1f, 0.2f, 1, 3);
-        AddGuide(easy, 1, 3, 0.08f, 0.22f, 1, 3);
-        AddGuide(easy, 3, 1, 0.1f, 0.2f, 1, 3);
-        AddGuide(easy, 3, 2, 0.08f, 0.22f, 1, 3);
-        AddGuide(easy, 5, 0, 0.1f, 0.2f, 1, 3);
-        AddGuide(easy, 6, 0, 0.1f, 0.22f, 1, 3);
-        AddGuide(easy, 4, 1, 0.08f, 0.22f, 1, 3);
+        List<PenTraceRecipe> set1 = new List<PenTraceRecipe>();
+        List<PenTraceRecipe> set2 = new List<PenTraceRecipe>();
+        List<PenTraceRecipe> set3 = new List<PenTraceRecipe>();
+        PenTracePhaseConfig.BuildPhaseDeck(activePhase, set1, set2, set3);
 
-        AddGuide(moderate, 0, 4, 0.16f, 0.4f, 1, 2);
-        AddGuide(moderate, 0, 5, 0.14f, 0.42f, 1, 2);
-        AddGuide(moderate, 7, 1, 0.16f, 0.42f, 1, 2);
-        AddGuide(moderate, 1, 4, 0.16f, 0.4f, 1, 2);
-        AddGuide(moderate, 1, 5, 0.14f, 0.42f, 1, 2);
-        AddGuide(moderate, 1, 6, 0.12f, 0.42f, 1, 2);
-        AddGuide(moderate, 3, 3, 0.14f, 0.4f, 1, 2);
-        AddGuide(moderate, 3, 4, 0.12f, 0.42f, 1, 2);
-        AddGuide(moderate, 4, 2, 0.16f, 0.42f, 1, 2);
-        AddGuide(moderate, 5, 1, 0.16f, 0.38f, 1, 2);
-
-        AddGuide(hard, 0, 1, 0.04f, 0.36f, 3, 1);
-        AddGuide(hard, 0, 2, 0.035f, 0.36f, 3, 1);
-        AddGuide(hard, 0, 3, 0.03f, 0.36f, 3, 1);
-        AddGuide(hard, 1, 2, 0.04f, 0.36f, 3, 1);
-        AddGuide(hard, 1, 3, 0.035f, 0.36f, 3, 1);
-        AddGuide(hard, 1, 4, 0.03f, 0.36f, 3, 1);
-        AddGuide(hard, 3, 2, 0.035f, 0.36f, 3, 1);
-        AddGuide(hard, 3, 3, 0.03f, 0.36f, 3, 1);
-        AddGuide(hard, 4, 2, 0.04f, 0.36f, 3, 1);
-        AddGuide(hard, 7, 2, 0.035f, 0.36f, 3, 1);
-
-        Shuffle(easy);
-        Shuffle(moderate);
-        Shuffle(hard);
-
-        // Bible: 3 sets × 3 patterns/set. Set1/2/3 map to easy/moderate/hard desks.
-        easyCount = Mathf.Min(PenTraceBoards.PatternsPerSet, easy.Count);
-        moderateCount = Mathf.Min(PenTraceBoards.PatternsPerSet, moderate.Count);
-        hardCount = Mathf.Min(PenTraceBoards.PatternsPerSet, hard.Count);
+        // Bible: 3 sets × 3 patterns/set on Desk1→Desk2→Desk3 (same scene every phase).
+        easyCount = Mathf.Min(PenTraceBoards.PatternsPerSet, set1.Count);
+        moderateCount = Mathf.Min(PenTraceBoards.PatternsPerSet, set2.Count);
+        hardCount = Mathf.Min(PenTraceBoards.PatternsPerSet, set3.Count);
 
         deck.Clear();
         for (int i = 0; i < easyCount; i++)
-            deck.Add(easy[i]);
+            deck.Add(ToRecipe(set1[i]));
         for (int i = 0; i < moderateCount; i++)
-            deck.Add(moderate[i]);
+            deck.Add(ToRecipe(set2[i]));
         for (int i = 0; i < hardCount; i++)
-            deck.Add(hard[i]);
+            deck.Add(ToRecipe(set3[i]));
+    }
+
+    static Recipe ToRecipe(PenTraceRecipe src)
+    {
+        Recipe r = new Recipe();
+        r.kind = src.kind;
+        r.count = src.count;
+        r.amp = src.amp;
+        r.span = src.span;
+        r.passes = src.passes;
+        r.stars = src.stars;
+        return r;
+    }
+
+    public string PhaseHudLabel()
+    {
+        string phase = PenTracePhaseConfig.PhaseLabel(activePhase);
+        int set = CurrentSetIndex + 1;
+        return phase + " · Set " + set;
     }
 
     public int CurrentPatternIndex

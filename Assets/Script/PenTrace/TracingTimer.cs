@@ -65,8 +65,9 @@ public class TracingTimer : MonoBehaviour
         LevelVoices.Reset();
         if (patternManager != null && patternManager.HasDeck)
         {
-            LevelVoices.PlayTier(patternManager.CurrentTier());
-            BallDropSky.ApplyCurrent(patternManager.CurrentTier());
+            int skyTier = Mathf.Clamp(patternManager.ActivePhase - 1, 0, 2);
+            LevelVoices.PlayTier(skyTier);
+            BallDropSky.ApplyCurrent(skyTier);
         }
 
         if (pathManager != null)
@@ -139,7 +140,9 @@ public class TracingTimer : MonoBehaviour
             number = total;
 
         SetTexts(patternValues, number + "/" + total);
-        SetTexts(levelValues, patternManager.PatternTotal() > 0 ? TierName(patternManager.CurrentTier()) : "Easy");
+        SetTexts(levelValues, patternManager.PatternTotal() > 0
+            ? patternManager.PhaseHudLabel()
+            : PenTracePhaseConfig.PhaseLabel(PenTracePhaseConfig.ActivePhase));
     }
 
     public void RefreshHud()

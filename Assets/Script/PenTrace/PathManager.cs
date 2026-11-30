@@ -443,18 +443,15 @@ public class PathManager : MonoBehaviour
 
     static string TierName(int tier)
     {
+        // Desk set slot 0/1/2 within the active clinical phase.
         if (tier < 0)
             return "None";
-
         if (tier == 0)
-            return "Easy";
-
+            return "Set 1";
         if (tier == 1)
-            return "Moderate";
-
+            return "Set 2";
         if (tier == 2)
-            return "Hard";
-
+            return "Set 3";
         return "None";
     }
 

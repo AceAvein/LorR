@@ -61,7 +61,8 @@ public class ResultsScreen : MonoBehaviour
                 { "patternsCompleted", report.patternsCompleted },
                 { "patternTotal", report.patternTotal },
                 { "timeUsed", report.timeUsed },
-                { "completionPct", completionPct }
+                { "completionPct", completionPct },
+                { "phase", PenTracePhaseConfig.ActivePhase }
             });
 
         if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
