@@ -112,9 +112,29 @@ public class ReactionLightIntroDirector : MonoBehaviour
         if (Object.FindAnyObjectByType<ReactionLightIntroDirector>() != null)
             return;
 
+        if (LorRDevSettings.SkipCutscenesAndDialogue)
+        {
+            ApplyDevSkipUnlock();
+            return;
+        }
+
         GameObject host = new GameObject("ReactionLightIntroDirector");
         SceneManager.MoveGameObjectToScene(host, scene);
         host.AddComponent<ReactionLightIntroDirector>();
+    }
+
+    /// <summary>Dev Stage ON: no Rivera / dialogue / cutscene — unlock training Start.</summary>
+    static void ApplyDevSkipUnlock()
+    {
+        HasCompleted = true;
+        ReactionLightWalk.MovementLocked = false;
+        GameObject objective = GameObject.Find("ObjectiveScreen");
+        if (objective != null)
+            objective.SetActive(true);
+        ReactionLightRound round = Object.FindFirstObjectByType<ReactionLightRound>(FindObjectsInactive.Include);
+        if (round != null)
+            round.ResetResultLabelReady();
+        Debug.Log("[ReactionLightIntro] Dev Stage — skipped cutscene/dialogue.");
     }
 
     public static bool TryConsumeStartButton()

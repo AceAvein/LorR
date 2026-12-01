@@ -179,10 +179,28 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
         if (Object.FindAnyObjectByType<ObjectPlacementIntroDirector>() != null)
             return;
 
+        if (LorRDevSettings.SkipCutscenesAndDialogue)
+        {
+            ApplyDevSkipUnlock();
+            return;
+        }
+
         HasCompleted = false;
         GameObject host = new GameObject("ObjectPlacementIntroDirector");
         SceneManager.MoveGameObjectToScene(host, scene);
         host.AddComponent<ObjectPlacementIntroDirector>();
+    }
+
+    /// <summary>Dev Stage ON: no Rivera / dialogue / cutscene — unlock walk and arm training start.</summary>
+    static void ApplyDevSkipUnlock()
+    {
+        HasCompleted = true;
+        ColorSortWalk.MovementLocked = false;
+        GameObject objective = GameObject.Find("ObjectiveScreen");
+        // Keep Objective Start so Phase I can still press Start → countdown.
+        if (objective != null)
+            objective.SetActive(true);
+        Debug.Log("[ObjectPlacementIntro] Dev Stage — skipped cutscene/dialogue.");
     }
 
     public static bool TryConsumeStartButton()
@@ -1200,16 +1218,17 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
     float GetBoxBeltRideDirection(Transform belt)
     {
         if (station == null || belt == null)
-            return -1f;
+            return 1f;
 
         Transform tunnel = station.supplyBoxLeft;
         if (tunnel == null && station.conveyorLeft != null)
             tunnel = station.conveyorLeft.Find("ExitTunnel");
         if (tunnel == null)
-            return -1f;
+            return 1f;
 
         Vector3 toTunnel = tunnel.position - belt.position;
-        return Vector3.Dot(toTunnel, belt.right) >= 0f ? 1f : -1f;
+        // Match reversed ConveyorLeft gameplay flow (away from tunnel).
+        return Vector3.Dot(toTunnel, belt.right) >= 0f ? -1f : 1f;
     }
 
     IEnumerator RideTransformOnBelt(Transform target, Transform belt, float direction, float distance)

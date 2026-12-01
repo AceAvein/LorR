@@ -125,9 +125,32 @@ public class PenTraceIntroDirector : MonoBehaviour
         if (Object.FindAnyObjectByType<PenTraceIntroDirector>() != null)
             return;
 
+        if (LorRDevSettings.SkipCutscenesAndDialogue)
+        {
+            ApplyDevSkipUnlock();
+            return;
+        }
+
         GameObject host = new GameObject("PenTraceIntroDirector");
         SceneManager.MoveGameObjectToScene(host, scene);
         host.AddComponent<PenTraceIntroDirector>();
+    }
+
+    /// <summary>Dev Stage ON: no Rivera / dialogue / cutscene — unlock pens + training paths.</summary>
+    static void ApplyDevSkipUnlock()
+    {
+        HasCompleted = true;
+        PenTraceWalk.MovementLocked = false;
+        PenSelect penSelect = Object.FindFirstObjectByType<PenSelect>(FindObjectsInactive.Include);
+        if (penSelect != null)
+            penSelect.ShowStationPensForIntro();
+        PatternManager patterns = Object.FindFirstObjectByType<PatternManager>(FindObjectsInactive.Include);
+        if (patterns != null)
+            patterns.BeginTrainingPaths();
+        GameObject objective = GameObject.Find("ObjectiveScreen");
+        if (objective != null)
+            objective.SetActive(true);
+        Debug.Log("[PenTraceIntro] Dev Stage — skipped cutscene/dialogue.");
     }
 
     public static bool TryConsumeStartButton()

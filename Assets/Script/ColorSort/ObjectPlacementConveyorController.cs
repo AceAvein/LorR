@@ -4,7 +4,8 @@ using UnityEngine;
 
 /// <summary>
 /// Index-finger poke on Btn_Start_World (either hand) → press anim → both belts run.
-/// Front = grocery items; left = sorted boxes. Both scroll toward the left (-X).
+/// Front = grocery items (scroll toward left / -X).
+/// Left = sorted boxes (scroll opposite / +X).
 /// </summary>
 [DisallowMultipleComponent]
 public class ObjectPlacementConveyorController : MonoBehaviour
@@ -105,11 +106,11 @@ public class ObjectPlacementConveyorController : MonoBehaviour
         if (left == null)
             left = transform.Find("ConveyorLeft");
 
-        // Both belts flow toward the left.
+        // Front belt → left (-X). ConveyorLeft → reversed (+X).
         if (front != null)
             belts.Add(BuildRig(front, station != null ? station.beltSurface : null, -1f));
         if (left != null)
-            belts.Add(BuildRig(left, station != null ? station.beltSurfaceLeft : null, -1f));
+            belts.Add(BuildRig(left, station != null ? station.beltSurfaceLeft : null, 1f));
     }
 
     BeltRig BuildRig(Transform root, Transform beltSurfaceOverride, float direction)

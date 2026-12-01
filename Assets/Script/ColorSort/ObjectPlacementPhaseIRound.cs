@@ -352,13 +352,14 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         direction = -1f;
     }
 
-    /// <summary>Left belt carries sorted boxes out. Both belts flow toward the left.</summary>
+    /// <summary>Left belt carries sorted boxes; flow is reversed vs the front item belt.</summary>
     void GetBoxConveyor(out Transform belt, out float direction)
     {
         belt = station.beltSurfaceLeft != null ? station.beltSurfaceLeft : station.conveyorLeft;
         if (belt == null)
             belt = station.beltSurface != null ? station.beltSurface : station.conveyor;
-        direction = -1f;
+        // Reversed ConveyorLeft flow (opposite of previous toward-tunnel direction).
+        direction = 1f;
 
         Transform tunnel = station.supplyBoxLeft;
         if (tunnel == null && station.conveyorLeft != null)
@@ -367,7 +368,8 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         if (belt != null && tunnel != null)
         {
             Vector3 toTunnel = tunnel.position - belt.position;
-            direction = Vector3.Dot(toTunnel, belt.right) >= 0f ? 1f : -1f;
+            // Away from tunnel / opposite of prior exit flow.
+            direction = Vector3.Dot(toTunnel, belt.right) >= 0f ? -1f : 1f;
         }
     }
 

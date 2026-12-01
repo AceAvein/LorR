@@ -140,9 +140,26 @@ public class BallDropIntroDirector : MonoBehaviour
         if (Object.FindAnyObjectByType<BallDropIntroDirector>() != null)
             return;
 
+        if (LorRDevSettings.SkipCutscenesAndDialogue)
+        {
+            ApplyDevSkipUnlock();
+            return;
+        }
+
         GameObject host = new GameObject("BallDropIntroDirector");
         SceneManager.MoveGameObjectToScene(host, scene);
         host.AddComponent<BallDropIntroDirector>();
+    }
+
+    /// <summary>Dev Stage ON: no Rivera / dialogue / cutscene — unlock training Start.</summary>
+    static void ApplyDevSkipUnlock()
+    {
+        HasCompleted = true;
+        BallDropWalk.MovementLocked = false;
+        GameObject objective = GameObject.Find("ObjectiveScreen");
+        if (objective != null)
+            objective.SetActive(true);
+        Debug.Log("[BallDropIntro] Dev Stage — skipped cutscene/dialogue.");
     }
 
     public static bool TryConsumeStartButton()
