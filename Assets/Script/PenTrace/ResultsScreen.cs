@@ -47,39 +47,51 @@ public class ResultsScreen : MonoBehaviour
 
     public void Show(RoundReport report)
     {
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
+            return;
+
+        gameObject.SetActive(true);
+        EnsureVisuals();
+
+        if (avgDeviation != null)
+            avgDeviation.text = report.avgDeviationMm.ToString("0.0") + " mm";
+        if (maxDeviation != null)
+            maxDeviation.text = report.maxDeviationMm.ToString("0.0") + " mm";
+        if (pathCompletion != null)
+            pathCompletion.text = report.patternsCompleted + " / " + report.patternTotal;
+        if (timeUsed != null)
+            timeUsed.text = report.timeUsed + "s";
+
+        if (PenTraceGuidedMode.IsActive)
+            AppendGuidanceSummary(report);
+
         float completionPct = report.patternTotal <= 0
             ? 0f
             : (100f * report.patternsCompleted / report.patternTotal);
 
-        ProgressionSessionRecorder.Record(
-            ProgressionConfig.PenTrace,
-            completionPct,
-            new System.Collections.Generic.Dictionary<string, object>
-            {
-                { "avgDeviationMm", report.avgDeviationMm },
-                { "maxDeviationMm", report.maxDeviationMm },
-                { "patternsCompleted", report.patternsCompleted },
-                { "patternTotal", report.patternTotal },
-                { "timeUsed", report.timeUsed },
-                { "completionPct", completionPct },
-                { "phase", PenTracePhaseConfig.ActivePhase },
-                { "mode", PenTraceGuidedMode.IsActive
-                    ? ProgressionConfig.ModeGuided
-                    : ProgressionConfig.ModeUnguided }
-            });
-
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
-            return;
-
-        EnsureVisuals();
-
-        avgDeviation.text = report.avgDeviationMm.ToString("0.0") + " mm";
-        maxDeviation.text = report.maxDeviationMm.ToString("0.0") + " mm";
-        pathCompletion.text = report.patternsCompleted + " / " + report.patternTotal;
-        timeUsed.text = report.timeUsed + "s";
-
-        if (PenTraceGuidedMode.IsActive)
-            AppendGuidanceSummary(report);
+        try
+        {
+            ProgressionSessionRecorder.Record(
+                ProgressionConfig.PenTrace,
+                completionPct,
+                new System.Collections.Generic.Dictionary<string, object>
+                {
+                    { "avgDeviationMm", report.avgDeviationMm },
+                    { "maxDeviationMm", report.maxDeviationMm },
+                    { "patternsCompleted", report.patternsCompleted },
+                    { "patternTotal", report.patternTotal },
+                    { "timeUsed", report.timeUsed },
+                    { "completionPct", completionPct },
+                    { "phase", PenTracePhaseConfig.ActivePhase },
+                    { "mode", PenTraceGuidedMode.IsActive
+                        ? ProgressionConfig.ModeGuided
+                        : ProgressionConfig.ModeUnguided }
+                });
+        }
+        catch (System.Exception ex)
+        {
+            Debug.LogWarning("ResultsScreen: progression record failed: " + ex.Message);
+        }
     }
 
     void AppendGuidanceSummary(RoundReport report)

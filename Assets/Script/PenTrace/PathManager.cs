@@ -498,7 +498,17 @@ public class PathManager : MonoBehaviour
         if (timer != null)
             timer.HideFeedback();
 
-        patternManager.NextPattern();
+        // After Table 1 / Table 2 (all phases): clear pattern+ink, show move prompt, then next desk.
+        // After Table 3 final pattern: clear pattern+ink before results.
+        if (patternManager != null)
+        {
+            if (patternManager.NeedsNextTablePrompt())
+                yield return patternManager.ShowNextTablePrompt(3.5f);
+            else if (patternManager.DeckFinished())
+                patternManager.HideTrainingPatternForSetPrompt();
+
+            patternManager.NextPattern();
+        }
     }
 
     public void ClearRound()
@@ -508,6 +518,17 @@ public class PathManager : MonoBehaviour
         patternScored = false;
         finished.Clear();
         ink.Clear();
+    }
+
+    /// <summary>Clear drawn ink + visible pen strokes (used before set-complete prompt / results).</summary>
+    public void ClearInkOnly()
+    {
+        ink.Clear();
+        progress = 0f;
+        patternCompleted = true;
+        coloredPath = null;
+        if (PenTrail.Active != null)
+            PenTrail.Active.ClearInk();
     }
 
     public void ResetPattern()

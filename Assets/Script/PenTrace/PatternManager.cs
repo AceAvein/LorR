@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -45,6 +46,8 @@ public class PatternManager : MonoBehaviour
     LineRenderer generatedPath;
     TextMeshPro startLabel;
     TextMeshPro endLabel;
+    TextMeshPro setPromptLabel;
+    const string SetCompletePromptName = PenTraceSetCompletePrompt.ObjectName;
     readonly List<Vector3> generatedPoints = new List<Vector3>();
     readonly List<Vector3> worldPoints = new List<Vector3>();
     readonly List<Recipe> deck = new List<Recipe>();
@@ -85,8 +88,11 @@ public class PatternManager : MonoBehaviour
                 if (patterns[i] != null)
                     patterns[i].SetActive(false);
             }
+            HideAllSetCompletePrompts();
             return;
         }
+
+        HideAllSetCompletePrompts();
 
         if (generateRandomPatterns)
             ShowGenerated(true);
@@ -101,6 +107,8 @@ public class PatternManager : MonoBehaviour
     {
         if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
             return;
+
+        HideAllSetCompletePrompts();
 
         if (generateRandomPatterns)
             ShowGenerated(true);
@@ -338,6 +346,102 @@ public class PatternManager : MonoBehaviour
         AnnounceTier(TierOf(index));
     }
 
+    /// <summary>
+    /// True after finishing Desk 1 or Desk 2 (3 patterns each) with more patterns left.
+    /// Same 3×3 desk flow for every phase.
+    /// </summary>
+    public bool NeedsNextTablePrompt()
+    {
+        if (guidedLessonShell || !generateRandomPatterns)
+            return false;
+        if (deck.Count <= 0 || nextRecipe <= 0 || nextRecipe >= deck.Count)
+            return false;
+        return nextRecipe % PenTraceBoards.PatternsPerSet == 0;
+    }
+
+    public bool DeckFinished()
+    {
+        return generateRandomPatterns && deck.Count > 0 && nextRecipe >= deck.Count;
+    }
+
+    public string NextTablePromptMessage()
+    {
+        return "Set Complete — Move to next table";
+    }
+
+    /// <summary>
+    /// After 3 patterns (all phases): clear pattern + pen ink from paper, then show
+    /// scene-authored SetCompletePrompt without changing its Hierarchy orientation.
+    /// </summary>
+    public IEnumerator ShowNextTablePrompt(float holdSeconds)
+    {
+        // Remove guide / pen writing / labels first so the prompt does not overlap.
+        HideTrainingPatternForSetPrompt();
+
+        HideAllSetCompletePrompts();
+        GameObject prompt = FindSetCompletePrompt(CurrentSetIndex);
+        if (prompt != null)
+        {
+            PenTraceSetCompletePrompt marker = prompt.GetComponent<PenTraceSetCompletePrompt>();
+            if (marker == null)
+                marker = prompt.AddComponent<PenTraceSetCompletePrompt>();
+            marker.PrepareForShow();
+            prompt.SetActive(true);
+            setPromptLabel = prompt.GetComponent<TextMeshPro>();
+        }
+        else
+            Debug.LogWarning("PatternManager: missing SetCompletePrompt under TracingBoard_Set" + (CurrentSetIndex + 1));
+
+        yield return new WaitForSeconds(Mathf.Max(0.5f, holdSeconds));
+
+        if (prompt != null)
+            prompt.SetActive(false);
+        setPromptLabel = null;
+    }
+
+    public void HideTrainingPatternForSetPrompt()
+    {
+        HideGuidedPath();
+
+        if (pathManager != null)
+        {
+            pathManager.ClearInkOnly();
+            pathManager.tracePath = null;
+            pathManager.traceEnd = null;
+        }
+
+        if (PenTrail.Active != null)
+            PenTrail.Active.ClearInk();
+
+        for (int i = 0; i < patterns.Length; i++)
+        {
+            if (patterns[i] != null)
+                patterns[i].SetActive(false);
+        }
+    }
+
+    void HideAllSetCompletePrompts()
+    {
+        for (int i = 0; i < PenTraceBoards.SetCount; i++)
+        {
+            GameObject prompt = FindSetCompletePrompt(i);
+            if (prompt != null)
+                prompt.SetActive(false);
+        }
+    }
+
+    static GameObject FindSetCompletePrompt(int setIndex)
+    {
+        Transform paper = PenTraceBoards.FindSet(setIndex);
+        if (paper == null)
+            return null;
+
+        Transform child = paper.Find(PenTraceSetCompletePrompt.AnchorName + "/" + SetCompletePromptName);
+        if (child == null)
+            child = paper.Find(SetCompletePromptName);
+        return child != null ? child.gameObject : null;
+    }
+
     public void NextPattern()
     {
         if (guidedLessonShell)
@@ -349,9 +453,18 @@ public class PatternManager : MonoBehaviour
         {
             if (deck.Count > 0 && nextRecipe >= deck.Count)
             {
-                TracingTimer timer = FindFirstObjectByType<TracingTimer>();
+                HideTrainingPatternForSetPrompt();
+                HideAllSetCompletePrompts();
+
+                TracingTimer timer = FindFirstObjectByType<TracingTimer>(FindObjectsInactive.Include);
                 if (timer != null)
+                {
+                    if (!timer.gameObject.activeInHierarchy)
+                        timer.gameObject.SetActive(true);
                     timer.CompleteGame();
+                }
+                else
+                    Debug.LogError("PatternManager: deck cleared but TracingTimer was not found — results cannot show.");
                 return;
             }
 

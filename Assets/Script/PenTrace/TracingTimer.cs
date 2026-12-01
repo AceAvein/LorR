@@ -31,6 +31,7 @@ public class TracingTimer : MonoBehaviour
     private float feedbackHideAt;
     private bool timerRunning = false;
     private bool feedbackShowing;
+    private bool sessionEnded;
 
     public bool IsRunning
     {
@@ -43,7 +44,9 @@ public class TracingTimer : MonoBehaviour
         ResolveWristHuds();
         ResolveFeedback();
         HideFeedback();
-        HideResults();
+        // Do not wipe results if this GO was activated mid-CompleteGame.
+        if (!sessionEnded)
+            HideResults();
         timeRemaining = timeLimit;
         UpdateTimerDisplay();
     }
@@ -261,16 +264,27 @@ public class TracingTimer : MonoBehaviour
         if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
             return;
 
-        if (!timerRunning)
-            return;
-
+        // Deck-cleared end must always reach results, even if StartTimer never ran
+        // (patterns can complete while the Timer GO was still inactive).
+        sessionEnded = true;
         timerRunning = false;
         HideFeedback();
-        if (pathManager.finishedScreen != null)
+        HideWristHud();
+
+        if (pathManager == null)
+            pathManager = FindFirstObjectByType<PathManager>(FindObjectsInactive.Include);
+        if (patternManager == null)
+            patternManager = FindFirstObjectByType<PatternManager>(FindObjectsInactive.Include);
+
+        if (pathManager != null && pathManager.finishedScreen != null)
             pathManager.finishedScreen.SetActive(false);
+
         ShowResults(true);
-        tracingBoard.SetActive(false);
-        tracingArea.SetActive(false);
+
+        if (tracingBoard != null)
+            tracingBoard.SetActive(false);
+        if (tracingArea != null && tracingArea != tracingBoard)
+            tracingArea.SetActive(false);
     }
 
     void ShowResults(bool deckCleared)
@@ -279,16 +293,33 @@ public class TracingTimer : MonoBehaviour
             return;
 
         if (pathManager == null)
+            pathManager = FindFirstObjectByType<PathManager>(FindObjectsInactive.Include);
+        if (pathManager == null)
+        {
+            Debug.LogError("TracingTimer.ShowResults: PathManager missing.");
             return;
+        }
 
         GameObject screen = FindResultsScreen();
         if (screen == null)
             screen = timesUpScreen;
         if (screen == null)
+        {
+            Debug.LogError("TracingTimer.ShowResults: ResultsScreen missing.");
             return;
+        }
 
         if (timesUpScreen != null && timesUpScreen != screen)
             timesUpScreen.SetActive(false);
+
+        // Ensure parents are active so world-space results actually appear in HMD.
+        Transform t = screen.transform;
+        while (t != null)
+        {
+            if (!t.gameObject.activeSelf)
+                t.gameObject.SetActive(true);
+            t = t.parent;
+        }
 
         screen.SetActive(true);
         ResultsScreen results = screen.GetComponent<ResultsScreen>();
