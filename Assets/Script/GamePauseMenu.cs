@@ -12,6 +12,12 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 public class GamePauseMenu : MonoBehaviour
 {
+    /// <summary>
+    /// TEMP: pause/Settings disabled — controller primary opens it by mistake.
+    /// Set false when the menu-button bug is fixed.
+    /// </summary>
+    public const bool PauseDisabled = true;
+
     public static bool IsFrozen { get; private set; }
 
     static GamePauseMenu active;
@@ -63,6 +69,9 @@ public class GamePauseMenu : MonoBehaviour
 
     static void TryCreate(Scene scene)
     {
+        if (PauseDisabled)
+            return;
+
         if (!scene.IsValid())
             return;
 
@@ -118,6 +127,9 @@ public class GamePauseMenu : MonoBehaviour
 
     void Update()
     {
+        if (PauseDisabled)
+            return;
+
         if (menuButton == null || !menuButton.WasPressedThisFrame())
             return;
 
@@ -135,6 +147,9 @@ public class GamePauseMenu : MonoBehaviour
 
     void Open()
     {
+        if (PauseDisabled || settings == null)
+            return;
+
         IsFrozen = true;
         Time.timeScale = 0f;
         FreezeGrabs();

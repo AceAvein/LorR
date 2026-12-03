@@ -4,7 +4,7 @@ using UnityEngine;
 /// Development Stage toggle for LorR-VR.
 /// ON  → skip all module cutscenes + Rivera dialogue (straight to gameplay).
 /// OFF → normal intros / dialogue / cutscenes.
-/// Default: ON. Toggle via menu LorR → Dev Stage, or set <see cref="DevelopmentStage"/>.
+/// Toggle via menu LorR → Dev Stage, or set <see cref="DevelopmentStage"/>.
 /// </summary>
 public static class LorRDevSettings
 {
@@ -17,7 +17,7 @@ public static class LorRDevSettings
         get
         {
             if (cached == null)
-                cached = PlayerPrefs.GetInt(PrefKey, 1) != 0; // default ON
+                cached = PlayerPrefs.GetInt(PrefKey, 0) != 0; // default OFF (full cutscenes)
             return cached.Value;
         }
         set
