@@ -7504,8 +7504,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 'OBJECTIVE:
 
-    GRAB ITEMS WITH YOUR NON-DOMINANT HAND AND PLACE THEM INTO
-    THE MATCHING COLORED BOX.'
+    GRAB ITEMS WITH YOUR NON-DOMINANT HAND AND PLACE THEM
+    INTO THE MATCHING COLORED BOX.'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -27574,11 +27574,14 @@ MonoBehaviour:
   redBox: {fileID: 3492179542846706972}
   blueBox: {fileID: 7816298695817860326}
   yellowBox: {fileID: 4677529490410937859}
+  greenBox: {fileID: 0}
+  brownBox: {fileID: 0}
   startButton: {fileID: 3020379996359993591}
   conveyor: {fileID: 8185817068095002903}
   supplyBox: {fileID: 2506952245666366352}
   grocerySpawnPoint: {fileID: 5582789878095307600}
   beltSurface: {fileID: 293521722016664629}
+  beltStopper: {fileID: 0}
   conveyorLeft: {fileID: 5325069884945278856}
   supplyBoxLeft: {fileID: 1961431802905894846}
   grocerySpawnPointLeft: {fileID: 5968738083597985351}
@@ -35243,7 +35246,7 @@ Transform:
   m_GameObject: {fileID: 2129439860675301381}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.0071, y: 0.05, z: 0}
+  m_LocalPosition: {x: -0.0071, y: 0.06, z: 0}
   m_LocalScale: {x: 1.8358198, y: 0.025, z: 0.42}
   m_ConstrainProportionsScale: 0
   m_Children: []

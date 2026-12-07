@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Index-finger poke on Btn_Start_World (either hand) → press anim → both belts run.
-/// Front = grocery items (scroll toward left / -X).
-/// Left = sorted boxes (scroll opposite / +X).
+/// Index-finger poke on Btn_Start_World → press anim → front item belt runs.
+/// Front BeltSurface UV + FlowMarks pause together when the item queue is full.
+/// Left / box belt stays off until SetLeftBeltActive (sorted boxes seated).
 /// </summary>
 [DisallowMultipleComponent]
 public class ObjectPlacementConveyorController : MonoBehaviour
@@ -32,6 +32,8 @@ public class ObjectPlacementConveyorController : MonoBehaviour
     Vector3 buttonRestLocal;
     bool pressing;
     bool running;
+    /// <summary>Left / box belt stays off until a sorted box is seated on it.</summary>
+    bool leftBeltActive;
     bool tipWasInsideLeft;
     bool tipWasInsideRight;
 
@@ -80,8 +82,12 @@ public class ObjectPlacementConveyorController : MonoBehaviour
         for (int i = 0; i < belts.Count; i++)
         {
             BeltRig rig = belts[i];
-            // Front / item belt stops while the grab queue is full.
-            if (pauseItemBelt && IsItemBelt(rig))
+            bool itemBelt = IsItemBelt(rig);
+            // Front FlowMarks + BeltSurface both stop when the item queue is full.
+            if (itemBelt && pauseItemBelt)
+                continue;
+            // Left belt is idle until boxes are placed.
+            if (!itemBelt && !leftBeltActive)
                 continue;
             TickBelt(rig, dt);
         }
@@ -106,11 +112,11 @@ public class ObjectPlacementConveyorController : MonoBehaviour
         if (left == null)
             left = transform.Find("ConveyorLeft");
 
-        // Front belt → left (-X). ConveyorLeft → reversed (+X).
+        // Front belt FlowMarks → left (-X). ConveyorLeft → into ExitTunnel (-X default).
         if (front != null)
             belts.Add(BuildRig(front, station != null ? station.beltSurface : null, -1f));
         if (left != null)
-            belts.Add(BuildRig(left, station != null ? station.beltSurfaceLeft : null, 1f));
+            belts.Add(BuildRig(left, station != null ? station.beltSurfaceLeft : null, -1f));
     }
 
     BeltRig BuildRig(Transform root, Transform beltSurfaceOverride, float direction)
@@ -128,8 +134,11 @@ public class ObjectPlacementConveyorController : MonoBehaviour
             Renderer beltRenderer = beltTf.GetComponent<Renderer>();
             if (beltRenderer != null)
             {
-                // sharedMaterial avoids per-play material instance leaks that stress the GPU.
-                rig.beltMat = beltRenderer.sharedMaterial;
+                // Per-belt instance so left UV scroll cannot keep moving the front BeltSurface
+                // while FlowMarks are paused (sharedMaterial was cross-driving both belts).
+                rig.beltMat = Application.isPlaying
+                    ? beltRenderer.material
+                    : beltRenderer.sharedMaterial;
                 ApplyStripeTexture(rig.beltMat);
             }
 
@@ -460,31 +469,63 @@ public class ObjectPlacementConveyorController : MonoBehaviour
 
     public bool IsRunning => running;
 
+    public bool IsLeftBeltActive => leftBeltActive;
+
     public float BeltFlowSpeed => flowMarkSpeed;
 
     public void StartConveyors()
     {
-        if (running)
-            return;
-
-        running = true;
-        if (motorSource != null)
+        // Front / item belt only — left stays off until SetLeftBeltActive(true).
+        if (!running)
         {
-            motorSource.clip = ObjectPlacementConveyorSounds.MotorLoop();
-            motorSource.volume = motorVolume;
-            motorSource.spatialBlend = 0.15f;
-            if (!motorSource.isPlaying)
-                motorSource.Play();
+            running = true;
+            if (motorSource != null)
+            {
+                motorSource.clip = ObjectPlacementConveyorSounds.MotorLoop();
+                motorSource.volume = motorVolume;
+                motorSource.spatialBlend = 0.15f;
+                if (!motorSource.isPlaying)
+                    motorSource.Play();
+            }
+
+            // Screen text is owned by ObjectPlacementPhaseIRound during training.
+            if (station != null && Object.FindAnyObjectByType<ObjectPlacementPhaseIRound>() == null)
+                station.SetScreenText("CONVEYOR ON");
         }
 
-        // Screen text is owned by ObjectPlacementPhaseIRound during training.
-        if (station != null && Object.FindAnyObjectByType<ObjectPlacementPhaseIRound>() == null)
-            station.SetScreenText("CONVEYOR ON");
+        leftBeltActive = false;
+    }
+
+    /// <summary>Turn on ConveyorLeft motion (FlowMarks + BeltSurface) when boxes are loaded.</summary>
+    public void SetLeftBeltActive(bool active)
+    {
+        if (!active)
+        {
+            leftBeltActive = false;
+            return;
+        }
+
+        // Arm the controller without resetting left (StartConveyors forces left off).
+        if (!running)
+        {
+            running = true;
+            if (motorSource != null)
+            {
+                motorSource.clip = ObjectPlacementConveyorSounds.MotorLoop();
+                motorSource.volume = motorVolume;
+                motorSource.spatialBlend = 0.15f;
+                if (!motorSource.isPlaying)
+                    motorSource.Play();
+            }
+        }
+
+        leftBeltActive = true;
     }
 
     public void StopConveyors()
     {
         running = false;
+        leftBeltActive = false;
         StopMotor();
         if (station != null && Object.FindAnyObjectByType<ObjectPlacementPhaseIRound>() == null)
             station.SetScreenText("READY!");
@@ -507,7 +548,10 @@ public class ObjectPlacementConveyorController : MonoBehaviour
 
         if (rig.beltMat != null)
         {
-            rig.uvOffset += beltScrollSpeed * dt * dir;
+            // Keep BeltSurface UV scroll in the same signed direction as FlowMarks.
+            // (Per-belt material instance — do not negate front UV or it looks reversed.)
+            float uvDir = dir;
+            rig.uvOffset += beltScrollSpeed * dt * uvDir;
             if (rig.uvOffset > 20f)
                 rig.uvOffset -= 20f;
             if (rig.uvOffset < -20f)

@@ -1228,8 +1228,8 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
             return 1f;
 
         Vector3 toTunnel = tunnel.position - belt.position;
-        // Match reversed ConveyorLeft gameplay flow (away from tunnel).
-        return Vector3.Dot(toTunnel, belt.right) >= 0f ? -1f : 1f;
+        // Match gameplay: boxes ride into the ExitTunnel / supply.
+        return Vector3.Dot(toTunnel, belt.right) >= 0f ? 1f : -1f;
     }
 
     IEnumerator RideTransformOnBelt(Transform target, Transform belt, float direction, float distance)
@@ -1239,7 +1239,10 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
 
         float speed = conveyor != null ? Mathf.Max(0.2f, conveyor.BeltFlowSpeed * 1.5f) : 0.55f;
         if (conveyor != null)
+        {
             conveyor.StartConveyors();
+            conveyor.SetLeftBeltActive(true);
+        }
 
         Vector3 axis = belt.right * (Mathf.Sign(direction) == 0f ? 1f : Mathf.Sign(direction));
         float moved = 0f;

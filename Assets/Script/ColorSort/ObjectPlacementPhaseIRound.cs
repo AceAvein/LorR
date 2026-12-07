@@ -352,14 +352,14 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         direction = -1f;
     }
 
-    /// <summary>Left belt carries sorted boxes; flow is reversed vs the front item belt.</summary>
+    /// <summary>Left belt carries sorted boxes into the ExitTunnel / supply.</summary>
     void GetBoxConveyor(out Transform belt, out float direction)
     {
         belt = station.beltSurfaceLeft != null ? station.beltSurfaceLeft : station.conveyorLeft;
         if (belt == null)
             belt = station.beltSurface != null ? station.beltSurface : station.conveyor;
-        // Reversed ConveyorLeft flow (opposite of previous toward-tunnel direction).
-        direction = 1f;
+        // Default: into conveyor / toward tunnel along -belt.right.
+        direction = -1f;
 
         Transform tunnel = station.supplyBoxLeft;
         if (tunnel == null && station.conveyorLeft != null)
@@ -368,8 +368,8 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         if (belt != null && tunnel != null)
         {
             Vector3 toTunnel = tunnel.position - belt.position;
-            // Away from tunnel / opposite of prior exit flow.
-            direction = Vector3.Dot(toTunnel, belt.right) >= 0f ? -1f : 1f;
+            // Toward tunnel so dropped boxes ride into the conveyor exit.
+            direction = Vector3.Dot(toTunnel, belt.right) >= 0f ? 1f : -1f;
         }
     }
 
@@ -1236,8 +1236,9 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         ClearUnresolvedLive();
         RebuildActiveSortBoxes();
         SetSortBoxesGrabEnabled(true);
-        if (conveyor != null && !conveyor.IsRunning)
-            conveyor.StartConveyors();
+        // Front may already be running; left belt stays off until a box is seated.
+        if (conveyor != null)
+            conveyor.SetLeftBeltActive(false);
         station.SetScreenText("BOTH HANDS → LEFT CONVEYOR");
     }
 
@@ -1252,6 +1253,8 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
     {
         if (!boxDeliveryPhase)
             return;
+        if (conveyor != null)
+            conveyor.SetLeftBeltActive(true);
         station.SetScreenText("BOX LOADING…");
     }
 

@@ -6,13 +6,16 @@ public static class LorRDevSettingsMenu
     const string EnablePath = "LorR/Dev Stage/Enable (skip cutscenes & dialogue)";
     const string DisablePath = "LorR/Dev Stage/Disable (full cutscenes & dialogue)";
     const string ForceOffOnceKey = "LorR.DevStageForcedOff_20260307b";
-    const string ForceOnOnceKey = "LorR.DevStageForcedOn_20260307";
+    const string ForceOnOnceKey = "LorR.DevStageForcedOn_20260307c";
 
     [InitializeOnLoadMethod]
     static void ApplyRequestedOffOnce()
     {
         // One-shot: honor "development stage off" without fighting later Enable toggles.
         if (EditorPrefs.GetBool(ForceOffOnceKey, false))
+            return;
+        // Newer ForceOn request wins if queued in the same reload.
+        if (EditorPrefs.GetBool(ForceOnOnceKey, false))
             return;
         LorRDevSettings.DevelopmentStage = false;
         EditorPrefs.SetBool(ForceOffOnceKey, true);
@@ -22,9 +25,6 @@ public static class LorRDevSettingsMenu
     static void ApplyRequestedOnOnce()
     {
         // One-shot: honor "development stage on" without fighting later Disable toggles.
-        // Skip if a newer ForceOff already ran this session/request.
-        if (EditorPrefs.GetBool(ForceOffOnceKey, false))
-            return;
         if (EditorPrefs.GetBool(ForceOnOnceKey, false))
             return;
         LorRDevSettings.DevelopmentStage = true;
