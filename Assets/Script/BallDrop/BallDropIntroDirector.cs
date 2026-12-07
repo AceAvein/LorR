@@ -1180,19 +1180,12 @@ public class BallDropIntroDirector : MonoBehaviour
 
     IEnumerator TypeLine(string line)
     {
-        if (talkText == null)
-        {
-            yield return new WaitForSeconds(1.2f);
-            yield break;
-        }
-
-        talkText.text = string.Empty;
-        float delay = 1f / Mathf.Max(8f, typeCharsPerSecond);
-        for (int i = 0; i < line.Length; i++)
-        {
-            talkText.text = line.Substring(0, i + 1);
-            yield return new WaitForSeconds(delay);
-        }
+        yield return RiveraDialoguePager.TypePaged(
+            talkText,
+            line,
+            talkFontSize,
+            typeCharsPerSecond,
+            1.35f);
     }
 
     // --- Cinema (HMD snap — same as Color Sort; does not move XR Origin) ---

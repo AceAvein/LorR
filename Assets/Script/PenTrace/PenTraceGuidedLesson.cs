@@ -344,14 +344,8 @@ public class PenTraceGuidedLesson : MonoBehaviour
             yield break;
         }
 
-        talkText.text = string.Empty;
-        const float cps = 42f;
-        for (int i = 1; i <= line.Length; i++)
-        {
-            talkText.text = line.Substring(0, i);
-            yield return new WaitForSeconds(1f / cps);
-        }
-
+        float fontSize = talkText.fontSize > 0.05f ? talkText.fontSize : 0.55f;
+        yield return RiveraDialoguePager.TypePaged(talkText, line, fontSize, 42f, 1.35f);
         yield return new WaitForSeconds(Mathf.Clamp(line.Length * 0.018f, 0.7f, 2.2f));
     }
 
