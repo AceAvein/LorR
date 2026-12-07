@@ -48,6 +48,7 @@ public class ReactionLightResults : MonoBehaviour
         if (panel == null)
             panel = CreatePanel();
         panel.gameObject.SetActive(true);
+        // Match Ball Drop: center panel in ResultsScreen (scene had X offset).
         ResultsPanelStyle.FitPanel(panel, "ReactionLight/ResultsPanel");
         ResultsPanelStyle.ClearValues(panel);
 

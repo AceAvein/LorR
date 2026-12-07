@@ -519,6 +519,7 @@ public class GuidedReactionLightLesson : MonoBehaviour
             return;
 
         panel.gameObject.SetActive(true);
+        ResultsPanelStyle.FitPanel(panel, "ReactionLight/ResultsPanel");
         TMP_Text[] labels = panel.GetComponentsInChildren<TMP_Text>(true);
         for (int i = 0; i < labels.Length; i++)
         {
