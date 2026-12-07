@@ -531,6 +531,25 @@ public class ObjectPlacementConveyorController : MonoBehaviour
             station.SetScreenText("READY!");
     }
 
+    /// <summary>Cutscene override for left / box belt FlowMarks + BeltSurface scroll.</summary>
+    public void SetLeftBeltDirection(float direction)
+    {
+        float dir = Mathf.Sign(direction);
+        if (Mathf.Approximately(dir, 0f))
+            dir = 1f;
+        for (int i = 0; i < belts.Count; i++)
+        {
+            if (!IsItemBelt(belts[i]))
+                belts[i].direction = dir;
+        }
+    }
+
+    /// <summary>Restore gameplay left belt direction (default -X / -1).</summary>
+    public void ResetLeftBeltDirection()
+    {
+        SetLeftBeltDirection(-1f);
+    }
+
     void StopMotor()
     {
         if (motorSource != null && motorSource.isPlaying)
