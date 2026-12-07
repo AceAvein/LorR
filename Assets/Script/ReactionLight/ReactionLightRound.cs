@@ -1335,6 +1335,40 @@ public class ReactionLightRound : MonoBehaviour
         Paint(balls[index], green ? LightKind.Green : LightKind.Red);
     }
 
+    /// <summary>Intro cutscene: paint a Blue cue (Phase II–IV). false → Red idle.</summary>
+    public void SetIntroLightBlue(int index, bool blue)
+    {
+        if (balls.Count == 0)
+            FindBalls();
+        if (index < 0 || index >= balls.Count)
+            return;
+        Paint(balls[index], blue ? LightKind.Blue : LightKind.Red);
+    }
+
+    /// <summary>
+    /// Intro helper: index of a ball on the left (preferLeft) or right half of the board by world X.
+    /// </summary>
+    public int FindIntroLightIndexBySide(bool preferLeft, int fallback = 0)
+    {
+        if (balls.Count == 0)
+            FindBalls();
+        if (balls.Count == 0)
+            return fallback;
+
+        List<Target> ordered = new List<Target>(balls);
+        ordered.Sort((a, b) => a.transform.position.x.CompareTo(b.transform.position.x));
+        int mid = ordered.Count / 2;
+        Target pick = preferLeft
+            ? ordered[Mathf.Clamp(mid / 2, 0, ordered.Count - 1)]
+            : ordered[Mathf.Clamp(mid + (ordered.Count - mid) / 2, 0, ordered.Count - 1)];
+        for (int i = 0; i < balls.Count; i++)
+        {
+            if (balls[i] == pick)
+                return i;
+        }
+        return fallback;
+    }
+
     /// <summary>
     /// Intro-only visual feedback matching Press() (Great/Wrong + SFX) without score or timer changes.
     /// </summary>

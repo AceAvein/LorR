@@ -11,7 +11,8 @@ using UnityEngine.InputSystem.XR;
 
 /// <summary>
 /// Reaction Light intro: Objective Start → Dialogue circle → Rivera → poke demo → unlock play.
-/// Demo: left hand then right hand; green = success poke, red = error poke. Yellow removed.
+/// Phase I: left/right hand, Green success / Red wrong (Grip poke pose).
+/// Phase II–IV: NDH hand with visible Grip vs Trigger poses + Green/Blue (Phase IV + side).
 /// </summary>
 [DisallowMultipleComponent]
 public class ReactionLightIntroDirector : MonoBehaviour
@@ -44,6 +45,7 @@ public class ReactionLightIntroDirector : MonoBehaviour
 
     [Header("Demo")]
     [SerializeField] int demoGreenLightIndex = 5;
+    [SerializeField] int demoBlueLightIndex = 4;
     [SerializeField] int demoRedLightIndex = 6;
     [SerializeField] GameObject leftHandPrefab;
     [SerializeField] GameObject rightHandPrefab;
@@ -323,31 +325,39 @@ public class ReactionLightIntroDirector : MonoBehaviour
             rivera.SetTalking(true);
         }
 
-        yield return ShowGuide(
-            "Watch carefully.\nGREEN = poke (correct).\nRED = do not poke (Wrong).",
-            Mathf.Max(beatPause, 1.4f));
-        StopTalk();
-        if (rivera != null)
-            rivera.PlayObserve();
+        int demoPhase = ReactionLightPhaseConfig.ActivePhase;
+        if (demoPhase >= 2)
+        {
+            yield return DemoPhaseInputCutscene(demoPhase);
+        }
+        else
+        {
+            yield return ShowGuide(
+                "Watch carefully.\nGREEN = poke (correct).\nRED = do not poke (Wrong).",
+                Mathf.Max(beatPause, 1.4f));
+            StopTalk();
+            if (rivera != null)
+                rivera.PlayObserve();
 
-        // Left hand: 3 explained pokes (green → red → green)
-        yield return DemoHandSeries(true);
-        if (demoLeftHand != null)
-            demoLeftHand.gameObject.SetActive(false);
+            // Left hand: 3 explained pokes (green → red → green)
+            yield return DemoHandSeries(true);
+            if (demoLeftHand != null)
+                demoLeftHand.gameObject.SetActive(false);
 
-        // Right hand: same 3 examples
-        yield return DemoHandSeries(false);
-        if (demoRightHand != null)
-            demoRightHand.gameObject.SetActive(false);
+            // Right hand: same 3 examples
+            yield return DemoHandSeries(false);
+            if (demoRightHand != null)
+                demoRightHand.gameObject.SetActive(false);
 
-        if (rivera != null)
-            rivera.SetTalking(true);
-        string ndh = ProfileManager.TryGetNonDominantLeft(out bool left)
-            ? (left ? "LEFT" : "RIGHT")
-            : "NON-DOMINANT";
-        yield return ShowGuide(
-            "In play, use your " + ndh + " hand only.\nPoke the green Start button, then poke GREEN lights.",
-            1.8f);
+            if (rivera != null)
+                rivera.SetTalking(true);
+            string ndh = ProfileManager.TryGetNonDominantLeft(out bool left)
+                ? (left ? "LEFT" : "RIGHT")
+                : "NON-DOMINANT";
+            yield return ShowGuide(
+                "In play, use your " + ndh + " hand only.\nPoke the green Start button, then poke GREEN lights.",
+                1.8f);
+        }
 
         if (round != null)
         {
@@ -366,6 +376,119 @@ public class ReactionLightIntroDirector : MonoBehaviour
         cutsceneRunning = false;
     }
 
+    IEnumerator DemoPhaseInputCutscene(int phase)
+    {
+        phase = ProgressionConfig.ClampPhase(phase);
+        bool leftHand = true;
+        if (ProfileManager.TryGetNonDominantLeft(out bool ndhLeft))
+            leftHand = ndhLeft;
+
+        string handLabel = leftHand ? "LEFT" : "RIGHT";
+        string ruleLine = phase switch
+        {
+            3 => "Phase III — faster flashes.\nGREEN = GRIP pose.\nBLUE = TRIGGER pose.\nWatch the hand.",
+            4 => "Phase IV — color + side.\nBlue+Left=TRIGGER, Blue+Right=GRIP\nGreen+Left=GRIP, Green+Right=TRIGGER",
+            _ => "Phase II — two colors.\nGREEN = GRIP (fist, index out).\nBLUE = TRIGGER (index squeeze).\nWatch the hand pose."
+        };
+
+        if (rivera != null)
+            rivera.SetTalking(true);
+        yield return ShowGuide(ruleLine, Mathf.Max(beatPause, 1.85f));
+        StopTalk();
+        if (rivera != null)
+            rivera.PlayObserve();
+
+        if (demoLeftHand != null)
+            demoLeftHand.gameObject.SetActive(leftHand);
+        if (demoRightHand != null)
+            demoRightHand.gameObject.SetActive(!leftHand);
+        SetInputPose(leftHand, ReactionLightInputNeed.Grip);
+        yield return null;
+        yield return null;
+
+        if (phase >= 4)
+        {
+            int leftIdx = round.FindIntroLightIndexBySide(true, demoGreenLightIndex);
+            int rightIdx = round.FindIntroLightIndexBySide(false, demoBlueLightIndex);
+
+            yield return ExplainedInputPoke(
+                leftHand,
+                leftIdx,
+                blueCue: true,
+                ReactionLightInputNeed.Trigger,
+                true,
+                handLabel + " — Blue + LEFT side\nHold TRIGGER — correct mapping.");
+            yield return new WaitForSeconds(betweenPokePause);
+
+            yield return ExplainedInputPoke(
+                leftHand,
+                rightIdx,
+                blueCue: true,
+                ReactionLightInputNeed.Grip,
+                true,
+                handLabel + " — Blue + RIGHT side\nHold GRIP — correct mapping.");
+            yield return new WaitForSeconds(betweenPokePause);
+
+            yield return ExplainedInputPoke(
+                leftHand,
+                leftIdx,
+                blueCue: false,
+                ReactionLightInputNeed.Grip,
+                true,
+                handLabel + " — Green + LEFT side\nHold GRIP — correct mapping.");
+            yield return new WaitForSeconds(betweenPokePause);
+
+            yield return ExplainedInputPoke(
+                leftHand,
+                rightIdx,
+                blueCue: false,
+                ReactionLightInputNeed.Trigger,
+                false,
+                handLabel + " — Wrong input demo\nGreen+Right needs TRIGGER,\nbut hand shows GRIP — Wrong.");
+        }
+        else
+        {
+            yield return ExplainedInputPoke(
+                leftHand,
+                demoGreenLightIndex,
+                blueCue: false,
+                ReactionLightInputNeed.Grip,
+                true,
+                handLabel + " HAND — GREEN + GRIP\nSqueeze GRIP, TRIGGER released.\nWatch the fist + index poke.");
+            yield return new WaitForSeconds(betweenPokePause);
+
+            yield return ExplainedInputPoke(
+                leftHand,
+                demoBlueLightIndex,
+                blueCue: true,
+                ReactionLightInputNeed.Trigger,
+                true,
+                handLabel + " HAND — BLUE + TRIGGER\nSqueeze TRIGGER, GRIP released.\nWatch the index curl.");
+            yield return new WaitForSeconds(betweenPokePause);
+
+            // Wrong: Green target but Trigger pose (wrong button).
+            yield return ExplainedInputPoke(
+                leftHand,
+                demoGreenLightIndex,
+                blueCue: false,
+                ReactionLightInputNeed.Trigger,
+                false,
+                handLabel + " HAND — Wrong input\nGREEN needs GRIP, but hand uses TRIGGER.\nThis is Wrong.");
+        }
+
+        if (demoLeftHand != null)
+            demoLeftHand.gameObject.SetActive(false);
+        if (demoRightHand != null)
+            demoRightHand.gameObject.SetActive(false);
+
+        if (rivera != null)
+            rivera.SetTalking(true);
+        yield return ShowGuide(
+            "In play, use your " + handLabel + " (non-dominant) hand only.\nMatch color" +
+            (phase >= 4 ? " + side" : "") + " → Grip or Trigger, then poke.",
+            1.9f);
+    }
+
     IEnumerator DemoHandSeries(bool leftHand)
     {
         string label = leftHand ? "LEFT" : "RIGHT";
@@ -378,7 +501,7 @@ public class ReactionLightIntroDirector : MonoBehaviour
         Transform hand = leftHand ? demoLeftHand : demoRightHand;
         if (hand != null)
             hand.gameObject.SetActive(true);
-        SetPokePose(leftHand, true);
+        SetInputPose(leftHand, ReactionLightInputNeed.Grip);
         yield return null;
         yield return null;
 
@@ -400,7 +523,7 @@ public class ReactionLightIntroDirector : MonoBehaviour
             label + " HAND — Example 3 of 3\nAgain: only GREEN is a success.\nWatch the poke — fingertip to the light.");
 
         // Stay in poke pose until the hand is hidden by the caller.
-        SetPokePose(leftHand, true);
+        SetInputPose(leftHand, ReactionLightInputNeed.Grip);
     }
 
     IEnumerator ExplainedPoke(bool leftHand, bool greenTarget, string explanation)
@@ -416,7 +539,57 @@ public class ReactionLightIntroDirector : MonoBehaviour
         StopTalk();
     }
 
+    IEnumerator ExplainedInputPoke(
+        bool leftHand,
+        int lightIndex,
+        bool blueCue,
+        ReactionLightInputNeed poseNeed,
+        bool success,
+        string explanation)
+    {
+        if (rivera != null)
+            rivera.SetTalking(true);
+        yield return ShowGuide(explanation, explainHoldSeconds);
+        if (rivera != null)
+            rivera.PlayObserve();
+        yield return DemoInputPoke(leftHand, lightIndex, blueCue, poseNeed, success);
+        SetGuideVisible(false);
+        StopTalk();
+    }
+
     IEnumerator DemoPoke(bool leftHand, bool greenTarget)
+    {
+        // Phase I: Grip poke pose; green success or red wrong (green stays lit elsewhere).
+        if (greenTarget)
+        {
+            yield return DemoInputPoke(
+                leftHand,
+                demoGreenLightIndex,
+                blueCue: false,
+                ReactionLightInputNeed.Grip,
+                success: true);
+        }
+        else
+        {
+            yield return DemoInputPoke(
+                leftHand,
+                demoRedLightIndex,
+                blueCue: false,
+                ReactionLightInputNeed.Grip,
+                success: false,
+                paintCueOnPokeTarget: false,
+                paintExtraGreenTarget: true);
+        }
+    }
+
+    IEnumerator DemoInputPoke(
+        bool leftHand,
+        int pokeIndex,
+        bool blueCue,
+        ReactionLightInputNeed poseNeed,
+        bool success,
+        bool paintCueOnPokeTarget = true,
+        bool paintExtraGreenTarget = false)
     {
         ResolveRound();
         Transform hand = leftHand ? demoLeftHand : demoRightHand;
@@ -432,8 +605,6 @@ public class ReactionLightIntroDirector : MonoBehaviour
             yield break;
         }
 
-        // Success: poke the green light. Wrong: green is lit (correct target) but hand pokes a red light.
-        int pokeIndex = greenTarget ? demoGreenLightIndex : demoRedLightIndex;
         Transform light = round.GetLightTransform(pokeIndex);
         if (light == null)
         {
@@ -442,8 +613,17 @@ public class ReactionLightIntroDirector : MonoBehaviour
         }
 
         round.PaintIntroBoardRed();
-        // Always show a green target so Wrong reads as "correct light exists, but red was poked".
-        round.SetIntroLightGreen(demoGreenLightIndex, true);
+        if (paintCueOnPokeTarget)
+        {
+            if (blueCue)
+                round.SetIntroLightBlue(pokeIndex, true);
+            else
+                round.SetIntroLightGreen(pokeIndex, true);
+        }
+
+        // Phase I wrong beat: keep a green target lit while poking red.
+        if (paintExtraGreenTarget)
+            round.SetIntroLightGreen(demoGreenLightIndex, true);
 
         if (demoLeftHand != null)
             demoLeftHand.gameObject.SetActive(leftHand);
@@ -457,38 +637,33 @@ public class ReactionLightIntroDirector : MonoBehaviour
         FaceHandToward(hand, light.position);
         Quaternion restRot = hand.rotation;
 
-        // Contact: tip reaches light center, nudged slightly toward viewer so contact is readable.
         Vector3 contactTip = light.position + viewer * 0.01f;
 
-        // Keep poke pose the whole cutscene motion — never release mid-demo.
-        SetPokePose(leftHand, true);
+        // Hold pose at rest so Grip vs Trigger is readable before the poke.
+        SetInputPose(leftHand, poseNeed);
         yield return null;
         yield return null;
+        yield return new WaitForSeconds(0.45f);
 
-        // Travel hand root so index3 fingertip reaches the light center.
         yield return MoveHandSoTipReaches(hand, contactTip, handTravelSeconds);
-        SetPokePose(leftHand, true);
+        SetInputPose(leftHand, poseNeed);
 
-        // Readable hold at contact; reuse gameplay Great/Wrong visuals (no score/timer).
         float hold = Mathf.Max(0.85f, pokeHoldSeconds);
-        if (greenTarget)
+        round.ShowIntroFeedback(success);
+        if (success)
         {
-            round.ShowIntroFeedback(true);
-            round.SetIntroLightGreen(demoGreenLightIndex, false); // success paints red like Press()
-        }
-        else
-        {
-            // Green stays lit — Wrong = poked red while a green target was available.
-            round.ShowIntroFeedback(false);
+            if (blueCue)
+                round.SetIntroLightBlue(pokeIndex, false);
+            else
+                round.SetIntroLightGreen(pokeIndex, false);
         }
 
         yield return new WaitForSeconds(hold);
 
-        // Return while still in poke pose.
-        SetPokePose(leftHand, true);
+        SetInputPose(leftHand, poseNeed);
         yield return MoveTransform(hand, rest, handTravelSeconds * 0.85f);
         hand.rotation = restRot;
-        SetPokePose(leftHand, true);
+        SetInputPose(leftHand, poseNeed);
     }
 
     void SpawnDemoHands()
@@ -626,23 +801,29 @@ public class ReactionLightIntroDirector : MonoBehaviour
         return pose;
     }
 
-    void SetPokePose(bool left, bool poking)
+    void SetInputPose(bool left, ReactionLightInputNeed need)
     {
         DemoIndexPokePose pose = left ? demoLeftPose : demoRightPose;
         if (pose != null)
         {
-            pose.SetPoking(poking);
+            pose.SetInputNeed(need);
             return;
         }
 
-        // Fallback: animator params only (index bone open may be missing).
+        // Fallback: animator params only.
         Animator anim = left ? demoLeftAnim : demoRightAnim;
         if (anim == null)
             return;
+        float grip = 0f;
+        float trigger = 0f;
+        if (need == ReactionLightInputNeed.Trigger)
+            trigger = 0.85f;
+        else
+            grip = 0.7f;
         if (HasParam(anim, "Grip"))
-            anim.SetFloat("Grip", poking ? 0.7f : 0f);
+            anim.SetFloat("Grip", grip);
         if (HasParam(anim, "Trigger"))
-            anim.SetFloat("Trigger", poking ? 0f : 0f);
+            anim.SetFloat("Trigger", trigger);
     }
 
     static bool HasParam(Animator anim, string name)
@@ -1348,22 +1529,24 @@ public class ReactionLightIntroDirector : MonoBehaviour
 }
 
 /// <summary>
-/// Cutscene poke pose matching gameplay HandPoseDriver:
-/// Grip high + Trigger low for fist blend, then force index bones to the cached open/straight pose.
+/// Cutscene hand poses for Reaction Light demos:
+/// Grip = fist + forced straight index (poke).
+/// Trigger = Trigger squeeze (index curls) with Grip released — visibly different.
 /// </summary>
 public class DemoIndexPokePose : MonoBehaviour
 {
-    // Same poke window as ReactionLightRound.IsPoking (grip >= 0.55, trigger <= 0.35).
-    const float PokeGrip = 0.7f;
-    const float PokeTrigger = 0f;
+    const float GripAmount = 0.75f;
+    const float TriggerAmount = 0.9f;
     const float RestGrip = 0f;
     const float RestTrigger = 0f;
 
     Animator animator;
     Transform[] indexBones;
     Quaternion[] openIndex;
-    bool poking;
+    ReactionLightInputNeed activeNeed = ReactionLightInputNeed.Any;
+    bool active;
     bool configured;
+    bool straightenIndex;
 
     public void Configure()
     {
@@ -1384,13 +1567,44 @@ public class DemoIndexPokePose : MonoBehaviour
         SetPoking(false);
     }
 
+    /// <summary>Phase I style: Grip poke with straight index.</summary>
     public void SetPoking(bool value)
     {
-        poking = value;
         if (value)
-            ApplyAnimatorPose(PokeGrip, PokeTrigger);
+            SetInputNeed(ReactionLightInputNeed.Grip);
         else
+            SetInputNeed(ReactionLightInputNeed.Any, pressed: false);
+    }
+
+    public void SetInputNeed(ReactionLightInputNeed need, bool pressed = true)
+    {
+        if (!pressed)
+        {
+            active = false;
+            activeNeed = ReactionLightInputNeed.Any;
+            straightenIndex = false;
             ApplyAnimatorPose(RestGrip, RestTrigger);
+            return;
+        }
+
+        active = true;
+        // Treat Any as Grip poke (Phase I).
+        activeNeed = need == ReactionLightInputNeed.Any ? ReactionLightInputNeed.Grip : need;
+        if (activeNeed == ReactionLightInputNeed.Trigger)
+        {
+            // Visible Trigger squeeze — let animator curl the index (do not force open).
+            straightenIndex = false;
+            ApplyAnimatorPose(0.05f, TriggerAmount);
+        }
+        else
+        {
+            // Grip fist + straight index poke tip.
+            straightenIndex = true;
+            ApplyAnimatorPose(GripAmount, 0f);
+        }
+
+        if (animator != null)
+            animator.Update(0f);
     }
 
     void ApplyAnimatorPose(float grip, float trigger)
@@ -1405,10 +1619,10 @@ public class DemoIndexPokePose : MonoBehaviour
 
     void LateUpdate()
     {
-        if (!configured || !poking || indexBones == null || openIndex == null)
+        if (!configured || !active || !straightenIndex || indexBones == null || openIndex == null)
             return;
 
-        // After animator blend (fist), force index fully straight — same intent as HandPoseDriver.
+        // After animator Grip blend (fist), force index fully straight for a readable poke.
         for (int i = 0; i < indexBones.Length; i++)
         {
             if (indexBones[i] == null)
