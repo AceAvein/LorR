@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
@@ -9,6 +10,30 @@ using UnityEngine;
 /// </summary>
 public static class RiveraDialoguePager
 {
+    public static string PhaseLabel(int phase)
+    {
+        switch (ProgressionConfig.ClampPhase(phase))
+        {
+            case 2: return "Phase II";
+            case 3: return "Phase III";
+            case 4: return "Phase IV";
+            default: return "Phase I";
+        }
+    }
+
+    /// <summary>Prefix dialogue with the active phase unless it already names that phase.</summary>
+    public static string WithPhase(string line, int phase)
+    {
+        string label = PhaseLabel(phase);
+        if (string.IsNullOrEmpty(line))
+            return label + ".";
+
+        if (line.IndexOf(label, StringComparison.OrdinalIgnoreCase) >= 0)
+            return line;
+
+        return label + ". " + line;
+    }
+
     public static IEnumerator TypePaged(
         TMP_Text talkText,
         string fullText,

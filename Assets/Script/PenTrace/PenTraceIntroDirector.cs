@@ -253,13 +253,14 @@ public class PenTraceIntroDirector : MonoBehaviour
         }
 
         SetTalkVisible(true);
-        yield return TypeLine(WelcomeEnvironment);
+        int phase = PenTracePhaseConfig.ActivePhase;
+        yield return TypeLine(RiveraDialoguePager.WithPhase(WelcomeEnvironment, phase));
         StopTalk();
         yield return new WaitForSeconds(pauseBetweenLines);
 
         if (rivera != null)
             rivera.SetTalking(true);
-        yield return TypeLine(WelcomeTraining);
+        yield return TypeLine(RiveraDialoguePager.WithPhase(WelcomeTraining, phase));
         StopTalk();
         yield return new WaitForSeconds(pauseBetweenLines);
 
@@ -276,7 +277,7 @@ public class PenTraceIntroDirector : MonoBehaviour
         }
 
         SetTalkVisible(true);
-        yield return TypeLine(YourTurnLine);
+        yield return TypeLine(RiveraDialoguePager.WithPhase(YourTurnLine, PenTracePhaseConfig.ActivePhase));
         StopTalk();
         yield return new WaitForSeconds(1.0f);
 

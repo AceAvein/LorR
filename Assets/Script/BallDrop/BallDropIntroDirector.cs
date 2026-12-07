@@ -259,13 +259,14 @@ public class BallDropIntroDirector : MonoBehaviour
         }
 
         SetTalkVisible(true);
-        yield return TypeLine(WelcomeEnvironment);
+        int phase = BallDropPhaseConfig.ActivePhase;
+        yield return TypeLine(RiveraDialoguePager.WithPhase(WelcomeEnvironment, phase));
         StopRiveraTalking();
         yield return new WaitForSeconds(pauseBetweenLines);
 
         if (rivera != null)
             rivera.SetTalking(true);
-        yield return TypeLine(WelcomeTraining);
+        yield return TypeLine(RiveraDialoguePager.WithPhase(WelcomeTraining, phase));
         StopRiveraTalking();
         yield return new WaitForSeconds(pauseBetweenLines);
 

@@ -714,9 +714,10 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
         }
 
         SetTalkVisible(true);
-        yield return TypeLine(WelcomeEnvironment);
+        int phase = ObjectPlacementPhaseConfig.ActivePhase;
+        yield return TypeLine(RiveraDialoguePager.WithPhase(WelcomeEnvironment, phase));
         yield return new WaitForSeconds(pauseBetweenLines);
-        yield return TypeLine(WelcomeTraining);
+        yield return TypeLine(RiveraDialoguePager.WithPhase(WelcomeTraining, phase));
         yield return new WaitForSeconds(pauseBetweenLines);
 
         if (rivera != null)

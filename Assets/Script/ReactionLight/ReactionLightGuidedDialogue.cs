@@ -8,11 +8,11 @@ public static class ReactionLightGuidedDialogue
             case 2:
                 return "Phase II Reaction Light. Two colors: Green needs Grip, Blue needs Trigger. Match the color, then poke.";
             case 3:
-                return "Phase III is faster. Each flash may require Trigger or Grip. Identify the target, then use the assigned input.";
+                return "Phase III Reaction Light. Flashes are faster. Each may require Trigger or Grip. Identify the target, then use the assigned input.";
             case 4:
-                return "Phase IV uses Green or Blue plus left/right position to choose Trigger or Grip. Red stays idle — do not use it as a cue.";
+                return "Phase IV Reaction Light. Green or Blue plus left/right position choose Trigger or Grip. Red stays idle — do not use it as a cue.";
             default:
-                return "Welcome to the Reaction Light station! Lights appear on the board. Identify the active target and respond with your non-dominant controller.";
+                return "Phase I Reaction Light. Welcome! Lights appear on the board. Identify the active target and respond with your non-dominant controller.";
         }
     }
 

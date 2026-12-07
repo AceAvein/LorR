@@ -12,7 +12,7 @@ public static class BallDropGuidedDialogue
             case 4:
                 return "Phase IV Ball Drop. Same ball-type rules at higher speed — Grip catch, Trigger pinch, or Grip+swing deflect.";
             default:
-                return "Welcome to the Ball Drop station! Balls will drop unpredictably. Catch them with your non-dominant hand using Grip.";
+                return "Phase I Ball Drop. Welcome! Balls will drop unpredictably. Catch them with your non-dominant hand using Grip.";
         }
     }
 

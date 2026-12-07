@@ -9,13 +9,13 @@ public static class ObjectPlacementGuidedDialogue
         switch (ProgressionConfig.ClampPhase(phase))
         {
             case 2:
-                return "Guided Phase II — fruits, vegetables, and beverages. Grip, Trigger, or both as shown.";
+                return "Phase II Object Placement. Fruits, vegetables, and beverages — Grip, Trigger, or both as shown.";
             case 3:
-                return "Guided Phase III — fragile items need approach-from-below and special inputs. Watch the screen.";
+                return "Phase III Object Placement. Fragile items need approach-from-below and special inputs. Watch the screen.";
             case 4:
-                return "Guided Phase IV — all categories. Boxes may move. Check category and input every time.";
+                return "Phase IV Object Placement. All categories — boxes may move. Check category and input every time.";
             default:
-                return "Welcome to Object Placement! Pick up groceries with the correct Grip/Trigger input and place them in the matching colored boxes.";
+                return "Phase I Object Placement. Welcome! Pick up groceries with the correct Grip/Trigger input and place them in the matching colored boxes.";
         }
     }
 

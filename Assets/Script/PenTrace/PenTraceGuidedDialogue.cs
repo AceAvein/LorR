@@ -8,11 +8,11 @@ public static class PenTraceGuidedDialogue
             case 2:
                 return "Phase II Pen Trace. The guide is narrower — focus on corners, S-curves, and staying centered.";
             case 3:
-                return "Phase III uses multidirectional paths. Some patterns need more than one pass. Keep the controller steady through turns.";
+                return "Phase III Pen Trace. Multidirectional paths — some need more than one pass. Keep the controller steady through turns.";
             case 4:
-                return "Phase IV is high-fidelity tracing. The guide is tight — prioritize accuracy. Aim for average deviation at or under 1.0 mm in Simulation later.";
+                return "Phase IV Pen Trace. High-fidelity tracing — the guide is tight. Prioritize accuracy. Aim for average deviation at or under 1.0 mm in Simulation later.";
             default:
-                return "Welcome to Pen Control Tracing! You will train precision with your non-dominant hand. Let me guide you first.";
+                return "Phase I Pen Trace. Welcome! You will train precision with your non-dominant hand. Let me guide you first.";
         }
     }
 
