@@ -44,6 +44,66 @@ public static class PenTracePhaseConfig
     public static float GuideWidth(int phase) => Get(phase).guideWidth;
 
     /// <summary>
+    /// Fixed cutscene sample recipes for the active phase (not shuffled).
+    /// Phase I returns empty — intro keeps legacy IntroRecipe variants.
+    /// Index 0 = correct demo, 1 = wrong-path beat, 2 = second correct (if used).
+    /// </summary>
+    public static PenTraceRecipe[] IntroDemoRecipes(int phase)
+    {
+        switch (ProgressionConfig.ClampPhase(phase))
+        {
+            case 2:
+                return new[]
+                {
+                    // Corner / angle — Phase II family
+                    new PenTraceRecipe { kind = 5, count = 1, amp = 0.12f, span = 0.36f, passes = 1, stars = 0 },
+                    // S-curve — used for wrong-path beat
+                    new PenTraceRecipe { kind = 7, count = 1, amp = 0.14f, span = 0.38f, passes = 1, stars = 0 },
+                    // Zigzag angles
+                    new PenTraceRecipe { kind = 1, count = 3, amp = 0.12f, span = 0.38f, passes = 1, stars = 0 },
+                };
+            case 3:
+                return new[]
+                {
+                    // Multi-pass wave
+                    new PenTraceRecipe { kind = 0, count = 4, amp = 0.14f, span = 0.40f, passes = 2, stars = 0 },
+                    // Multi-pass zigzag — wrong-path beat
+                    new PenTraceRecipe { kind = 1, count = 5, amp = 0.12f, span = 0.40f, passes = 2, stars = 0 },
+                    // Multi-pass S-curve
+                    new PenTraceRecipe { kind = 7, count = 1, amp = 0.14f, span = 0.42f, passes = 2, stars = 0 },
+                };
+            case 4:
+                return new[]
+                {
+                    // Tight multi-pass wave
+                    new PenTraceRecipe { kind = 0, count = 4, amp = 0.035f, span = 0.36f, passes = 3, stars = 0 },
+                    // Tight zigzag — wrong-path beat
+                    new PenTraceRecipe { kind = 1, count = 5, amp = 0.035f, span = 0.36f, passes = 3, stars = 0 },
+                    // Tight S-curve
+                    new PenTraceRecipe { kind = 7, count = 1, amp = 0.04f, span = 0.36f, passes = 3, stars = 0 },
+                };
+            default:
+                return System.Array.Empty<PenTraceRecipe>();
+        }
+    }
+
+    /// <summary>Short cutscene guide explaining that patterns are harder this phase.</summary>
+    public static string IntroDifficultyGuide(int phase)
+    {
+        switch (ProgressionConfig.ClampPhase(phase))
+        {
+            case 2:
+                return "Phase II patterns are harder — narrower guide, corners, and S-curves.";
+            case 3:
+                return "Phase III patterns are harder — multidirectional paths with more than one pass.";
+            case 4:
+                return "Phase IV patterns are the hardest — tight high-fidelity paths. Stay centered.";
+            default:
+                return string.Empty;
+        }
+    }
+
+    /// <summary>
     /// Build 3 set pools (3 recipes each) for the active phase.
     /// Set slots still map to TraceDesk 1/2/3; difficulty band is phase-wide.
     /// </summary>

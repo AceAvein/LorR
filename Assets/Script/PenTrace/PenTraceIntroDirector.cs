@@ -11,7 +11,8 @@ using UnityEngine.InputSystem.XR;
 
 /// <summary>
 /// Pen Control Tracing intro: Objective Start → Dialogue circle → Rivera dialogue (from docs)
-/// → cinema (2 cameras): PenSelectStation shot → TraceDesk Easy top view / Set1 paper demo
+/// → cinema (2 cameras): PenSelectStation shot → TraceDesk Set1 paper demo
+/// → Phase I keeps easy IntroRecipe paths; Phase II–IV use phase deck samples + harder-guide line
 /// → 2nd path shows wrong draw + Tracing Error line → unlock gameplay.
 /// </summary>
 [DisallowMultipleComponent]
@@ -354,20 +355,50 @@ public class PenTraceIntroDirector : MonoBehaviour
         yield return null;
         yield return FadeTo(0f, shotCutFadeSeconds);
 
-        yield return ShowGuide("TraceDesk Easy — path on TracingBoard_Set1", 0.9f);
+        int demoPhase = PenTracePhaseConfig.ActivePhase;
+        PenTraceRecipe[] phaseRecipes = PenTracePhaseConfig.IntroDemoRecipes(demoPhase);
+        bool usePhaseRecipes = demoPhase >= 2 && phaseRecipes != null && phaseRecipes.Length > 0;
+        float demoGuideWidth = PenTracePhaseConfig.GuideWidth(demoPhase);
+
+        if (usePhaseRecipes)
+        {
+            string difficulty = PenTracePhaseConfig.IntroDifficultyGuide(demoPhase);
+            if (!string.IsNullOrEmpty(difficulty))
+                yield return ShowGuide(difficulty, 1.6f);
+            yield return ShowGuide("Sample paths from this phase — watch the tip follow the guide.", 1.15f);
+        }
+        else
+        {
+            yield return ShowGuide("TraceDesk Easy — path on TracingBoard_Set1", 0.9f);
+        }
+
         SetGuideVisible(false);
 
         int count = Mathf.Clamp(demoPathCount, 2, 3);
+        if (usePhaseRecipes)
+            count = Mathf.Min(count, phaseRecipes.Length);
+
         for (int i = 0; i < count; i++)
         {
             bool wrongBeat = i == 1;
             yield return ShowGuide(wrongBeat ? "Watch carefully…" : ("Path " + (i + 1) + " of " + count), 0.65f);
             SetGuideVisible(false);
 
-            if (wrongBeat)
+            if (usePhaseRecipes)
+            {
+                if (wrongBeat)
+                    yield return DemonstrateWrongPhasePath(phaseRecipes[i], demoGuideWidth);
+                else
+                    yield return DemonstratePhasePath(phaseRecipes[i], demoGuideWidth, i + 1);
+            }
+            else if (wrongBeat)
+            {
                 yield return DemonstrateWrongSet1Path(i);
+            }
             else
+            {
                 yield return DemonstrateSet1Path(i, i + 1);
+            }
 
             if (wrongBeat)
             {
@@ -464,6 +495,34 @@ public class PenTraceIntroDirector : MonoBehaviour
         return GameObject.Find("Pencil");
     }
 
+    IEnumerator DemonstratePhasePath(PenTraceRecipe recipe, float guideWidth, int displayNumber)
+    {
+        if (patternManager == null || demoPencil == null)
+            yield break;
+
+        if (!patternManager.TryPrepareIntroDemoPath(recipe, guideWidth, demoPathWorld) || demoPathWorld.Count < 2)
+        {
+            Debug.LogError("PenTraceIntroDirector: Failed to place phase intro path on TracingBoard_Set1.");
+            yield break;
+        }
+
+        yield return TraceDemoInkAlongPath(correct: true, displayNumber);
+    }
+
+    IEnumerator DemonstrateWrongPhasePath(PenTraceRecipe recipe, float guideWidth)
+    {
+        if (patternManager == null || demoPencil == null)
+            yield break;
+
+        if (!patternManager.TryPrepareIntroDemoPath(recipe, guideWidth, demoPathWorld) || demoPathWorld.Count < 2)
+        {
+            Debug.LogError("PenTraceIntroDirector: Failed to place phase wrong-path demo on TracingBoard_Set1.");
+            yield break;
+        }
+
+        yield return TraceDemoInkAlongPath(correct: false, displayNumber: 0);
+    }
+
     IEnumerator DemonstrateSet1Path(int variant, int displayNumber)
     {
         if (patternManager == null || demoPencil == null)
@@ -475,47 +534,7 @@ public class PenTraceIntroDirector : MonoBehaviour
             yield break;
         }
 
-        EnsureDemoInk();
-        SetDemoInkColor(new Color(0.08f, 0.08f, 0.1f, 1f));
-        demoInk.positionCount = 0;
-
-        PlacePencilTipAt(demoPathWorld[0]);
-        yield return new WaitForSeconds(0.35f);
-
-        float duration = Mathf.Max(1.5f, patternTraceSeconds);
-        float traveled = 0f;
-        float total = PathLength(demoPathWorld);
-        if (total < 0.001f)
-            yield break;
-
-        List<Vector3> inkPts = new List<Vector3>();
-        inkPts.Add(demoPathWorld[0]);
-        demoInk.positionCount = 1;
-        demoInk.SetPosition(0, demoPathWorld[0]);
-
-        while (traveled < total)
-        {
-            traveled += Time.deltaTime * (total / duration);
-            float clamped = Mathf.Min(traveled, total);
-            Vector3 tip = PointAlong(demoPathWorld, clamped);
-            PlacePencilTipAt(tip);
-
-            if (inkPts.Count == 0 || Vector3.Distance(inkPts[inkPts.Count - 1], tip) >= 0.004f)
-            {
-                inkPts.Add(tip);
-                demoInk.positionCount = inkPts.Count;
-                demoInk.SetPositions(inkPts.ToArray());
-            }
-
-            yield return null;
-        }
-
-        PlacePencilTipAt(demoPathWorld[demoPathWorld.Count - 1]);
-        demoInk.positionCount = inkPts.Count;
-        if (inkPts.Count > 0)
-            demoInk.SetPositions(inkPts.ToArray());
-        yield return ShowGuide("Path " + displayNumber + " — correct.", 0.65f);
-        SetGuideVisible(false);
+        yield return TraceDemoInkAlongPath(correct: true, displayNumber);
     }
 
     IEnumerator DemonstrateWrongSet1Path(int variant)
@@ -529,13 +548,19 @@ public class PenTraceIntroDirector : MonoBehaviour
             yield break;
         }
 
+        yield return TraceDemoInkAlongPath(correct: false, displayNumber: 0);
+    }
+
+    /// <summary>Ink along demoPathWorld — on-path (correct) or mid-path drift (wrong).</summary>
+    IEnumerator TraceDemoInkAlongPath(bool correct, int displayNumber)
+    {
         EnsureDemoInk();
         // Keep pencil trail dark — mistake is the off-path drift, not red ink.
         SetDemoInkColor(new Color(0.08f, 0.08f, 0.1f, 1f));
         demoInk.positionCount = 0;
 
         PlacePencilTipAt(demoPathWorld[0]);
-        yield return new WaitForSeconds(0.3f);
+        yield return new WaitForSeconds(correct ? 0.35f : 0.3f);
 
         float duration = Mathf.Max(1.5f, patternTraceSeconds);
         float traveled = 0f;
@@ -544,40 +569,45 @@ public class PenTraceIntroDirector : MonoBehaviour
             yield break;
 
         Vector3 paperNormal = Vector3.up;
-        Transform paper = PenTraceBoards.FindSet(0);
-        if (paper != null)
-            paperNormal = PenTraceBoards.BoardNormal(paper);
+        if (!correct)
+        {
+            Transform paper = PenTraceBoards.FindSet(0);
+            if (paper != null)
+                paperNormal = PenTraceBoards.BoardNormal(paper);
+        }
 
         List<Vector3> inkPts = new List<Vector3>();
-        Vector3 start = demoPathWorld[0];
-        inkPts.Add(start);
+        inkPts.Add(demoPathWorld[0]);
         demoInk.positionCount = 1;
-        demoInk.SetPosition(0, start);
+        demoInk.SetPosition(0, demoPathWorld[0]);
 
         while (traveled < total)
         {
             traveled += Time.deltaTime * (total / duration);
             float clamped = Mathf.Min(traveled, total);
-            float u = total > 0.0001f ? clamped / total : 1f;
-            Vector3 onPath = PointAlong(demoPathWorld, clamped);
+            Vector3 tip = PointAlong(demoPathWorld, clamped);
 
-            // Drift off the guide in the middle third so the mistake is obvious.
-            float drift = 0f;
-            if (u > 0.22f && u < 0.78f)
+            if (!correct)
             {
-                float mid = (u - 0.22f) / 0.56f;
-                drift = Mathf.Sin(mid * Mathf.PI) * wrongPathDrift;
+                float u = total > 0.0001f ? clamped / total : 1f;
+                Vector3 onPath = tip;
+                float drift = 0f;
+                if (u > 0.22f && u < 0.78f)
+                {
+                    float mid = (u - 0.22f) / 0.56f;
+                    drift = Mathf.Sin(mid * Mathf.PI) * wrongPathDrift;
+                }
+
+                Vector3 tangent = PointAlong(demoPathWorld, Mathf.Min(total, clamped + 0.02f)) - onPath;
+                if (tangent.sqrMagnitude < 0.000001f)
+                    tangent = Vector3.right;
+                Vector3 side = Vector3.Cross(paperNormal, tangent.normalized);
+                if (side.sqrMagnitude < 0.000001f)
+                    side = Vector3.Cross(Vector3.up, tangent.normalized);
+                side.Normalize();
+                tip = onPath + side * drift;
             }
 
-            Vector3 tangent = PointAlong(demoPathWorld, Mathf.Min(total, clamped + 0.02f)) - onPath;
-            if (tangent.sqrMagnitude < 0.000001f)
-                tangent = Vector3.right;
-            Vector3 side = Vector3.Cross(paperNormal, tangent.normalized);
-            if (side.sqrMagnitude < 0.000001f)
-                side = Vector3.Cross(Vector3.up, tangent.normalized);
-            side.Normalize();
-
-            Vector3 tip = onPath + side * drift;
             PlacePencilTipAt(tip);
 
             if (inkPts.Count == 0 || Vector3.Distance(inkPts[inkPts.Count - 1], tip) >= 0.004f)
@@ -590,7 +620,19 @@ public class PenTraceIntroDirector : MonoBehaviour
             yield return null;
         }
 
-        yield return ShowGuide("Incorrect — outside the path.", 0.85f);
+        if (correct)
+        {
+            PlacePencilTipAt(demoPathWorld[demoPathWorld.Count - 1]);
+            demoInk.positionCount = inkPts.Count;
+            if (inkPts.Count > 0)
+                demoInk.SetPositions(inkPts.ToArray());
+            yield return ShowGuide("Path " + displayNumber + " — correct.", 0.65f);
+        }
+        else
+        {
+            yield return ShowGuide("Incorrect — outside the path.", 0.85f);
+        }
+
         SetGuideVisible(false);
     }
 

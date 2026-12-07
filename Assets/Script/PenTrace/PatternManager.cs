@@ -188,10 +188,23 @@ public class PatternManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Build an Easy (Set1) path on TracingBoard_Set1 for the intro demo.
+    /// Build a Phase I Easy path on TracingBoard_Set1 for the intro demo.
     /// Does not wire PathManager scoring or tier announcements.
     /// </summary>
     public bool TryPrepareIntroDemoPath(int variant, List<Vector3> worldOut)
+    {
+        return TryPrepareIntroDemoPath(IntroRecipe(variant), GuideLineWidthEasy, worldOut);
+    }
+
+    /// <summary>
+    /// Build an intro demo path from a phase recipe + guide width (Phase II–IV cutscene samples).
+    /// </summary>
+    public bool TryPrepareIntroDemoPath(PenTraceRecipe src, float guideWidth, List<Vector3> worldOut)
+    {
+        return TryPrepareIntroDemoPath(ToRecipe(src), guideWidth, worldOut);
+    }
+
+    bool TryPrepareIntroDemoPath(Recipe recipe, float guideWidth, List<Vector3> worldOut)
     {
         if (worldOut == null)
             return false;
@@ -210,10 +223,9 @@ public class PatternManager : MonoBehaviour
         // Force CurrentSetIndex = 0 (TracingBoard_Set1 / TraceDesk Easy).
         nextRecipe = 1;
 
-        Recipe recipe = IntroRecipe(variant);
         FillRecipe(recipe);
         generatedPath.transform.localPosition = new Vector3(0f, GuideSurfaceLift, 0f);
-        StyleGeneratedGuide(GuideLineWidthEasy);
+        StyleGeneratedGuide(Mathf.Max(0.005f, guideWidth));
 
         PlaceIntroTracingAreaOnSet1();
         FitPointsToActivePaper();
