@@ -55,6 +55,7 @@ public class ProfileManager : MonoBehaviour
     void OnDestroy()
     {
         FirebaseBootstrap.OnReady -= OnFirebaseReady;
+        FirebaseProfileSync.OnInitialCloudPullComplete -= OnInitialCloudPullComplete;
         FirebaseProfileSync.StopSync();
         if (Instance == this)
             Instance = null;
@@ -63,12 +64,21 @@ public class ProfileManager : MonoBehaviour
     void OnFirebaseReady()
     {
         EnsureAllProfileIds(saveIfChanged: true);
-        // Pull + live listen (Firebase wins). Do not blind-push SyncAll — that overwrote Console edits.
+        // Build / runtime: fetch Firebase accounts first (SuperAdmin + saved users), then local ensure.
+        FirebaseProfileSync.OnInitialCloudPullComplete -= OnInitialCloudPullComplete;
+        FirebaseProfileSync.OnInitialCloudPullComplete += OnInitialCloudPullComplete;
         FirebaseProfileSync.StartSyncFromCloud();
-        // Retry / repair module skeleton seeds that ran before Auth was ready.
         ProgressionService.EnsureCloudSeededForAllProfiles();
-        // Dev/test profile with all phases unlocked.
+
+        if (FirebaseProfileSync.InitialCloudPullComplete)
+            OnInitialCloudPullComplete();
+    }
+
+    void OnInitialCloudPullComplete()
+    {
+        // After cloud users are applied, ensure SuperAdmin exists locally (and can upsert if missing remotely).
         SuperAdminBootstrap.Ensure();
+        ProgressionService.EnsureCloudSeededForAllProfiles();
     }
 
     public void LoadProfiles()
@@ -373,7 +383,12 @@ public class ProfileManager : MonoBehaviour
         if (stored != null && !string.IsNullOrEmpty(stored.id))
             ProgressionService.SeedProfile(stored.id, pushToCloud: syncRemote && !applyingRemote);
         if (syncRemote && !applyingRemote && stored != null)
+        {
+            // Local-only accounts are uploaded the first time they are selected.
+            FirebaseProfileSync.UpsertLocalIfMissing(stored);
             FirebaseProfileSync.SetCurrentProfile(stored.id);
+        }
+
         NotifyProfilesChanged();
     }
 

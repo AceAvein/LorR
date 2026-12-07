@@ -14,17 +14,33 @@ public class ProfileSelectUI : MonoBehaviour
     private const int PROFILES_PER_PAGE = 3;
     private int currentPage = 0;
     private List<GameObject> spawnedCards = new List<GameObject>();
-    void Start()
-    {
-        StartCoroutine(LoadProfiles());
-    }
     void OnEnable()
     {
+        ProfileManager.ProfilesChanged -= OnProfilesChanged;
+        ProfileManager.ProfilesChanged += OnProfilesChanged;
         StartCoroutine(LoadProfiles());
+    }
+    void OnDisable()
+    {
+        ProfileManager.ProfilesChanged -= OnProfilesChanged;
+    }
+    void OnProfilesChanged()
+    {
+        RefreshProfileList();
     }
     IEnumerator LoadProfiles()
     {
         yield return null;
+        // Wait briefly for Firebase fetch so SuperAdmin / cloud accounts appear in builds.
+        float wait = 8f;
+        while (wait > 0f &&
+               FirebaseBootstrap.Instance != null &&
+               (!FirebaseBootstrap.Ready || !FirebaseProfileSync.InitialCloudPullComplete))
+        {
+            wait -= Time.unscaledDeltaTime;
+            yield return null;
+        }
+
         currentPage = 0;
         RefreshProfileList();
     }

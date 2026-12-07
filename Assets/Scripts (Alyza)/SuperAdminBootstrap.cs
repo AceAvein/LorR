@@ -109,9 +109,24 @@ public static class SuperAdminBootstrap
             }
 
             yield return null;
+
+            // Prefer Firebase pull first so cloud SuperAdmin / saved accounts win before local create.
+            timeout = 20f;
+            while (timeout > 0f && !FirebaseBootstrap.Ready)
+            {
+                timeout -= Time.unscaledDeltaTime;
+                yield return new WaitForSecondsRealtime(0.25f);
+            }
+
+            timeout = 20f;
+            while (timeout > 0f && FirebaseBootstrap.Ready && !FirebaseProfileSync.InitialCloudPullComplete)
+            {
+                timeout -= Time.unscaledDeltaTime;
+                yield return new WaitForSecondsRealtime(0.25f);
+            }
+
             Ensure();
 
-            // Retry unlock push once Firebase is ready.
             timeout = 15f;
             while (timeout > 0f && (!FirebaseBootstrap.Ready || !ProgressionService.IsOnline()))
             {

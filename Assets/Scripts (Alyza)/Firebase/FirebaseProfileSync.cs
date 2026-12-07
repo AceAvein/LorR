@@ -22,6 +22,12 @@ public static class FirebaseProfileSync
     static bool permissionDeniedLogged;
     static HashSet<string> lastQueryIds = new HashSet<string>(StringComparer.Ordinal);
 
+    /// <summary>True after the first successful cloud users pull for this device.</summary>
+    public static bool InitialCloudPullComplete { get; private set; }
+
+    /// <summary>Fired once the first Firebase profile pull finishes (or fails open for offline).</summary>
+    public static event Action OnInitialCloudPullComplete;
+
     static FirebaseFirestore Db
     {
         get
@@ -50,14 +56,16 @@ public static class FirebaseProfileSync
 
     public static void StartSyncFromCloud()
     {
-        if (!CanWrite())
+        if (!CanWrite() || DeviceUsersQuery == null)
+        {
+            Debug.LogWarning("[Firebase] StartSyncFromCloud skipped (not ready). Continuing with local profiles.");
+            MarkInitialCloudPullComplete(0);
             return;
-
-        if (DeviceUsersQuery == null)
-            return;
+        }
 
         StopSync();
         initialSnapshotHandled = false;
+        InitialCloudPullComplete = false;
         lastQueryIds = new HashSet<string>(StringComparer.Ordinal);
 
         Query query = DeviceUsersQuery;
@@ -92,7 +100,32 @@ public static class FirebaseProfileSync
         }
 
         initialSnapshotHandled = false;
+        InitialCloudPullComplete = false;
         pullInFlight = false;
+    }
+
+    /// <summary>True when this profile id was seen on Firebase (or successfully upserted).</summary>
+    public static bool IsKnownOnCloud(string profileId)
+    {
+        if (string.IsNullOrEmpty(profileId))
+            return false;
+        if (lastQueryIds.Contains(profileId))
+            return true;
+        return LoadKnownRemoteIds().Contains(profileId);
+    }
+
+    /// <summary>
+    /// If a local profile is not on Firebase yet, create/update the cloud user doc.
+    /// Call when the player selects that account.
+    /// </summary>
+    public static void UpsertLocalIfMissing(UserProfile profile)
+    {
+        if (profile == null || string.IsNullOrEmpty(profile.id))
+            return;
+        if (IsKnownOnCloud(profile.id))
+            return;
+
+        UpsertProfile(profile, isNew: true);
     }
 
     /// <summary>Force a server read (bypasses local cache when possible).</summary>
@@ -115,12 +148,17 @@ public static class FirebaseProfileSync
                 if (task.IsFaulted || task.IsCanceled)
                 {
                     HandlePullPermissionOrError(task.Exception);
+                    // Do not block builds/profile select forever if cloud is unreachable.
+                    if (!initialSnapshotHandled)
+                        MarkInitialCloudPullComplete(0);
                     return;
                 }
 
                 permissionDeniedLogged = false;
                 if (task.Result != null)
                     ApplyQuerySnapshot(task.Result, fromListen: false);
+                else if (!initialSnapshotHandled)
+                    MarkInitialCloudPullComplete(0);
             });
     }
 
@@ -133,14 +171,17 @@ public static class FirebaseProfileSync
         if (denied)
         {
             FirebaseBootstrap.StopProfilePoll();
-            if (permissionDeniedLogged)
-                return;
+            if (!permissionDeniedLogged)
+            {
+                permissionDeniedLogged = true;
+                Debug.LogWarning(
+                    "[Firebase] Firestore READ blocked by Security Rules. " +
+                    "In Firebase Console → Firestore → Rules, paste firestore.test.rules (or firestore.rules) and click Publish. " +
+                    "Writes can work while queries/pulls still fail if read is denied.");
+            }
 
-            permissionDeniedLogged = true;
-            Debug.LogWarning(
-                "[Firebase] Firestore READ blocked by Security Rules. " +
-                "In Firebase Console → Firestore → Rules, paste firestore.test.rules (or firestore.rules) and click Publish. " +
-                "Writes can work while queries/pulls still fail if read is denied.");
+            if (!initialSnapshotHandled)
+                MarkInitialCloudPullComplete(0);
             return;
         }
 
@@ -174,9 +215,11 @@ public static class FirebaseProfileSync
         if (!initialSnapshotHandled)
         {
             initialSnapshotHandled = true;
-            HandleInitialOrphansAndDeletes(remoteIds);
+            HandleInitialCloudDeletes(remoteIds);
+            lastQueryIds = remoteIds;
+            SaveKnownRemoteIds(remoteIds);
             PullDeviceCurrentProfile();
-            Debug.Log("[Firebase] Initial cloud sync done. remoteCount=" + remoteIds.Count);
+            MarkInitialCloudPullComplete(remoteIds.Count);
         }
         else
         {
@@ -190,16 +233,30 @@ public static class FirebaseProfileSync
                 ForgetKnownRemoteId(previousId);
                 Debug.Log("[Firebase] Remote profile removed: " + previousId);
             }
-        }
 
-        lastQueryIds = remoteIds;
-        SaveKnownRemoteIds(remoteIds);
+            lastQueryIds = remoteIds;
+            SaveKnownRemoteIds(remoteIds);
+        }
 
         if (applied > 0 && fromListen)
             Debug.Log("[Firebase] Listen snapshot applied changes=" + applied);
     }
 
-    static void HandleInitialOrphansAndDeletes(HashSet<string> remoteIds)
+    static void MarkInitialCloudPullComplete(int remoteCount)
+    {
+        if (InitialCloudPullComplete)
+            return;
+
+        InitialCloudPullComplete = true;
+        Debug.Log("[Firebase] Initial cloud sync done. remoteCount=" + remoteCount);
+        OnInitialCloudPullComplete?.Invoke();
+    }
+
+    /// <summary>
+    /// On first pull: remove locals that used to exist on cloud but were deleted remotely.
+    /// Keep never-uploaded local profiles until the user selects them (then upsert).
+    /// </summary>
+    static void HandleInitialCloudDeletes(HashSet<string> remoteIds)
     {
         HashSet<string> previouslyKnown = LoadKnownRemoteIds();
         List<UserProfile> locals = new List<UserProfile>(ProfileManager.Instance.Profiles);
@@ -215,11 +272,9 @@ public static class FirebaseProfileSync
             if (previouslyKnown.Contains(local.id))
             {
                 ProfileManager.Instance.ApplyRemoteDelete(local.id);
-                continue;
+                ForgetKnownRemoteId(local.id);
+                Debug.Log("[Firebase] Removed local profile deleted on cloud: " + local.id);
             }
-
-            UpsertProfile(local, isNew: true);
-            remoteIds.Add(local.id);
         }
     }
 
