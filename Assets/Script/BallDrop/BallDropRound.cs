@@ -44,7 +44,6 @@ public class BallDropRound : MonoBehaviour
     GameObject gameCanvas;
     BallDropSystem dropSystem;
     BallDropGameManager hud;
-    BallDropDistractor distractor;
     BallDropPhaseSettings phaseSettings;
 
     float timeRemaining;
@@ -124,28 +123,9 @@ public class BallDropRound : MonoBehaviour
         if (hud != null)
             hud.ResetCount();
 
-        EnsureDistractor();
-        if (distractor != null)
-        {
-            if (phaseSettings.useDistractor)
-                distractor.Begin();
-            else
-                distractor.Stop();
-        }
-
         ShowWristHud();
         RefreshHud();
         ApplySky(0);
-    }
-
-    void EnsureDistractor()
-    {
-        distractor = BallDropDistractor.Instance;
-        if (distractor == null)
-        {
-            GameObject host = new GameObject("BallDropDistractor");
-            distractor = host.AddComponent<BallDropDistractor>();
-        }
     }
 
     public void HideWristHud()
@@ -412,8 +392,6 @@ public class BallDropRound : MonoBehaviour
         ended = true;
         running = false;
         StopSpawning();
-        if (distractor != null)
-            distractor.Stop();
         ResolveLeftovers();
 
         BallDropWalk walk = BallDropWalk.FindActive();
@@ -475,9 +453,6 @@ public class BallDropRound : MonoBehaviour
         report.averageReaction = caught == 0 ? 0f : reactionSum / caught;
         return report;
     }
-
-    public int DistractorHits => distractor != null ? distractor.promptsHit : 0;
-    public int DistractorMisses => distractor != null ? distractor.promptsMissed : 0;
 
     string LastBallText()
     {

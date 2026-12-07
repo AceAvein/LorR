@@ -12,6 +12,7 @@ public struct ReactionLightGuidedBeat
     public ReactionLightInputNeed need;
     public bool preferLeftColumn;
     public bool preferRightColumn;
+    /// <summary>Phase IV: true = Blue family paint; false = Green family paint.</summary>
     public bool useTriggerFamilyPaint;
     public float waitAfter;
 }
@@ -72,15 +73,18 @@ public static class ReactionLightGuidedBeats
         {
             Talk(ReactionLightGuidedDialogue.Welcome(4)),
             Talk(ReactionLightGuidedDialogue.DemoColorPosition),
-            // Red+Left → Trigger
-            Flash(ReactionLightGuidedDialogue.YourTurnMapped("TRIGGER (Red+Left)"),
+            // Blue+Left → Trigger
+            Flash(ReactionLightGuidedDialogue.YourTurnMapped("TRIGGER (Blue+Left)"),
                 ReactionLightInputNeed.Trigger, left: true, triggerFamily: true),
-            // Red+Right → Grip
-            Flash(ReactionLightGuidedDialogue.YourTurnMapped("GRIP (Red+Right)"),
+            // Blue+Right → Grip
+            Flash(ReactionLightGuidedDialogue.YourTurnMapped("GRIP (Blue+Right)"),
                 ReactionLightInputNeed.Grip, right: true, triggerFamily: true),
-            // Blue+Left → Grip
-            Flash(ReactionLightGuidedDialogue.YourTurnMapped("GRIP (Blue+Left)"),
+            // Green+Left → Grip
+            Flash(ReactionLightGuidedDialogue.YourTurnMapped("GRIP (Green+Left)"),
                 ReactionLightInputNeed.Grip, left: true, triggerFamily: false),
+            // Green+Right → Trigger
+            Flash(ReactionLightGuidedDialogue.YourTurnMapped("TRIGGER (Green+Right)"),
+                ReactionLightInputNeed.Trigger, right: true, triggerFamily: false),
             Talk(ReactionLightGuidedDialogue.Completion(4))
         };
     }

@@ -86,6 +86,7 @@ public class ReactionLightRound : MonoBehaviour
     bool guidedAwaitingTutorial;
     bool guidedLastTutorialSuccess;
     bool guidedLastWasMiss;
+    bool lastBlueFamily;
 
     static readonly Color Red = new Color(0.85f, 0.08f, 0.08f);
     static readonly Color Green = new Color(0.1f, 0.9f, 0.2f);
@@ -329,12 +330,13 @@ public class ReactionLightRound : MonoBehaviour
 
         Target ball = PickTutorialBall(beat);
         ReactionLightInputNeed need = beat.need;
-        LightKind paint = need == ReactionLightInputNeed.Grip ? LightKind.Blue : LightKind.Green;
+        // Green/Blue cues only (red = idle/error). Phase II/III: Green=Grip, Blue=Trigger.
+        LightKind paint = need == ReactionLightInputNeed.Grip ? LightKind.Green : LightKind.Blue;
         if (need == ReactionLightInputNeed.Any)
             paint = LightKind.Green;
-        // Phase IV teaching: force paint family from beat.
+        // Phase IV teaching: Blue family vs Green family from beat.
         if (phaseSettings.mode == ReactionLightRuleMode.ColorPosition)
-            paint = beat.useTriggerFamilyPaint ? LightKind.Green : LightKind.Blue;
+            paint = beat.useTriggerFamilyPaint ? LightKind.Blue : LightKind.Green;
 
         Paint(ball, paint, need, true);
         liveTargets.Add(ball);
@@ -560,10 +562,13 @@ public class ReactionLightRound : MonoBehaviour
 
         Target ball = balls[Random.Range(0, balls.Count)];
         ReactionLightInputNeed need = ResolveNeedFor(ball);
-        LightKind paint = need == ReactionLightInputNeed.Grip ? LightKind.Blue : LightKind.Green;
-        // Phase I "Any" still painted green.
+        // Green/Blue cues only (red = idle/error). Phase II/III: Green=Grip, Blue=Trigger.
+        LightKind paint = need == ReactionLightInputNeed.Grip ? LightKind.Green : LightKind.Blue;
         if (need == ReactionLightInputNeed.Any)
             paint = LightKind.Green;
+        // Phase IV: paint by family (Blue/Green), not by required button alone.
+        if (phaseSettings.mode == ReactionLightRuleMode.ColorPosition)
+            paint = lastBlueFamily ? LightKind.Blue : LightKind.Green;
 
         Paint(ball, paint, need, true);
         liveTargets.Add(ball);
@@ -617,9 +622,9 @@ public class ReactionLightRound : MonoBehaviour
 
             case ReactionLightRuleMode.ColorPosition:
             {
-                bool triggerFamily = Random.value < 0.5f;
+                lastBlueFamily = Random.value < 0.5f;
                 bool leftSide = ball.column < Columns / 2;
-                return ReactionLightPhaseConfig.ResolveColorPosition(triggerFamily, leftSide);
+                return ReactionLightPhaseConfig.ResolveColorPosition(lastBlueFamily, leftSide);
             }
 
             default:

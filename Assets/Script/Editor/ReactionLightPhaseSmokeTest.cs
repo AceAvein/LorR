@@ -35,16 +35,16 @@ public static class ReactionLightPhaseSmokeTest
 
         Check(log, ref fails,
             ReactionLightPhaseConfig.ResolveColorPosition(true, true) == ReactionLightInputNeed.Trigger,
-            "Red+Left → Trigger");
+            "Blue+Left → Trigger");
         Check(log, ref fails,
             ReactionLightPhaseConfig.ResolveColorPosition(true, false) == ReactionLightInputNeed.Grip,
-            "Red+Right → Grip");
+            "Blue+Right → Grip");
         Check(log, ref fails,
             ReactionLightPhaseConfig.ResolveColorPosition(false, true) == ReactionLightInputNeed.Grip,
-            "Blue+Left → Grip");
+            "Green+Left → Grip");
         Check(log, ref fails,
             ReactionLightPhaseConfig.ResolveColorPosition(false, false) == ReactionLightInputNeed.Trigger,
-            "Blue+Right → Trigger");
+            "Green+Right → Trigger");
 
         int prev = ProgressionSessionContext.SelectedPhase;
         try

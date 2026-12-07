@@ -171,19 +171,6 @@ public class BallDropGuidedLesson : MonoBehaviour
             if (round == null || dropSystem == null)
                 yield break;
 
-            int distractorBefore = round.DistractorHits;
-            if (beat.requireDistractorHit)
-            {
-                BallDropDistractor distractor = BallDropDistractor.Instance;
-                if (distractor == null)
-                {
-                    GameObject host = new GameObject("BallDropDistractor");
-                    distractor = host.AddComponent<BallDropDistractor>();
-                }
-
-                distractor.ForceShowPrompt();
-            }
-
             round.GuidedArmForTutorialDrop();
             GameObject spawned = dropSystem.SpawnTutorial(beat.ballKind, beat.action, beat.fallSpeed);
             if (spawned == null)
@@ -195,14 +182,7 @@ public class BallDropGuidedLesson : MonoBehaviour
             while (round.GuidedAwaitingTutorialResult)
                 yield return null;
 
-            bool ok = round.GuidedLastTutorialSuccess;
-            if (ok && beat.requireDistractorHit)
-                ok = round.DistractorHits > distractorBefore;
-
-            if (BallDropDistractor.Instance != null && beat.requireDistractorHit)
-                BallDropDistractor.Instance.Stop();
-
-            if (ok)
+            if (round.GuidedLastTutorialSuccess)
                 yield break;
 
             string fail = beat.action == BallDropAction.Deflect || beat.action == BallDropAction.CatchTrigger

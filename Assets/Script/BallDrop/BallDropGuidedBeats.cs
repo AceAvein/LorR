@@ -13,7 +13,6 @@ public struct BallDropGuidedBeat
     public BallDropAction action;
     public float fallSpeed;
     public float waitAfter;
-    public bool requireDistractorHit;
 }
 
 public static class BallDropGuidedBeats
@@ -75,11 +74,13 @@ public static class BallDropGuidedBeats
         return new[]
         {
             Talk(BallDropGuidedDialogue.Welcome(4)),
-            Talk(BallDropGuidedDialogue.DemoDistractor),
+            Talk(BallDropGuidedDialogue.DemoTypes),
             Catch(BallDropGuidedDialogue.YourTurnType(BallDropAction.CatchGrip),
                 BallDropKind.VolleyballBasketball, BallDropAction.CatchGrip, 1.8f),
-            Catch(BallDropGuidedDialogue.YourTurnDistractor,
-                BallDropKind.Baseball, BallDropAction.CatchTrigger, 1.8f, requireDistractor: true),
+            Catch(BallDropGuidedDialogue.YourTurnType(BallDropAction.CatchTrigger),
+                BallDropKind.Baseball, BallDropAction.CatchTrigger, 1.8f),
+            Catch(BallDropGuidedDialogue.YourTurnType(BallDropAction.Deflect),
+                BallDropKind.Football, BallDropAction.Deflect, 1.8f),
             Talk(BallDropGuidedDialogue.Completion(4))
         };
     }
@@ -98,8 +99,7 @@ public static class BallDropGuidedBeats
         string line,
         BallDropKind kind,
         BallDropAction action,
-        float speed,
-        bool requireDistractor = false)
+        float speed)
     {
         return new BallDropGuidedBeat
         {
@@ -108,8 +108,7 @@ public static class BallDropGuidedBeats
             ballKind = kind,
             action = action,
             fallSpeed = speed,
-            waitAfter = 0.5f,
-            requireDistractorHit = requireDistractor
+            waitAfter = 0.5f
         };
     }
 }

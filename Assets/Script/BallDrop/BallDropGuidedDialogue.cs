@@ -10,7 +10,7 @@ public static class BallDropGuidedDialogue
             case 3:
                 return "Phase III Ball Drop. Different balls need different actions: Grip catch, Trigger pinch, or Grip+swing deflect.";
             case 4:
-                return "Phase IV Ball Drop. Same ball-type rules, plus a quick on-screen distractor prompt while you intercept.";
+                return "Phase IV Ball Drop. Same ball-type rules at higher speed — Grip catch, Trigger pinch, or Grip+swing deflect.";
             default:
                 return "Welcome to the Ball Drop station! Balls will drop unpredictably. Catch them with your non-dominant hand using Grip.";
         }
@@ -53,12 +53,6 @@ public static class BallDropGuidedDialogue
         (needed == BallDropAction.Deflect ? "deflected" : "caught") +
         ". Look at the ball type again before responding.";
 
-    public static string DemoDistractor =>
-        "Watch carefully. While you intercept the ball, a quick prompt may appear. Respond to it without losing focus on the drop.";
-
-    public static string YourTurnDistractor =>
-        "Your turn! Catch or deflect correctly, and hit the distractor prompt if it appears.";
-
     public static string Completion(int phase) =>
         "Great job! You have completed the guided Phase " + ProgressionConfig.ClampPhase(phase) +
         " Ball Drop activity. Next is a full practice set — I will keep correcting you.";
@@ -72,7 +66,7 @@ public static class BallDropGuidedDialogue
             case 3:
                 return "Guidance: Recheck ball type — Grip catch, Trigger pinch, or Grip+swing deflect.";
             case 4:
-                return "Guidance: Keep eyes on the ball first, then tap the distractor promptly.";
+                return "Guidance: Faster drops — recheck ball type, then Grip, Trigger, or deflect in time.";
             case 2:
                 return "Guidance: Faster drops — prepare early and Grip as the ball reaches you.";
             default:

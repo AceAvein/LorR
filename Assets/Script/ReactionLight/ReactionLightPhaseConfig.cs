@@ -92,13 +92,13 @@ public static class ReactionLightPhaseConfig
         s.setCount * s.setDurationSec;
 
     /// <summary>
-    /// Phase IV example mapping (bible):
-    /// Red+Left=Trigger, Red+Right=Grip, Blue+Left=Grip, Blue+Right=Trigger.
-    /// We encode "Red family" as Trigger-colored (green paint) and "Blue family" as Grip-colored.
+    /// Phase IV mapping (Green/Blue only; red is idle/error):
+    /// Blue+Left=Trigger, Blue+Right=Grip, Green+Left=Grip, Green+Right=Trigger.
+    /// <paramref name="useBlueFamily"/> true = Blue family; false = Green family.
     /// </summary>
-    public static ReactionLightInputNeed ResolveColorPosition(bool useTriggerFamily, bool leftSide)
+    public static ReactionLightInputNeed ResolveColorPosition(bool useBlueFamily, bool leftSide)
     {
-        if (useTriggerFamily)
+        if (useBlueFamily)
             return leftSide ? ReactionLightInputNeed.Trigger : ReactionLightInputNeed.Grip;
         return leftSide ? ReactionLightInputNeed.Grip : ReactionLightInputNeed.Trigger;
     }
