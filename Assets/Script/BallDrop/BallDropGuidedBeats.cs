@@ -1,4 +1,7 @@
-/// <summary>Step-by-step Guided beats for Ball Drop Phase I–IV.</summary>
+/// <summary>
+/// Uniform Guided format: spoon-feed → short test → practice set.
+/// Phase I = Grip basics. Phase II–IV = NEW skill only.
+/// </summary>
 public enum BallDropGuidedBeatKind
 {
     Talk = 0,
@@ -34,10 +37,13 @@ public static class BallDropGuidedBeats
         {
             Talk(BallDropGuidedDialogue.Welcome(1)),
             Talk(BallDropGuidedDialogue.NonDominant),
+            Talk(BallDropGuidedDialogue.SpoonFeedIntro),
             Talk(BallDropGuidedDialogue.DemoGrip(1.0f)),
-            Catch(BallDropGuidedDialogue.YourTurnGrip, BallDropKind.VolleyballBasketball, BallDropAction.CatchGrip, 1.0f),
-            Catch("One more Grip catch. Stay ready for the drop.", BallDropKind.VolleyballBasketball, BallDropAction.CatchGrip, 1.0f),
-            Talk(BallDropGuidedDialogue.Completion(1))
+            Talk("Spoon-feed: 1) Watch the drop. 2) Move under the ball. 3) Hold Grip to catch."),
+            Catch("Do it with me: move in → hold Grip → catch.", BallDropKind.VolleyballBasketball, BallDropAction.CatchGrip, 1.0f),
+            Talk(BallDropGuidedDialogue.TestIntro),
+            Catch("Test: Grip catch this ball.", BallDropKind.VolleyballBasketball, BallDropAction.CatchGrip, 1.0f),
+            Talk(BallDropGuidedDialogue.PracticeHandoff(1))
         };
     }
 
@@ -46,10 +52,13 @@ public static class BallDropGuidedBeats
         return new[]
         {
             Talk(BallDropGuidedDialogue.Welcome(2)),
-            Talk(BallDropGuidedDialogue.DemoGrip(1.5f)),
-            Catch(BallDropGuidedDialogue.YourTurnGrip, BallDropKind.VolleyballBasketball, BallDropAction.CatchGrip, 1.5f),
-            Catch("Faster drop again — Grip catch.", BallDropKind.VolleyballBasketball, BallDropAction.CatchGrip, 1.5f),
-            Talk(BallDropGuidedDialogue.Completion(2))
+            Talk(BallDropGuidedDialogue.SpoonFeedIntro),
+            Talk(BallDropGuidedDialogue.DemoFaster),
+            Talk("Spoon-feed (faster): prepare early → move in → Grip on contact."),
+            Catch("Do it with me: faster drop → Grip catch.", BallDropKind.VolleyballBasketball, BallDropAction.CatchGrip, 1.5f),
+            Talk(BallDropGuidedDialogue.TestIntro),
+            Catch("Test: faster Grip catch.", BallDropKind.VolleyballBasketball, BallDropAction.CatchGrip, 1.5f),
+            Talk(BallDropGuidedDialogue.PracticeHandoff(2))
         };
     }
 
@@ -58,14 +67,16 @@ public static class BallDropGuidedBeats
         return new[]
         {
             Talk(BallDropGuidedDialogue.Welcome(3)),
-            Talk(BallDropGuidedDialogue.DemoTypes),
-            Catch(BallDropGuidedDialogue.YourTurnType(BallDropAction.CatchGrip),
-                BallDropKind.VolleyballBasketball, BallDropAction.CatchGrip, 1.6f),
-            Catch(BallDropGuidedDialogue.YourTurnType(BallDropAction.CatchTrigger),
-                BallDropKind.Baseball, BallDropAction.CatchTrigger, 1.6f),
-            Catch(BallDropGuidedDialogue.YourTurnType(BallDropAction.Deflect),
-                BallDropKind.Football, BallDropAction.Deflect, 1.6f),
-            Talk(BallDropGuidedDialogue.Completion(3))
+            Talk(BallDropGuidedDialogue.SpoonFeedIntro),
+            Talk(BallDropGuidedDialogue.DemoTypesNew),
+            Talk("Spoon-feed Baseball: 1) See baseball. 2) Hold TRIGGER. 3) Pinch-catch."),
+            Catch("Do it with me: baseball → TRIGGER pinch.", BallDropKind.Baseball, BallDropAction.CatchTrigger, 1.6f),
+            Talk("Spoon-feed Football: 1) See football. 2) Hold GRIP. 3) Swing to deflect — do not catch."),
+            Catch("Do it with me: football → GRIP + swing deflect.", BallDropKind.Football, BallDropAction.Deflect, 1.6f),
+            Talk(BallDropGuidedDialogue.TestIntro),
+            Catch("Test: baseball → TRIGGER pinch.", BallDropKind.Baseball, BallDropAction.CatchTrigger, 1.6f),
+            Catch("Test: football → GRIP + swing deflect.", BallDropKind.Football, BallDropAction.Deflect, 1.6f),
+            Talk(BallDropGuidedDialogue.PracticeHandoff(3))
         };
     }
 
@@ -74,14 +85,16 @@ public static class BallDropGuidedBeats
         return new[]
         {
             Talk(BallDropGuidedDialogue.Welcome(4)),
-            Talk(BallDropGuidedDialogue.DemoTypes),
-            Catch(BallDropGuidedDialogue.YourTurnType(BallDropAction.CatchGrip),
-                BallDropKind.VolleyballBasketball, BallDropAction.CatchGrip, 1.8f),
-            Catch(BallDropGuidedDialogue.YourTurnType(BallDropAction.CatchTrigger),
-                BallDropKind.Baseball, BallDropAction.CatchTrigger, 1.8f),
-            Catch(BallDropGuidedDialogue.YourTurnType(BallDropAction.Deflect),
-                BallDropKind.Football, BallDropAction.Deflect, 1.8f),
-            Talk(BallDropGuidedDialogue.Completion(4))
+            Talk(BallDropGuidedDialogue.SpoonFeedIntro),
+            Talk(BallDropGuidedDialogue.DemoFasterTypes),
+            Talk("Spoon-feed at higher speed: baseball → TRIGGER pinch."),
+            Catch("Do it with me (faster): baseball → TRIGGER.", BallDropKind.Baseball, BallDropAction.CatchTrigger, 1.8f),
+            Talk("Spoon-feed at higher speed: football → GRIP + swing deflect."),
+            Catch("Do it with me (faster): football → deflect.", BallDropKind.Football, BallDropAction.Deflect, 1.8f),
+            Talk(BallDropGuidedDialogue.TestIntro),
+            Catch("Test (faster): baseball → TRIGGER.", BallDropKind.Baseball, BallDropAction.CatchTrigger, 1.8f),
+            Catch("Test (faster): football → deflect.", BallDropKind.Football, BallDropAction.Deflect, 1.8f),
+            Talk(BallDropGuidedDialogue.PracticeHandoff(4))
         };
     }
 

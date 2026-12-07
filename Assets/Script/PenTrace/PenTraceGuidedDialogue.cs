@@ -6,11 +6,11 @@ public static class PenTraceGuidedDialogue
         switch (ProgressionConfig.ClampPhase(phase))
         {
             case 2:
-                return "Phase II Pen Trace. The guide is narrower — focus on corners, S-curves, and staying centered.";
+                return "Phase II Pen Trace. NEW: narrower guide — corners, S-curves, and staying centered.";
             case 3:
-                return "Phase III Pen Trace. Multidirectional paths — some need more than one pass. Keep the controller steady through turns.";
+                return "Phase III Pen Trace. NEW: multidirectional paths — some need more than one pass.";
             case 4:
-                return "Phase IV Pen Trace. High-fidelity tracing — the guide is tight. Prioritize accuracy. Aim for average deviation at or under 1.0 mm in Simulation later.";
+                return "Phase IV Pen Trace. NEW: tight high-fidelity guide — prioritize accuracy. Aim for ≤ 1.0 mm average deviation in Simulation later.";
             default:
                 return "Phase I Pen Trace. Welcome! You will train precision with your non-dominant hand. Let me guide you first.";
         }
@@ -19,8 +19,18 @@ public static class PenTraceGuidedDialogue
     public static string NonDominant =>
         "Before we begin, use your highlighted non-dominant-hand controller. The pencil will be placed on that hand.";
 
+    public static string SpoonFeedIntro =>
+        "First I will spoon-feed you. Follow every step — I will tell you exactly how to move along the path.";
+
+    public static string TestIntro =>
+        "Now a short test. Same skill — shorter coaching. Show me you remember.";
+
+    public static string PracticeHandoff(int phase) =>
+        "Great. Next is the full Phase " + ProgressionConfig.ClampPhase(phase) +
+        " practice set across three desks. I will keep correcting you if needed.";
+
     public static string DemoTrigger =>
-        "Hold TRIGGER on the same controller as the pencil to draw. Release TRIGGER to stop. Watch the green guide — stay on the line.";
+        "Hold TRIGGER on the same controller as the pencil to draw. Release TRIGGER to stop. Stay on the green line.";
 
     public static string DemoCurve =>
         "Follow the curve direction carefully. Slow down at bends so your tip stays inside the guide.";
@@ -58,9 +68,7 @@ public static class PenTraceGuidedDialogue
     public static string RetryPath =>
         "Stay on the line and finish at End. Try that path again.";
 
-    public static string Completion(int phase) =>
-        "Great job! You have completed the guided Phase " + ProgressionConfig.ClampPhase(phase) +
-        " Pen Trace activity. Next is a full practice set across three desks — I will keep correcting you.";
+    public static string Completion(int phase) => PracticeHandoff(phase);
 
     public static string GuidanceSummary(int phase, float avgDeviationMm)
     {

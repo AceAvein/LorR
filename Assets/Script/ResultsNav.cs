@@ -1,7 +1,13 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
+/// <summary>
+/// ResultsScreen buttons.
+/// Guided end (bible): Proceed Simulation (same phase) | Retry Guided | Exit.
+/// Unguided: Try Again | Exit.
+/// </summary>
 public class ResultsNav : MonoBehaviour
 {
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -39,15 +45,98 @@ public class ResultsNav : MonoBehaviour
 
     void Awake()
     {
+        bool guided = IsGuidedSession();
         Button[] buttons = GetComponentsInChildren<Button>(true);
         for (int i = 0; i < buttons.Length; i++)
         {
-            string key = Key(buttons[i].gameObject.name);
-            if (key == "tryagain" || key == "resume")
-                buttons[i].onClick.AddListener(TryAgain);
-            else if (key == "exit" || key == "menu" || key == "quit")
-                buttons[i].onClick.AddListener(Exit);
+            Button btn = buttons[i];
+            if (btn == null)
+                continue;
+
+            string key = Key(btn.gameObject.name);
+            btn.onClick.RemoveAllListeners();
+
+            if (IsExitKey(key))
+            {
+                SetButtonLabel(btn, "Exit");
+                btn.onClick.AddListener(Exit);
+                continue;
+            }
+
+            if (guided)
+            {
+                if (IsRetryGuidedKey(key))
+                {
+                    SetButtonLabel(btn, "Retry Guided");
+                    btn.onClick.AddListener(RetryGuided);
+                }
+                else if (IsProceedKey(key) || IsTryAgainKey(key) || key == "resume")
+                {
+                    // Primary Guided CTA: same module + same phase, Unguided Simulation.
+                    SetButtonLabel(btn, "Proceed Simulation");
+                    btn.onClick.AddListener(ProceedSimulation);
+                }
+            }
+            else if (IsTryAgainKey(key) || key == "resume" || IsProceedKey(key))
+            {
+                SetButtonLabel(btn, "Try Again");
+                btn.onClick.AddListener(TryAgain);
+            }
         }
+    }
+
+    static bool IsGuidedSession()
+    {
+        if (ProgressionConfig.IsGuided(ProgressionSessionContext.SelectedMode))
+            return true;
+        if (ReactionLightGuidedMode.IsActive)
+            return true;
+        if (BallDropGuidedMode.IsActive)
+            return true;
+        if (ObjectPlacementGuidedMode.IsActive)
+            return true;
+        if (PenTraceGuidedMode.IsActive)
+            return true;
+        return false;
+    }
+
+    static bool IsExitKey(string key) =>
+        key == "exit" || key == "menu" || key == "quit";
+
+    static bool IsTryAgainKey(string key) =>
+        key == "tryagain" || key == "retry" || key == "again";
+
+    static bool IsRetryGuidedKey(string key) =>
+        key == "retryguided" || key == "retrytutorial" || key == "trytutorialagain";
+
+    static bool IsProceedKey(string key) =>
+        key == "proceed" || key == "proceedsimulation" || key == "continue" ||
+        key == "next" || key == "simulation" || key == "continuesimulation";
+
+    /// <summary>Reload current Simulation as Unguided, keeping the same phase.</summary>
+    public void ProceedSimulation()
+    {
+        Time.timeScale = 1f;
+        int phase = ProgressionConfig.ClampPhase(ProgressionSessionContext.SelectedPhase);
+        string moduleId = ProgressionSessionContext.SelectedModuleId;
+        if (string.IsNullOrEmpty(moduleId))
+            moduleId = ProgressionSessionContext.ModuleIdFromPendingScene(SceneManager.GetActiveScene().name);
+
+        ProgressionSessionContext.Set(moduleId, ProgressionConfig.ModeUnguided, phase);
+        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+    }
+
+    /// <summary>Reload current Simulation still in Guided, same phase.</summary>
+    public void RetryGuided()
+    {
+        Time.timeScale = 1f;
+        int phase = ProgressionConfig.ClampPhase(ProgressionSessionContext.SelectedPhase);
+        string moduleId = ProgressionSessionContext.SelectedModuleId;
+        if (string.IsNullOrEmpty(moduleId))
+            moduleId = ProgressionSessionContext.ModuleIdFromPendingScene(SceneManager.GetActiveScene().name);
+
+        ProgressionSessionContext.Set(moduleId, ProgressionConfig.ModeGuided, phase);
+        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 
     public void TryAgain()
@@ -60,6 +149,23 @@ public class ResultsNav : MonoBehaviour
     {
         Time.timeScale = 1f;
         SceneManager.LoadScene("Menu");
+    }
+
+    static void SetButtonLabel(Button btn, string label)
+    {
+        if (btn == null || string.IsNullOrEmpty(label))
+            return;
+
+        TMP_Text tmp = btn.GetComponentInChildren<TMP_Text>(true);
+        if (tmp != null)
+        {
+            tmp.text = label;
+            return;
+        }
+
+        Text legacy = btn.GetComponentInChildren<Text>(true);
+        if (legacy != null)
+            legacy.text = label;
     }
 
     static string Key(string name)

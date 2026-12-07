@@ -9,11 +9,11 @@ public static class ObjectPlacementGuidedDialogue
         switch (ProgressionConfig.ClampPhase(phase))
         {
             case 2:
-                return "Phase II Object Placement. Fruits, vegetables, and beverages — Grip, Trigger, or both as shown.";
+                return "Phase II Object Placement. NEW: blue beverages need Grip and Trigger together → blue box.";
             case 3:
-                return "Phase III Object Placement. Fragile items need approach-from-below and special inputs. Watch the screen.";
+                return "Phase III Object Placement. NEW: green fragile items — approach from below and follow the screen input.";
             case 4:
-                return "Phase IV Object Placement. All categories — boxes may move. Check category and input every time.";
+                return "Phase IV Object Placement. NEW: brown gadgets (Trigger / timed Trigger) and box swaps every 5 items.";
             default:
                 return "Phase I Object Placement. Welcome! Pick up groceries with the correct Grip/Trigger input and place them in the matching colored boxes.";
         }
@@ -24,6 +24,16 @@ public static class ObjectPlacementGuidedDialogue
 
     public static string ControlsOverview =>
         "Grip = middle finger. Trigger = index finger. Some items need Grip, Trigger, or both together.";
+
+    public static string SpoonFeedIntro =>
+        "First I will spoon-feed you. Follow every step exactly — I will tell you what to press and where to place.";
+
+    public static string TestIntro =>
+        "Now a short test. Same skill — less coaching. Show me you remember.";
+
+    public static string PracticeHandoff(int phase) =>
+        "Great. Next is the full Phase " + ProgressionConfig.ClampPhase(phase) +
+        " practice set. I will keep correcting you if needed.";
 
     public static string PracticePrompt(int phase)
     {
@@ -59,12 +69,7 @@ public static class ObjectPlacementGuidedDialogue
     public static string BoxesMoved =>
         "Attention! The boxes have changed positions. Observe their new locations, then continue sorting.";
 
-    public static string Completion(int phase)
-    {
-        return "Well done! You have completed the guided Phase " +
-               ProgressionConfig.ClampPhase(phase) +
-               " Object Placement activity. Let's review your performance.";
-    }
+    public static string Completion(int phase) => PracticeHandoff(phase);
 
     public static string GuidanceSummary(int phase, float accuracy, int incorrect)
     {

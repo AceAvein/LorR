@@ -150,9 +150,9 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
             }
         }
 
-        yield return Speak(ObjectPlacementGuidedDialogue.Completion(phase).Replace(
-            "Let's review your performance.",
-            "Now try the full practice set. I will keep guiding you if you make mistakes."));
+        // PracticeHandoff already spoken as the last beat; keep a short beat if needed.
+        if (beats.Length == 0 || !beats[beats.Length - 1].line.Contains("practice set"))
+            yield return Speak(ObjectPlacementGuidedDialogue.PracticeHandoff(phase));
 
         SetTalkVisible(false);
         if (rivera != null)

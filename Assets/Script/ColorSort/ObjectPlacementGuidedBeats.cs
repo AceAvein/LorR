@@ -1,6 +1,9 @@
 /// <summary>
-/// Step-by-step Guided beat scripts for Object Placement (Flow + Dialogue).
-/// Teaching beats run before the free practice set for that phase.
+/// Uniform Guided format (all modules):
+/// 1) Spoon-feed — tiny steps + coached try
+/// 2) Test — same skill, shorter prompt
+/// 3) Full practice set (lesson handoff)
+/// Phase I = full basics. Phase II–IV = NEW skill only.
 /// </summary>
 public enum ObjectPlacementGuidedBeatKind
 {
@@ -35,17 +38,21 @@ public static class ObjectPlacementGuidedBeats
     {
         return new[]
         {
-            Talk("Welcome to the Object Placement station! You will pick up grocery items and place them into the matching colored boxes."),
-            Talk("Before we begin, use your non-dominant-hand controller for the entire activity."),
-            Talk("Grip is your middle finger. Trigger is your index finger. Items may need Grip, Trigger, or both."),
-            EnsureConveyor("Press the green Start button on the station so the conveyor begins moving."),
-            Talk("Watch first: yellow fruits use Grip only, then go into the yellow box."),
+            Talk(ObjectPlacementGuidedDialogue.Welcome(1)),
+            Talk(ObjectPlacementGuidedDialogue.NonDominantReminder),
+            Talk(ObjectPlacementGuidedDialogue.SpoonFeedIntro),
+            Talk(ObjectPlacementGuidedDialogue.ControlsOverview),
+            EnsureConveyor("Step 1: press the green Start button so the conveyor moves."),
+            Talk("Spoon-feed — Yellow fruit: 1) Hold Grip. 2) Pick up the yellow item. 3) Put it in the yellow box. 4) Release Grip."),
             Place(ObjectPlacementGroceryKind.Fruit,
-                "Now it's your turn! Press and hold Grip to pick up the yellow item. Place it in the yellow box, then release Grip."),
-            Talk("Great! Next: red vegetables use Trigger only, then go into the red box."),
+                "Do it with me: Grip → yellow item → yellow box → release."),
+            Talk("Spoon-feed — Red vegetable: 1) Hold Trigger. 2) Pick up the red item. 3) Put it in the red box. 4) Release Trigger."),
             Place(ObjectPlacementGroceryKind.Vegetable,
-                "Use Trigger to pick up the red item. Place it inside the red box and release."),
-            Talk("Excellent. Next you will practice a full Phase I set — yellow and red only, with no time pressure. I will correct you if needed.")
+                "Do it with me: Trigger → red item → red box → release."),
+            Talk(ObjectPlacementGuidedDialogue.TestIntro),
+            Place(ObjectPlacementGroceryKind.Fruit, "Test: yellow fruit → yellow box (Grip)."),
+            Place(ObjectPlacementGroceryKind.Vegetable, "Test: red vegetable → red box (Trigger)."),
+            Talk(ObjectPlacementGuidedDialogue.PracticeHandoff(1))
         };
     }
 
@@ -53,13 +60,16 @@ public static class ObjectPlacementGuidedBeats
     {
         return new[]
         {
-            Talk("Guided Phase II. You already know yellow Grip and red Trigger. Now we add blue beverages."),
-            Talk("Blue beverages require Grip and Trigger together, then go into the blue box."),
-            EnsureConveyor("Press the green Start button on the station so the conveyor begins moving."),
-            Talk("Watch the idea: hold Grip and Trigger at the same time before you move the blue item."),
+            Talk(ObjectPlacementGuidedDialogue.Welcome(2)),
+            Talk(ObjectPlacementGuidedDialogue.SpoonFeedIntro),
+            Talk("NEW: blue beverages. Yellow/Red stay in play later — this lesson is Blue only."),
+            Talk("Blue steps: 1) Press Grip AND Trigger together. 2) Pick up the blue item. 3) Place in the blue box. 4) Release both."),
+            EnsureConveyor("Press the green Start button so the conveyor moves."),
             Place(ObjectPlacementGroceryKind.Beverage,
-                "Your turn! Press Grip and Trigger together, pick up the blue item, and place it in the blue box."),
-            Talk("Good. Next is a timed Phase II practice set — fruits, vegetables, and beverages under 30 seconds.")
+                "Do it with me: Grip+Trigger → blue item → blue box → release."),
+            Talk(ObjectPlacementGuidedDialogue.TestIntro),
+            Place(ObjectPlacementGroceryKind.Beverage, "Test: blue beverage → blue box (Grip+Trigger)."),
+            Talk(ObjectPlacementGuidedDialogue.PracticeHandoff(2))
         };
     }
 
@@ -67,13 +77,16 @@ public static class ObjectPlacementGuidedBeats
     {
         return new[]
         {
-            Talk("Guided Phase III. Fragile green items need a special approach and may use Grip, timed Grip, or Joystick+Grip."),
-            Talk("Approach fragile items from below. Move your controller underneath before grabbing."),
-            EnsureConveyor("Press the green Start button on the station so the conveyor begins moving."),
-            Talk("Watch the cue on the screen. Complete the required input within about two seconds when timed."),
+            Talk(ObjectPlacementGuidedDialogue.Welcome(3)),
+            Talk(ObjectPlacementGuidedDialogue.SpoonFeedIntro),
+            Talk("NEW: green fragile. Earlier colors stay in play later — this lesson is Green only."),
+            Talk("Fragile steps: 1) Move under the item. 2) Follow the screen input (Grip / timed Grip / Joystick+Grip). 3) Place in the green box."),
+            EnsureConveyor("Press the green Start button so the conveyor moves."),
             Place(ObjectPlacementGroceryKind.Fragile,
-                "Your turn! Approach from below, follow the screen instruction, and place the item in the green box."),
-            Talk("Well done. Next is a timed Phase III practice set under 25 seconds, including fragile items.")
+                "Do it with me: approach from below → follow the screen → green box."),
+            Talk(ObjectPlacementGuidedDialogue.TestIntro),
+            Place(ObjectPlacementGroceryKind.Fragile, "Test: fragile → from below → green box."),
+            Talk(ObjectPlacementGuidedDialogue.PracticeHandoff(3))
         };
     }
 
@@ -81,13 +94,16 @@ public static class ObjectPlacementGuidedBeats
     {
         return new[]
         {
-            Talk("Guided Phase IV — advanced sorting. You will handle all five categories, including gadgets."),
-            Talk("Gadgets use Trigger or timed Trigger. After every five items, the boxes may change positions."),
-            EnsureConveyor("Press the green Start button on the station so the conveyor begins moving."),
-            Talk("If boxes move, pause, find the correct color again, then continue."),
+            Talk(ObjectPlacementGuidedDialogue.Welcome(4)),
+            Talk(ObjectPlacementGuidedDialogue.SpoonFeedIntro),
+            Talk("NEW: brown gadgets + box swaps every 5 items. Other colors stay in play later — this lesson is Brown only."),
+            Talk("Gadget steps: 1) Read the screen (Trigger or timed Trigger). 2) Pick up the gadget. 3) Find the brown box (even if it moved). 4) Place and release."),
+            EnsureConveyor("Press the green Start button so the conveyor moves."),
             Place(ObjectPlacementGroceryKind.Gadget,
-                "Your turn! Follow the screen input for this gadget and place it in the brown box."),
-            Talk("Excellent. Next is a timed Phase IV practice set under 20 seconds. Stay alert for box swaps.")
+                "Do it with me: follow the screen → brown box."),
+            Talk(ObjectPlacementGuidedDialogue.TestIntro),
+            Place(ObjectPlacementGroceryKind.Gadget, "Test: gadget → brown box (Trigger / timed Trigger)."),
+            Talk(ObjectPlacementGuidedDialogue.PracticeHandoff(4))
         };
     }
 
