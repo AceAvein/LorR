@@ -29,6 +29,10 @@ Older summaries (`Architecture`, `Storyline Dialogue`, old Dialogue Blueprint ex
   2. Quote the relevant doc expectation
   3. Ask which override they want only if they insist on changing the docs
 
+## Team overrides (explicit)
+
+- **Ball Drop Phase I (2026-11-30):** Formal Unguided Phase I baseline **is required** (team override of the original “no Ball Drop in Phase I” protocol note). See Comprehensive bible Ball Drop section. Do not re-lock Ball Drop until Phase II.
+
 ## Working behavior
 
 - Before building module features, check the relevant sections in all three docs

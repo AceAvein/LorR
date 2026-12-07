@@ -14,18 +14,19 @@ public class ReactionLightRound : MonoBehaviour
     public int redHits { get; private set; }
     public int setsCleared { get; private set; }
     public int timeLeft { get; private set; }
+    public int ActivePhase { get; private set; } = 1;
 
-    const int SetTotal = 30;
-    const float RoundSeconds = 30f;
     const float SetBonus = 2f;
     const float RedPenalty = 2f;
     const int Columns = 4;
     const int Rows = 3;
+    const float Pressed = 0.55f;
 
     enum LightKind
     {
         Red,
-        Green
+        Green,
+        Blue
     }
 
     class Target
@@ -35,11 +36,14 @@ public class ReactionLightRound : MonoBehaviour
         public Material material;
         public LightKind kind;
         public float radius;
+        public ReactionLightInputNeed required;
+        public bool isLive;
+        public int column;
     }
 
     readonly List<Target> balls = new List<Target>();
     readonly HashSet<Target> touching = new HashSet<Target>();
-    readonly List<Target> greenBalls = new List<Target>();
+    readonly List<Target> liveTargets = new List<Target>();
     readonly List<SetRecord> records = new List<SetRecord>();
 
     GameObject objectiveScreen;
@@ -58,22 +62,35 @@ public class ReactionLightRound : MonoBehaviour
     bool countingDown;
     bool running;
     int setIndex;
-    int greensLeft;
+    int setTotal = 3;
     int announcedTier = -1;
     float timeRemaining;
     float setEndsAt;
+    float flashEndsAt;
     float setStartedAt;
     float roundStartedAt;
     bool setOpen;
+    bool flashOpen;
     float wordHideAt;
     GameObject wordGreat;
     GameObject wordWrong;
     GameObject wordOops;
     ReactionLightBoard boardUi;
     bool wordUiCached;
+    ReactionLightPhaseSettings phaseSettings;
+    string inputFlash;
+    float inputFlashUntil;
+    int flashMisses;
+
+    bool guidedLessonShell;
+    bool guidedAwaitingTutorial;
+    bool guidedLastTutorialSuccess;
+    bool guidedLastWasMiss;
+    bool lastBlueFamily;
 
     static readonly Color Red = new Color(0.85f, 0.08f, 0.08f);
     static readonly Color Green = new Color(0.1f, 0.9f, 0.2f);
+    static readonly Color Blue = new Color(0.15f, 0.45f, 1f);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void AutoStart()
@@ -93,7 +110,8 @@ public class ReactionLightRound : MonoBehaviour
         if (!scene.IsValid() || !ModuleScenes.IsReactionLight(scene.name))
             return;
 
-        if (ModuleScenes.IsGuided(scene.name))
+        // Legacy Guided * scene skipped; same-scene Guided uses ReactionLightGuidedLesson.
+        if (ModuleScenes.IsGuided(scene.name) && !ReactionLightGuidedMode.IsActive)
             return;
 
         if (Instance != null)
@@ -141,8 +159,23 @@ public class ReactionLightRound : MonoBehaviour
         // Clear Great/Wrong → Ready even during intro (round not running yet).
         HideWordIfDue();
 
+        if (!string.IsNullOrEmpty(inputFlash) && Time.time >= inputFlashUntil)
+        {
+            inputFlash = null;
+            RefreshHud();
+        }
+
         if (!running)
             return;
+
+        if (guidedLessonShell)
+        {
+            RefreshHud();
+            ReadPokes();
+            if (setOpen && flashOpen && Time.time >= flashEndsAt)
+                MissFlash();
+            return;
+        }
 
         timeRemaining -= Time.deltaTime;
         if (timeRemaining <= 0f)
@@ -155,8 +188,11 @@ public class ReactionLightRound : MonoBehaviour
         RefreshHud();
         ReadPokes();
 
-        if (running && Time.time >= setEndsAt)
-            FinishSet(false);
+        if (setOpen && flashOpen && Time.time >= flashEndsAt)
+            MissFlash();
+
+        if (setOpen && Time.time >= setEndsAt)
+            FinishSet(true);
     }
 
     void ShowObjective()
@@ -179,6 +215,12 @@ public class ReactionLightRound : MonoBehaviour
 
     public void StartFromObjective()
     {
+        if (ReactionLightGuidedMode.IsActive)
+        {
+            BeginGuidedOrPractice();
+            return;
+        }
+
         if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
             return;
 
@@ -195,6 +237,12 @@ public class ReactionLightRound : MonoBehaviour
     /// <summary>World Btn_Start_World poke — starts countdown + round after intro unlock.</summary>
     public void StartFromWorldButton()
     {
+        if (ReactionLightGuidedMode.IsActive)
+        {
+            BeginGuidedOrPractice();
+            return;
+        }
+
         if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
             return;
         if (running || countingDown)
@@ -205,15 +253,138 @@ public class ReactionLightRound : MonoBehaviour
         StartFromWorldAfterCheck();
     }
 
+    void BeginGuidedOrPractice()
+    {
+        ReactionLightGuidedLesson lesson = ReactionLightGuidedLesson.Instance;
+        if (lesson == null)
+            lesson = Object.FindAnyObjectByType<ReactionLightGuidedLesson>();
+
+        if (lesson != null && !lesson.IsComplete && !lesson.IsRunning)
+        {
+            if (objectiveScreen != null)
+                objectiveScreen.SetActive(false);
+            lesson.BeginFromStartButton();
+            return;
+        }
+
+        if (lesson != null && lesson.IsRunning)
+            return;
+
+        StartFromWorldAfterCheck();
+    }
+
     void StartFromWorldAfterCheck()
     {
         if (running || countingDown)
             return;
-        if (!ReactionLightIntroDirector.IsTrainingUnlocked)
+        if (!ReactionLightGuidedMode.IsActive && !ReactionLightIntroDirector.IsTrainingUnlocked)
             return;
 
         ProfileManager.TryGetNonDominantLeft(out bool leftHand);
         BeginCountdown(!leftHand);
+    }
+
+    public void BeginGuidedLessonShell()
+    {
+        guidedLessonShell = true;
+        guidedAwaitingTutorial = false;
+        guidedLastTutorialSuccess = false;
+        guidedLastWasMiss = false;
+        ActivePhase = ReactionLightPhaseConfig.ActivePhase;
+        phaseSettings = ReactionLightPhaseConfig.Get(ActivePhase);
+        ProfileManager.TryGetNonDominantLeft(out bool leftHand);
+        useRightHand = !leftHand;
+        BindHand();
+        greenHits = 0;
+        redHits = 0;
+        flashMisses = 0;
+        timeRemaining = 9999f;
+        setOpen = true;
+        flashOpen = false;
+        running = true;
+        countingDown = false;
+        SetBallsVisible(true);
+        PlaceBalls();
+        AssignColumns();
+        PaintAll(LightKind.Red);
+        ShowGameplayHud();
+        ShowWristHud();
+        if (objectiveScreen != null)
+            objectiveScreen.SetActive(false);
+        RefreshHud();
+    }
+
+    public void GuidedSpawnTutorialFlash(ReactionLightGuidedBeat beat)
+    {
+        if (!guidedLessonShell)
+            BeginGuidedLessonShell();
+
+        ClearLiveTargets();
+        PaintAll(LightKind.Red);
+        if (balls.Count == 0)
+        {
+            guidedAwaitingTutorial = false;
+            guidedLastTutorialSuccess = false;
+            return;
+        }
+
+        Target ball = PickTutorialBall(beat);
+        ReactionLightInputNeed need = beat.need;
+        // Green/Blue cues only (red = idle/error). Phase II/III: Green=Grip, Blue=Trigger.
+        LightKind paint = need == ReactionLightInputNeed.Grip ? LightKind.Green : LightKind.Blue;
+        if (need == ReactionLightInputNeed.Any)
+            paint = LightKind.Green;
+        // Phase IV teaching: Blue family vs Green family from beat.
+        if (phaseSettings.mode == ReactionLightRuleMode.ColorPosition)
+            paint = beat.useTriggerFamilyPaint ? LightKind.Blue : LightKind.Green;
+
+        Paint(ball, paint, need, true);
+        liveTargets.Add(ball);
+        flashOpen = true;
+        flashEndsAt = Time.time + Mathf.Max(2.5f, phaseSettings.flashIntervalSec * 2f);
+        guidedAwaitingTutorial = true;
+        guidedLastTutorialSuccess = false;
+        guidedLastWasMiss = false;
+        setOpen = true;
+        running = true;
+        inputFlash = ReactionLightPhaseConfig.InputHint(need);
+        inputFlashUntil = Time.time + 1.2f;
+        RefreshHud();
+    }
+
+    Target PickTutorialBall(ReactionLightGuidedBeat beat)
+    {
+        if (beat.preferLeftColumn || beat.preferRightColumn)
+        {
+            for (int i = 0; i < balls.Count; i++)
+            {
+                Target t = balls[i];
+                if (t == null)
+                    continue;
+                bool left = t.column < Columns / 2;
+                if (beat.preferLeftColumn && left)
+                    return t;
+                if (beat.preferRightColumn && !left)
+                    return t;
+            }
+        }
+
+        return balls[Random.Range(0, balls.Count)];
+    }
+
+    public bool GuidedAwaitingTutorialResult => guidedAwaitingTutorial;
+    public bool GuidedLastTutorialSuccess => guidedLastTutorialSuccess;
+    public bool GuidedLastWasMiss => guidedLastWasMiss;
+
+    public void EndGuidedLessonAndStartPractice()
+    {
+        guidedLessonShell = false;
+        guidedAwaitingTutorial = false;
+        ClearLiveTargets();
+        PaintAll(LightKind.Red);
+        running = false;
+        setOpen = false;
+        StartFromWorldAfterCheck();
     }
 
     public void ChooseLeftHand()
@@ -296,20 +467,28 @@ public class ReactionLightRound : MonoBehaviour
 
     void StartRound()
     {
+        ActivePhase = ReactionLightPhaseConfig.ActivePhase;
+        phaseSettings = ReactionLightPhaseConfig.Get(ActivePhase);
+        setTotal = Mathf.Max(1, phaseSettings.setCount);
+
         greenHits = 0;
         redHits = 0;
         setsCleared = 0;
         setIndex = 0;
         announcedTier = -1;
-        timeRemaining = RoundSeconds;
+        timeRemaining = ReactionLightPhaseConfig.TotalRoundSeconds(phaseSettings);
         roundStartedAt = Time.time;
         setOpen = false;
+        flashOpen = false;
+        inputFlash = null;
+        flashMisses = 0;
         records.Clear();
         running = true;
         touching.Clear();
         LevelVoices.Reset();
         SetBallsVisible(true);
         PlaceBalls();
+        AssignColumns();
         ShowGameplayHud();
         ShowWristHud();
         BeginSet();
@@ -321,48 +500,39 @@ public class ReactionLightRound : MonoBehaviour
         if (!running)
             return;
 
-        if (setIndex >= SetTotal)
+        if (setIndex >= setTotal)
         {
             EndRound();
             return;
         }
 
+        ClearLiveTargets();
         PaintAll(LightKind.Red);
-        greenBalls.Clear();
 
-        int greens = GreensForSet(setIndex);
-        float duration = DurationForSet(setIndex);
-        int tier = setIndex / 10;
-        if (tier != announcedTier)
+        int skyTier = Mathf.Clamp(ActivePhase - 1, 0, 2);
+        if (skyTier != announcedTier)
         {
-            announcedTier = tier;
-            LevelVoices.PlayTier(tier);
-            BallDropSky.ApplyCurrent(tier);
+            announcedTier = skyTier;
+            LevelVoices.PlayTier(skyTier);
+            BallDropSky.ApplyCurrent(skyTier);
         }
 
-        // Green targets only — idle board stays red; no yellow distractors.
-        List<Target> pool = new List<Target>(balls);
-        for (int i = 0; i < greens && pool.Count > 0; i++)
-        {
-            int pick = Random.Range(0, pool.Count);
-            Target ball = pool[pick];
-            pool.RemoveAt(pick);
-            Paint(ball, LightKind.Green);
-            greenBalls.Add(ball);
-        }
-
-        greensLeft = greenBalls.Count;
         setStartedAt = Time.time;
         setOpen = true;
-        setEndsAt = Time.time + duration;
+        setEndsAt = Time.time + phaseSettings.setDurationSec;
+        SpawnFlash();
     }
 
     void FinishSet(bool cleared)
     {
-        if (!running)
+        if (!running || !setOpen)
             return;
 
         setEndsAt = float.PositiveInfinity;
+        flashEndsAt = float.PositiveInfinity;
+        flashOpen = false;
+        ClearLiveTargets();
+        PaintAll(LightKind.Red);
         RecordSet(cleared);
         if (cleared)
         {
@@ -371,13 +541,122 @@ public class ReactionLightRound : MonoBehaviour
         }
 
         setIndex++;
-        if (setIndex >= SetTotal)
+        if (setIndex >= setTotal)
         {
             EndRound();
             return;
         }
 
         BeginSet();
+    }
+
+    void SpawnFlash()
+    {
+        if (!running || !setOpen)
+            return;
+
+        ClearLiveTargets();
+        PaintAll(LightKind.Red);
+        if (balls.Count == 0)
+            return;
+
+        Target ball = balls[Random.Range(0, balls.Count)];
+        ReactionLightInputNeed need = ResolveNeedFor(ball);
+        // Green/Blue cues only (red = idle/error). Phase II/III: Green=Grip, Blue=Trigger.
+        LightKind paint = need == ReactionLightInputNeed.Grip ? LightKind.Green : LightKind.Blue;
+        if (need == ReactionLightInputNeed.Any)
+            paint = LightKind.Green;
+        // Phase IV: paint by family (Blue/Green), not by required button alone.
+        if (phaseSettings.mode == ReactionLightRuleMode.ColorPosition)
+            paint = lastBlueFamily ? LightKind.Blue : LightKind.Green;
+
+        Paint(ball, paint, need, true);
+        liveTargets.Add(ball);
+        flashOpen = true;
+        flashEndsAt = Time.time + phaseSettings.flashIntervalSec;
+        inputFlash = ReactionLightPhaseConfig.InputHint(need);
+        inputFlashUntil = Time.time + Mathf.Min(0.9f, phaseSettings.flashIntervalSec * 0.6f);
+        RefreshHud();
+    }
+
+    void MissFlash()
+    {
+        if (!flashOpen)
+            return;
+
+        flashOpen = false;
+        if (guidedLessonShell)
+        {
+            guidedAwaitingTutorial = false;
+            guidedLastTutorialSuccess = false;
+            guidedLastWasMiss = true;
+            ShowWord("Oops");
+            BallDropSounds.PlayMiss();
+            ClearLiveTargets();
+            PaintAll(LightKind.Red);
+            return;
+        }
+
+        flashMisses++;
+        ShowWord("Oops");
+        BallDropSounds.PlayMiss();
+        ClearLiveTargets();
+        PaintAll(LightKind.Red);
+
+        if (Time.time >= setEndsAt)
+            return;
+
+        SpawnFlash();
+    }
+
+    ReactionLightInputNeed ResolveNeedFor(Target ball)
+    {
+        switch (phaseSettings.mode)
+        {
+            case ReactionLightRuleMode.TwoColor:
+                // Alternate families by random pick.
+                return Random.value < 0.5f ? ReactionLightInputNeed.Trigger : ReactionLightInputNeed.Grip;
+
+            case ReactionLightRuleMode.MultiAssign:
+                return Random.value < 0.5f ? ReactionLightInputNeed.Trigger : ReactionLightInputNeed.Grip;
+
+            case ReactionLightRuleMode.ColorPosition:
+            {
+                lastBlueFamily = Random.value < 0.5f;
+                bool leftSide = ball.column < Columns / 2;
+                return ReactionLightPhaseConfig.ResolveColorPosition(lastBlueFamily, leftSide);
+            }
+
+            default:
+                return ReactionLightInputNeed.Any;
+        }
+    }
+
+    void ClearLiveTargets()
+    {
+        for (int i = 0; i < liveTargets.Count; i++)
+        {
+            if (liveTargets[i] != null)
+            {
+                liveTargets[i].isLive = false;
+                liveTargets[i].required = ReactionLightInputNeed.Any;
+            }
+        }
+
+        liveTargets.Clear();
+        flashOpen = false;
+    }
+
+    void AssignColumns()
+    {
+        if (balls.Count == 0)
+            return;
+
+        // Sort by X then assign column buckets.
+        List<Target> ordered = new List<Target>(balls);
+        ordered.Sort((a, b) => a.transform.position.x.CompareTo(b.transform.position.x));
+        for (int i = 0; i < ordered.Count; i++)
+            ordered[i].column = Mathf.Clamp(i * Columns / Mathf.Max(1, ordered.Count), 0, Columns - 1);
     }
 
     void EndRound()
@@ -407,9 +686,7 @@ public class ReactionLightRound : MonoBehaviour
 
         setOpen = false;
         SetRecord record = new SetRecord();
-        record.tier = setIndex / 10;
-        if (record.tier > 2)
-            record.tier = 2;
+        record.tier = Mathf.Clamp(setIndex, 0, 2);
         record.cleared = cleared;
         record.reaction = cleared ? Mathf.Max(0f, Time.time - setStartedAt) : 0f;
         records.Add(record);
@@ -417,7 +694,8 @@ public class ReactionLightRound : MonoBehaviour
 
     void ShowResults()
     {
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+        // Legacy Guided-only scenes may skip; same-scene Guided shows results + Guidance Summary.
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !ReactionLightGuidedMode.IsActive)
             return;
 
         GameObject screen = FindNamed("ResultsScreen");
@@ -450,13 +728,14 @@ public class ReactionLightRound : MonoBehaviour
             reactionCount++;
         }
 
-        int attempts = greenHits + redHits + missed;
+        int missedTotal = missed + flashMisses;
+        int attempts = greenHits + redHits + missedTotal;
         ReactionLightReport report = new ReactionLightReport();
         report.averageReactionMs = reactionCount == 0 ? 0f : (reactionSum / reactionCount) * 1000f;
         report.accuracy = attempts == 0 ? 0f : greenHits * 100f / attempts;
         report.correct = greenHits;
         report.incorrect = redHits;
-        report.missed = missed;
+        report.missed = missedTotal;
         return report;
     }
 
@@ -496,23 +775,70 @@ public class ReactionLightRound : MonoBehaviour
 
     void Press(Target ball)
     {
-        if (!running)
+        if (!running || !setOpen)
             return;
 
-        if (ball.kind == LightKind.Green)
+        if (ball.isLive)
         {
+            if (!InputMatches(ball.required))
+            {
+                if (guidedLessonShell)
+                {
+                    guidedAwaitingTutorial = false;
+                    guidedLastTutorialSuccess = false;
+                    guidedLastWasMiss = false;
+                    ShowWord("Wrong");
+                    BallDropSounds.PlayMiss();
+                    flashOpen = false;
+                    ClearLiveTargets();
+                    PaintAll(LightKind.Red);
+                    return;
+                }
+
+                redHits++;
+                ShowWord("Wrong");
+                BallDropSounds.PlayMiss();
+                inputFlash = "NEED " + ReactionLightPhaseConfig.InputHint(ball.required);
+                inputFlashUntil = Time.time + 0.85f;
+                timeRemaining -= RedPenalty;
+                if (timeRemaining <= 0f)
+                {
+                    timeRemaining = 0f;
+                    EndRound();
+                }
+                return;
+            }
+
+            if (guidedLessonShell)
+            {
+                guidedAwaitingTutorial = false;
+                guidedLastTutorialSuccess = true;
+                guidedLastWasMiss = false;
+                ShowWord("Great");
+                BallDropSounds.PlayCatch();
+                flashOpen = false;
+                flashEndsAt = float.PositiveInfinity;
+                ClearLiveTargets();
+                PaintAll(LightKind.Red);
+                return;
+            }
+
             greenHits++;
             ShowWord("Great");
             BallDropSounds.PlayCatch();
-            Paint(ball, LightKind.Red);
-            greenBalls.Remove(ball);
-            greensLeft--;
-            if (greensLeft <= 0)
-                FinishSet(true);
+            flashOpen = false;
+            flashEndsAt = float.PositiveInfinity;
+            ClearLiveTargets();
+            PaintAll(LightKind.Red);
+            if (Time.time < setEndsAt)
+                SpawnFlash();
             return;
         }
 
         // Red (idle / non-target) = error.
+        if (guidedLessonShell)
+            return;
+
         redHits++;
         ShowWord("Wrong");
         BallDropSounds.PlayMiss();
@@ -521,6 +847,22 @@ public class ReactionLightRound : MonoBehaviour
         {
             timeRemaining = 0f;
             EndRound();
+        }
+    }
+
+    bool InputMatches(ReactionLightInputNeed need)
+    {
+        float g = grip != null ? grip.ReadValue<float>() : 0f;
+        float t = trigger != null ? trigger.ReadValue<float>() : 0f;
+        switch (need)
+        {
+            case ReactionLightInputNeed.Trigger:
+                return t >= Pressed;
+            case ReactionLightInputNeed.Grip:
+                return g >= Pressed;
+            default:
+                // Phase I: either Grip or Trigger while tip contacts.
+                return g >= Pressed || t >= Pressed;
         }
     }
 
@@ -544,7 +886,8 @@ public class ReactionLightRound : MonoBehaviour
 
         float gripAmount = grip.ReadValue<float>();
         float triggerAmount = trigger.ReadValue<float>();
-        return gripAmount >= 0.55f && triggerAmount <= 0.35f;
+        // Tip contact when either control is pressed (exact need checked in Press).
+        return gripAmount >= Pressed || triggerAmount >= Pressed;
     }
 
     Transform FindFingerTip()
@@ -799,18 +1142,17 @@ public class ReactionLightRound : MonoBehaviour
 
         int seconds = Mathf.Max(0, Mathf.CeilToInt(timeRemaining));
         int shownSet = setIndex + 1;
-        if (shownSet > SetTotal)
-            shownSet = SetTotal;
+        if (shownSet > setTotal)
+            shownSet = setTotal;
         if (shownSet < 1)
             shownSet = 1;
 
-        int tier = setIndex / 10;
-        if (tier > 2)
-            tier = 2;
-
-        SetTexts(levelValues, TierName(tier));
+        string level = !string.IsNullOrEmpty(inputFlash)
+            ? inputFlash
+            : ReactionLightPhaseConfig.PhaseLabel(ActivePhase) + " · Set " + shownSet;
+        SetTexts(levelValues, level);
         SetTexts(timerValues, seconds.ToString());
-        SetTexts(setValues, shownSet + "/" + SetTotal);
+        SetTexts(setValues, shownSet + "/" + setTotal);
 
         ReactionLightBoard boardHud = FindFirstObjectByType<ReactionLightBoard>();
         if (boardHud != null)
@@ -890,11 +1232,7 @@ public class ReactionLightRound : MonoBehaviour
 
     static string TierName(int tier)
     {
-        if (tier <= 0)
-            return "Easy";
-        if (tier == 1)
-            return "Moderate";
-        return "Hard";
+        return ReactionLightPhaseConfig.PhaseLabel(tier + 1);
     }
 
     void SetBallsVisible(bool visible)
@@ -914,11 +1252,22 @@ public class ReactionLightRound : MonoBehaviour
 
     static void Paint(Target ball, LightKind kind)
     {
+        Paint(ball, kind, ReactionLightInputNeed.Any, false);
+    }
+
+    static void Paint(Target ball, LightKind kind, ReactionLightInputNeed need, bool live)
+    {
         ball.kind = kind;
+        ball.required = need;
+        ball.isLive = live;
         if (ball.material == null)
             return;
 
-        Color color = kind == LightKind.Green ? Green : Red;
+        Color color = Red;
+        if (kind == LightKind.Green)
+            color = Green;
+        else if (kind == LightKind.Blue)
+            color = Blue;
 
         if (ball.material.HasProperty("_BaseColor"))
             ball.material.SetColor("_BaseColor", color);
@@ -928,16 +1277,6 @@ public class ReactionLightRound : MonoBehaviour
         ball.material.EnableKeyword("_EMISSION");
         if (ball.material.HasProperty("_EmissionColor"))
             ball.material.SetColor("_EmissionColor", color * 1.4f);
-    }
-
-    static int GreensForSet(int index)
-    {
-        int tier = index / 10;
-        if (tier <= 0)
-            return 1;
-        if (tier == 1)
-            return 2;
-        return 3;
     }
 
     /// <summary>Intro cutscene: show board, all red idle.</summary>
@@ -996,6 +1335,40 @@ public class ReactionLightRound : MonoBehaviour
         Paint(balls[index], green ? LightKind.Green : LightKind.Red);
     }
 
+    /// <summary>Intro cutscene: paint a Blue cue (Phase II–IV). false → Red idle.</summary>
+    public void SetIntroLightBlue(int index, bool blue)
+    {
+        if (balls.Count == 0)
+            FindBalls();
+        if (index < 0 || index >= balls.Count)
+            return;
+        Paint(balls[index], blue ? LightKind.Blue : LightKind.Red);
+    }
+
+    /// <summary>
+    /// Intro helper: index of a ball on the left (preferLeft) or right half of the board by world X.
+    /// </summary>
+    public int FindIntroLightIndexBySide(bool preferLeft, int fallback = 0)
+    {
+        if (balls.Count == 0)
+            FindBalls();
+        if (balls.Count == 0)
+            return fallback;
+
+        List<Target> ordered = new List<Target>(balls);
+        ordered.Sort((a, b) => a.transform.position.x.CompareTo(b.transform.position.x));
+        int mid = ordered.Count / 2;
+        Target pick = preferLeft
+            ? ordered[Mathf.Clamp(mid / 2, 0, ordered.Count - 1)]
+            : ordered[Mathf.Clamp(mid + (ordered.Count - mid) / 2, 0, ordered.Count - 1)];
+        for (int i = 0; i < balls.Count; i++)
+        {
+            if (balls[i] == pick)
+                return i;
+        }
+        return fallback;
+    }
+
     /// <summary>
     /// Intro-only visual feedback matching Press() (Great/Wrong + SFX) without score or timer changes.
     /// </summary>
@@ -1011,16 +1384,6 @@ public class ReactionLightRound : MonoBehaviour
             ShowWord("Wrong");
             BallDropSounds.PlayMiss();
         }
-    }
-
-    static float DurationForSet(int index)
-    {
-        int tier = index / 10;
-        if (tier <= 0)
-            return 2f;
-        if (tier == 1)
-            return 1.5f;
-        return 1.3f;
     }
 
     void FindScreens()

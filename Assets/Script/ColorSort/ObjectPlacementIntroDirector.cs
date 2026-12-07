@@ -13,7 +13,8 @@ using UnityEngine.InputSystem.XR;
 /// Color Sort intro:
 /// Btn_Start → unlock walk → visible Dialogue pad → Rivera welcome
 /// → cinematic cam cutscene (player body stays) with letterbox/fade/guides
-/// → longer conveyor demos → back to HMD → arm Phase I.
+/// → longer conveyor demos → back to HMD → arm training.
+/// Phase I: Yellow/Red. Phase II–IV: prior boxes stay visible; demo highlights only the new color.
 /// </summary>
 [DefaultExecutionOrder(200)]
 [DisallowMultipleComponent]
@@ -36,8 +37,8 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
     [SerializeField] float fadeSeconds = 0.65f;
     [SerializeField] float beltRideSeconds = 2.4f;
     [SerializeField] float toBoxSeconds = 1.15f;
-    [Tooltip("Pull cutscene items back from the belt end so they don't overshoot.")]
-    [SerializeField] float demoBeltStopPullback = 0.14f;
+    [Tooltip("Inset from BeltSurface outgoing end (mesh-local units). Keep small so items reach near the end.")]
+    [SerializeField] float demoBeltStopPullback = 0.08f;
     [Tooltip("How far yellow/red ride toward ExitTunnel. Keep short enough to despawn at the mouth, not through the housing.")]
     [SerializeField] float demoBoxRideDistance = 1.25f;
     [SerializeField] float beatPause = 2.0f;
@@ -144,10 +145,19 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
     bool cutsceneRunning;
     BoxAnimState pendingYellowRestore;
     BoxAnimState pendingRedRestore;
+    BoxAnimState pendingFocusRestore;
+    Transform pendingFocusBox;
     bool hasPendingBoxRestore;
     readonly List<GameObject> demoPlacedProps = new List<GameObject>();
     int demoFruitInBox;
     int demoVegInBox;
+    int demoFocusInBox;
+    readonly List<Transform> introHiddenBoxes = new List<Transform>();
+    Transform introYellowBox;
+    Transform introRedBox;
+    Transform introBlueBox;
+    Transform introGreenBox;
+    Transform introBrownBox;
 
     struct DemoBeat
     {
@@ -169,17 +179,38 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
 
     static void TryCreate(Scene scene)
     {
-        if (!scene.IsValid() || !ModuleScenes.IsColorSort(scene.name) || ModuleScenes.IsGuided(scene.name))
+        // Guided runs on the same Color Sort scene with ObjectPlacementGuidedCoach (no Rivera intro).
+        if (!scene.IsValid() || !ModuleScenes.IsColorSort(scene.name))
+            return;
+        if (ModuleScenes.IsGuided(scene.name) || ObjectPlacementGuidedMode.IsActive)
             return;
         if (Object.FindAnyObjectByType<ObjectPlacementStation>() == null)
             return;
         if (Object.FindAnyObjectByType<ObjectPlacementIntroDirector>() != null)
             return;
 
+        if (LorRDevSettings.SkipCutscenesAndDialogue)
+        {
+            ApplyDevSkipUnlock();
+            return;
+        }
+
         HasCompleted = false;
         GameObject host = new GameObject("ObjectPlacementIntroDirector");
         SceneManager.MoveGameObjectToScene(host, scene);
         host.AddComponent<ObjectPlacementIntroDirector>();
+    }
+
+    /// <summary>Dev Stage ON: no Rivera / dialogue / cutscene — unlock walk and arm training start.</summary>
+    static void ApplyDevSkipUnlock()
+    {
+        HasCompleted = true;
+        ColorSortWalk.MovementLocked = false;
+        GameObject objective = GameObject.Find("ObjectiveScreen");
+        // Keep Objective Start so Phase I can still press Start → countdown.
+        if (objective != null)
+            objective.SetActive(true);
+        Debug.Log("[ObjectPlacementIntro] Dev Stage — skipped cutscene/dialogue.");
     }
 
     public static bool TryConsumeStartButton()
@@ -224,6 +255,9 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
             instance = null;
         RestorePoseDrivers();
         RestoreHighlights();
+        RestoreIntroHiddenBoxes();
+        if (conveyor != null)
+            conveyor.ResetLeftBeltDirection();
         ClearDemoPlacedProps();
     }
 
@@ -693,9 +727,10 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
         }
 
         SetTalkVisible(true);
-        yield return TypeLine(WelcomeEnvironment);
+        int phase = ObjectPlacementPhaseConfig.ActivePhase;
+        yield return TypeLine(RiveraDialoguePager.WithPhase(WelcomeEnvironment, phase));
         yield return new WaitForSeconds(pauseBetweenLines);
-        yield return TypeLine(WelcomeTraining);
+        yield return TypeLine(RiveraDialoguePager.WithPhase(WelcomeTraining, phase));
         yield return new WaitForSeconds(pauseBetweenLines);
 
         if (rivera != null)
@@ -744,6 +779,9 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
         ColorSortWalk.MovementLocked = true;
         SetTalkVisible(false);
         ClearDemoPlacedProps();
+        demoFruitInBox = 0;
+        demoVegInBox = 0;
+        demoFocusInBox = 0;
 
         yield return Fade(1f);
         if (station != null)
@@ -764,51 +802,11 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
             rivera.SetTalking(true);
         }
 
-        yield return ShowGuide("This is the sorting station.", beatPause);
-        yield return ShowGuide("Yellow box = fruits. Red box = vegetables.", beatPause);
-
-        yield return ShowGuide("Items arrive on the conveyor belt.", 1.5f);
-
-        DemoBeat[] beats =
-        {
-            new DemoBeat
-            {
-                id = "Fruit_banana",
-                kind = ObjectPlacementGroceryKind.Fruit,
-                guide = "YELLOW = FRUITS\nUse GRIP to pick up",
-                tip = "Place fruits into the yellow box."
-            },
-            new DemoBeat
-            {
-                id = "Fruit_lemon",
-                kind = ObjectPlacementGroceryKind.Fruit,
-                guide = "Another fruit — same rule.\nGRIP → Yellow box",
-                tip = "Watch it ride to the end first."
-            },
-            new DemoBeat
-            {
-                id = "Veg_tomato",
-                kind = ObjectPlacementGroceryKind.Vegetable,
-                guide = "RED = VEGETABLES\nUse TRIGGER to pick up",
-                tip = "Place vegetables into the red box."
-            },
-            new DemoBeat
-            {
-                id = "Veg_carrot",
-                kind = ObjectPlacementGroceryKind.Vegetable,
-                guide = "Same for every red item.\nTRIGGER → Red box",
-                tip = "Check the category before you place."
-            },
-        };
-
-        for (int i = 0; i < beats.Length; i++)
-            yield return PlayDemoBeat(beats[i]);
-
-        if (conveyor != null)
-            conveyor.StopConveyors();
-
-        // SHOT 6 — final box placement onto front conveyor
-        yield return PlayBoxDeliveryDemo();
+        int phase = ObjectPlacementPhaseConfig.ActivePhase;
+        if (phase >= 2)
+            yield return RunPhaseNewBoxDemo(phase);
+        else
+            yield return RunPhase1Demo();
 
         if (rivera != null)
         {
@@ -824,18 +822,24 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
         // Clear demo groceries only after the cutscene finishes (kept in boxes until now).
         ClearDemoPlacedProps();
 
-        // Restore boxes while screen is black so Phase I starts with crates at home.
+        // Restore boxes while screen is black so training starts with crates at home.
         if (hasPendingBoxRestore)
         {
             RestoreBoxState(station != null ? station.yellowBox : null, pendingYellowRestore);
             RestoreBoxState(station != null ? station.redBox : null, pendingRedRestore);
+            if (pendingFocusBox != null)
+                RestoreBoxState(pendingFocusBox, pendingFocusRestore);
             hasPendingBoxRestore = false;
+            pendingFocusBox = null;
         }
 
+        RestoreIntroHiddenBoxes();
+        if (conveyor != null)
+            conveyor.ResetLeftBeltDirection();
         EndCinemaView();
         RestoreRivera();
         ClearGuide();
-        RestoreHighlights(); // clears leftover pulse glow/emission on red/yellow
+        RestoreHighlights();
 
         if (station != null)
             station.SetScreenText("PRESS START");
@@ -844,16 +848,282 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
         cutsceneRunning = false;
     }
 
-    IEnumerator PlayBoxDeliveryDemo()
+    IEnumerator RunPhase1Demo()
+    {
+        yield return ShowGuide("This is the sorting station.", beatPause);
+        yield return ShowGuide("Yellow box = fruits. Red box = vegetables.", beatPause);
+        yield return ShowGuide("Items arrive on the front conveyor belt.", 1.5f);
+
+        DemoBeat[] beats =
+        {
+            new DemoBeat
+            {
+                id = "Fruit_banana",
+                kind = ObjectPlacementGroceryKind.Fruit,
+                guide = "YELLOW = FRUITS\nUse GRAB to pick up",
+                tip = "Place fruits into the yellow box."
+            },
+            new DemoBeat
+            {
+                id = "Fruit_lemon",
+                kind = ObjectPlacementGroceryKind.Fruit,
+                guide = "Another fruit — same rule.\nGRAB → Yellow box",
+                tip = "Watch it ride to the end first."
+            },
+            new DemoBeat
+            {
+                id = "Veg_tomato",
+                kind = ObjectPlacementGroceryKind.Vegetable,
+                guide = "RED = VEGETABLES\nUse GRAB to pick up",
+                tip = "Place vegetables into the red box."
+            },
+            new DemoBeat
+            {
+                id = "Veg_carrot",
+                kind = ObjectPlacementGroceryKind.Vegetable,
+                guide = "Same for every red item.\nGRAB → Red box",
+                tip = "Check the category before you place."
+            },
+        };
+
+        for (int i = 0; i < beats.Length; i++)
+            yield return PlayDemoBeat(beats[i]);
+
+        if (conveyor != null)
+            conveyor.StopConveyors();
+
+        CacheIntroBoxes();
+        yield return PlayBoxDeliveryDemo(introYellowBox, "Yellow", introRedBox, "Red");
+    }
+
+    IEnumerator RunPhaseNewBoxDemo(int phase)
+    {
+        phase = ProgressionConfig.ClampPhase(phase);
+        CacheIntroBoxes();
+        ShowPhaseBoxesVisible(phase);
+
+        ObjectPlacementGroceryKind focusKind;
+        string colorName;
+        string categoryName;
+        string inputLine;
+        string priorLine;
+        Transform focusBox;
+
+        switch (phase)
+        {
+            case 3:
+                focusKind = ObjectPlacementGroceryKind.Fragile;
+                colorName = "Green";
+                categoryName = "fragile items";
+                inputLine = "NEW: GREEN = FRAGILE\nGrip from below / timed Grip.\nWatch the green box.";
+                priorLine = "Yellow / Red / Blue boxes stay in play.\nThis demo only shows the new green box.";
+                focusBox = introGreenBox;
+                break;
+            case 4:
+                focusKind = ObjectPlacementGroceryKind.Gadget;
+                colorName = "Brown";
+                categoryName = "gadgets";
+                inputLine = "NEW: BROWN = GADGETS\nTimed Trigger / Trigger.\nWatch the brown box.";
+                priorLine = "Yellow / Red / Blue / Green stay in play.\nThis demo only shows the new brown box.";
+                focusBox = introBrownBox;
+                break;
+            default:
+                focusKind = ObjectPlacementGroceryKind.Beverage;
+                colorName = "Blue";
+                categoryName = "beverages";
+                inputLine = "NEW: BLUE = BEVERAGES\nHold Grip AND Trigger together.\nWatch the blue box.";
+                priorLine = "Yellow and Red boxes stay in play.\nThis demo only shows the new blue box.";
+                focusBox = introBlueBox;
+                break;
+        }
+
+        if (focusBox != null)
+            focusBox.gameObject.SetActive(true);
+
+        yield return ShowGuide(
+            "Phase " + RomanPhase(phase) + " — new box color.\nHighlighting " + colorName + " for " + categoryName + ".",
+            Mathf.Max(beatPause, 1.6f));
+        yield return ShowGuide(priorLine, Mathf.Max(beatPause, 1.7f));
+        PulseBox(focusBox, true);
+        yield return ShowGuide(inputLine, Mathf.Max(beatPause, 1.85f));
+        PulseBox(focusBox, false);
+
+        yield return ShowGuide("Items arrive on the front conveyor belt.", 1.2f);
+
+        DemoBeat[] beats = BuildFocusBeats(focusKind, colorName, categoryName, phase);
+        for (int i = 0; i < beats.Length; i++)
+            yield return PlayDemoBeat(beats[i]);
+
+        if (conveyor != null)
+            conveyor.StopConveyors();
+
+        if (phase >= 4)
+        {
+            yield return ShowGuide(
+                "Phase IV also swaps box places\nevery 5 items — stay alert.",
+                1.6f);
+        }
+
+        yield return PlayBoxDeliveryDemo(focusBox, colorName, null, null);
+    }
+
+    static string RomanPhase(int phase)
+    {
+        switch (ProgressionConfig.ClampPhase(phase))
+        {
+            case 2: return "II";
+            case 3: return "III";
+            case 4: return "IV";
+            default: return "I";
+        }
+    }
+
+    static DemoBeat[] BuildFocusBeats(
+        ObjectPlacementGroceryKind kind,
+        string colorName,
+        string categoryName,
+        int phase)
+    {
+        string upper = colorName.ToUpperInvariant();
+        string inputHint;
+        switch (kind)
+        {
+            case ObjectPlacementGroceryKind.Fragile:
+                inputHint = "Grip from below / timed Grip";
+                break;
+            case ObjectPlacementGroceryKind.Gadget:
+                inputHint = "Timed Trigger / Trigger";
+                break;
+            default:
+                inputHint = "Grip AND Trigger";
+                break;
+        }
+
+        string idA = FirstTemplateName(kind);
+        string idB = SecondTemplateName(kind, idA);
+
+        return new[]
+        {
+            new DemoBeat
+            {
+                id = idA,
+                kind = kind,
+                guide = upper + " = " + categoryName.ToUpperInvariant() + "\n" + inputHint,
+                tip = "Place " + categoryName + " into the " + colorName.ToLowerInvariant() + " box."
+            },
+            new DemoBeat
+            {
+                id = idB,
+                kind = kind,
+                guide = "Another " + categoryName.TrimEnd('s') + " — same " + colorName + " box.\n" + inputHint,
+                tip = phase >= 4
+                    ? "Gadgets go in brown — watch for box swaps in play."
+                    : "Check the new color before you place."
+            },
+        };
+    }
+
+    static string FirstTemplateName(ObjectPlacementGroceryKind kind)
+    {
+        ObjectPlacementItemLibrary.EnsureLoaded();
+        GameObject[] pool = ObjectPlacementItemLibrary.ForKind(kind);
+        if (pool != null && pool.Length > 0 && pool[0] != null)
+            return pool[0].name;
+        switch (kind)
+        {
+            case ObjectPlacementGroceryKind.Fragile: return "Fragile_glass";
+            case ObjectPlacementGroceryKind.Gadget: return "Gadget_phone";
+            default: return "Beverage_bottle";
+        }
+    }
+
+    static string SecondTemplateName(ObjectPlacementGroceryKind kind, string first)
+    {
+        ObjectPlacementItemLibrary.EnsureLoaded();
+        GameObject[] pool = ObjectPlacementItemLibrary.ForKind(kind);
+        if (pool != null)
+        {
+            for (int i = 0; i < pool.Length; i++)
+            {
+                if (pool[i] != null && pool[i].name != first)
+                    return pool[i].name;
+            }
+        }
+        return first;
+    }
+
+    void CacheIntroBoxes()
+    {
+        if (station == null)
+            return;
+
+        introYellowBox = ResolveIntroBox(station.yellowBox, "Yellow Box");
+        introRedBox = ResolveIntroBox(station.redBox, "Red Box");
+        introBlueBox = ResolveIntroBox(station.blueBox, "Blue Box");
+        introGreenBox = ResolveIntroBox(station.greenBox, "Green Box");
+        introBrownBox = ResolveIntroBox(station.brownBox, "Brown Box");
+
+        // Keep station refs filled when possible so other helpers stay consistent.
+        if (station.yellowBox == null) station.yellowBox = introYellowBox;
+        if (station.redBox == null) station.redBox = introRedBox;
+        if (station.blueBox == null) station.blueBox = introBlueBox;
+        if (station.greenBox == null) station.greenBox = introGreenBox;
+        if (station.brownBox == null) station.brownBox = introBrownBox;
+
+        if (station.boxesRoot != null)
+            station.boxesRoot.gameObject.SetActive(true);
+    }
+
+    Transform ResolveIntroBox(Transform current, string objectName)
+    {
+        if (current != null)
+            return current;
+        if (station != null && station.boxesRoot != null)
+        {
+            Transform underRoot = station.boxesRoot.Find(objectName);
+            if (underRoot != null)
+                return underRoot;
+        }
+
+        GameObject go = GameObject.Find(objectName);
+        return go != null ? go.transform : null;
+    }
+
+    /// <summary>
+    /// Keep prior-phase boxes visible (Yellow/Red/…) so players know they still count;
+    /// only the new color is demonstrated.
+    /// </summary>
+    void ShowPhaseBoxesVisible(int phase)
+    {
+        phase = ProgressionConfig.ClampPhase(phase);
+        SetIntroBoxActive(introYellowBox, true);
+        SetIntroBoxActive(introRedBox, true);
+        SetIntroBoxActive(introBlueBox, phase >= 2);
+        SetIntroBoxActive(introGreenBox, phase >= 3);
+        SetIntroBoxActive(introBrownBox, phase >= 4);
+    }
+
+    static void SetIntroBoxActive(Transform box, bool active)
+    {
+        if (box != null)
+            box.gameObject.SetActive(active);
+    }
+
+    void RestoreIntroHiddenBoxes()
+    {
+        // Legacy no-op list clear (we no longer hide prior boxes during Phase II–IV demos).
+        introHiddenBoxes.Clear();
+    }
+
+    IEnumerator PlayBoxDeliveryDemo(Transform boxA, string labelA, Transform boxB, string labelB)
     {
         if (station == null)
             yield break;
 
-        // Scene station refs: Yellow Box / Red Box + front BeltSurface under Conveyor.
-        Transform yellow = station.yellowBox;
-        Transform red = station.redBox;
-        Transform frontBelt = station.beltSurface != null ? station.beltSurface : station.conveyor;
-        if (frontBelt == null || (yellow == null && red == null))
+        Transform boxBelt = station.beltSurfaceLeft != null ? station.beltSurfaceLeft : station.conveyorLeft;
+        if (boxBelt == null)
+            boxBelt = station.beltSurface != null ? station.beltSurface : station.conveyor;
+        if (boxBelt == null || (boxA == null && boxB == null))
             yield break;
 
         if (rivera != null)
@@ -863,46 +1133,62 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
             rivera.SetTalking(true);
         }
 
-        yield return ShowGuide("After sorting, place each box\non the front conveyor.", beatPause);
+        yield return ShowGuide("After sorting, place the box\non the left conveyor.", beatPause);
 
-        BoxAnimState yState = CaptureBoxState(yellow);
-        BoxAnimState rState = CaptureBoxState(red);
-        pendingYellowRestore = yState;
-        pendingRedRestore = rState;
-        hasPendingBoxRestore = true;
+        float rideDir = GetBoxBeltRideDirection(boxBelt);
+        Vector3 seat = GetFrontBeltSeat(boxBelt, -0.15f);
 
-        float rideDir = GetFrontBeltRideDirection(frontBelt);
-        Vector3 seat = GetFrontBeltSeat(frontBelt, -0.15f);
-
-        // Yellow first → seat → ride into tunnel.
-        if (yellow != null)
+        if (boxA != null)
         {
-            PrepareBoxForAnim(yellow);
-            PulseBox(yellow, true);
-            DetachBoxPreserveScale(yellow, yState);
-            yield return MoveTransformArc(yellow, seat, toBoxSeconds + 0.2f);
-            SeatBoxOnBeltPreserveScale(yellow, frontBelt, seat, yState);
-            PulseBox(yellow, false);
-            yield return ShowGuide("Yellow box rides out…", 0.85f);
-            yield return RideTransformOnBelt(yellow, frontBelt, rideDir, demoBoxRideDistance);
-            if (yellow != null)
-                yellow.gameObject.SetActive(false);
+            BoxAnimState stateA = CaptureBoxState(boxA);
+            if (boxA == (station != null ? station.yellowBox : null))
+                pendingYellowRestore = stateA;
+            else if (boxA == (station != null ? station.redBox : null))
+                pendingRedRestore = stateA;
+            else
+            {
+                pendingFocusBox = boxA;
+                pendingFocusRestore = stateA;
+            }
+            hasPendingBoxRestore = true;
+
+            PrepareBoxForAnim(boxA);
+            PulseBox(boxA, true);
+            DetachBoxPreserveScale(boxA, stateA);
+            yield return MoveTransformArc(boxA, seat, toBoxSeconds + 0.2f);
+            SeatBoxOnBeltPreserveScale(boxA, boxBelt, seat, stateA);
+            PulseBox(boxA, false);
+            yield return ShowGuide((string.IsNullOrEmpty(labelA) ? "Box" : labelA) + " rides out…", 0.85f);
+            yield return RideTransformOnBelt(boxA, boxBelt, rideDir, demoBoxRideDistance);
+            if (boxA != null)
+                boxA.gameObject.SetActive(false);
             yield return new WaitForSeconds(0.35f);
         }
 
-        // Then red → same path.
-        if (red != null)
+        if (boxB != null)
         {
-            PrepareBoxForAnim(red);
-            PulseBox(red, true);
-            DetachBoxPreserveScale(red, rState);
-            yield return MoveTransformArc(red, seat, toBoxSeconds + 0.2f);
-            SeatBoxOnBeltPreserveScale(red, frontBelt, seat, rState);
-            PulseBox(red, false);
-            yield return ShowGuide("Red box rides out…", 0.85f);
-            yield return RideTransformOnBelt(red, frontBelt, rideDir, demoBoxRideDistance);
-            if (red != null)
-                red.gameObject.SetActive(false);
+            BoxAnimState stateB = CaptureBoxState(boxB);
+            if (boxB == (station != null ? station.redBox : null))
+                pendingRedRestore = stateB;
+            else if (boxB == (station != null ? station.yellowBox : null))
+                pendingYellowRestore = stateB;
+            else
+            {
+                pendingFocusBox = boxB;
+                pendingFocusRestore = stateB;
+            }
+            hasPendingBoxRestore = true;
+
+            PrepareBoxForAnim(boxB);
+            PulseBox(boxB, true);
+            DetachBoxPreserveScale(boxB, stateB);
+            yield return MoveTransformArc(boxB, seat, toBoxSeconds + 0.2f);
+            SeatBoxOnBeltPreserveScale(boxB, boxBelt, seat, stateB);
+            PulseBox(boxB, false);
+            yield return ShowGuide((string.IsNullOrEmpty(labelB) ? "Box" : labelB) + " rides out…", 0.85f);
+            yield return RideTransformOnBelt(boxB, boxBelt, rideDir, demoBoxRideDistance);
+            if (boxB != null)
+                boxB.gameObject.SetActive(false);
             yield return new WaitForSeconds(0.35f);
         }
 
@@ -1068,9 +1354,7 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
 
     IEnumerator PlayDemoBeat(DemoBeat beat)
     {
-        Transform box = beat.kind == ObjectPlacementGroceryKind.Fruit
-            ? (station != null ? station.yellowBox : null)
-            : (station != null ? station.redBox : null);
+        Transform box = ResolveDemoBox(beat.kind);
 
         if (rivera != null)
         {
@@ -1082,19 +1366,18 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
         PulseBox(box, true);
         yield return ShowGuide(beat.guide, beatPause);
 
-        Vector3 spawn = GetBeltSpawn();
-        Vector3 stopper = GetDemoBeltStop(spawn);
-        int stackIndex = beat.kind == ObjectPlacementGroceryKind.Fruit ? demoFruitInBox : demoVegInBox;
+        Transform itemBelt = GetItemBelt();
+        float flowDir = GetItemBeltDirection(itemBelt);
+        Vector3 spawn = ObjectPlacementStation.BeltSpawnPoint(itemBelt, flowDir);
+        Vector3 stopper = ObjectPlacementStation.BeltStopPoint(itemBelt, flowDir, demoBeltStopPullback);
+        int stackIndex = StackIndexForKind(beat.kind);
         Vector3 boxTarget = GetDemoBoxSeat(box, stopper, stackIndex);
 
-        // Slight lateral offset so fruit/veg don't overlap perfectly.
-        Vector3 side = beat.kind == ObjectPlacementGroceryKind.Fruit ? Vector3.forward * 0.04f : Vector3.back * 0.04f;
-
-        GameObject prop = SpawnDemoProp(beat.id, beat.kind, spawn + side);
+        GameObject prop = SpawnDemoProp(beat.id, beat.kind, spawn);
 
         yield return ShowGuide("Riding the conveyor…", 0.85f);
         // Belt runs only while the item rides (same speed as gameplay FlowMarks).
-        yield return RideDemoPropOnLeftBelt(prop, stopper + side);
+        yield return RideDemoPropOnItemBelt(prop, spawn, stopper, flowDir);
         yield return ShowGuide("Stops at the end of the belt.", 1.2f);
         yield return ShowGuide(beat.tip, 1.25f);
 
@@ -1103,81 +1386,145 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
 
         // Keep items inside the box until cutscene end.
         SettleDemoPropInBox(prop, box, boxTarget);
-        if (beat.kind == ObjectPlacementGroceryKind.Fruit)
-            demoFruitInBox++;
-        else
-            demoVegInBox++;
+        IncrementStackForKind(beat.kind);
 
         PulseBox(box, false);
         yield return new WaitForSeconds(0.35f);
     }
 
+    Transform ResolveDemoBox(ObjectPlacementGroceryKind kind)
+    {
+        CacheIntroBoxes();
+        switch (ObjectPlacementPhaseConfig.BoxForKind(kind))
+        {
+            case ObjectPlacementSortBox.BoxId.Red: return introRedBox != null ? introRedBox : station?.redBox;
+            case ObjectPlacementSortBox.BoxId.Blue: return introBlueBox != null ? introBlueBox : station?.blueBox;
+            case ObjectPlacementSortBox.BoxId.Green: return introGreenBox != null ? introGreenBox : station?.greenBox;
+            case ObjectPlacementSortBox.BoxId.Brown: return introBrownBox != null ? introBrownBox : station?.brownBox;
+            default: return introYellowBox != null ? introYellowBox : station?.yellowBox;
+        }
+    }
+
+    int StackIndexForKind(ObjectPlacementGroceryKind kind)
+    {
+        switch (kind)
+        {
+            case ObjectPlacementGroceryKind.Fruit: return demoFruitInBox;
+            case ObjectPlacementGroceryKind.Vegetable: return demoVegInBox;
+            default: return demoFocusInBox;
+        }
+    }
+
+    void IncrementStackForKind(ObjectPlacementGroceryKind kind)
+    {
+        switch (kind)
+        {
+            case ObjectPlacementGroceryKind.Fruit:
+                demoFruitInBox++;
+                break;
+            case ObjectPlacementGroceryKind.Vegetable:
+                demoVegInBox++;
+                break;
+            default:
+                demoFocusInBox++;
+                break;
+        }
+    }
+
     /// <summary>
-    /// Move item at BeltFlowSpeed while conveyors run — belt scroll/marks stay in sync with the item.
-    /// Grocery RubberFlap opens because the demo prop keeps ObjectPlacementGroceryItem + collider.
+    /// Ride full BeltSurface length in local X from spawn end → stop end.
     /// </summary>
-    IEnumerator RideDemoPropOnLeftBelt(GameObject prop, Vector3 end)
+    IEnumerator RideDemoPropOnItemBelt(GameObject prop, Vector3 start, Vector3 end, float flowDir)
     {
         if (prop == null)
             yield break;
 
-        Transform belt = station != null
-            ? (station.beltSurfaceLeft != null ? station.beltSurfaceLeft : station.conveyorLeft)
-            : null;
-        float dir = GetLeftBeltDirection(belt);
+        Transform belt = GetItemBelt();
         float speed = conveyor != null ? Mathf.Max(0.15f, conveyor.BeltFlowSpeed) : 0.38f;
 
         if (conveyor != null)
             conveyor.StartConveyors();
 
-        Vector3 toEnd = end - prop.transform.position;
-        float dist = toEnd.magnitude;
-        float traveled = 0f;
-        Vector3 axis = belt != null ? belt.right * dir : toEnd.normalized;
-        if (axis.sqrMagnitude < 0.0001f)
-            axis = toEnd.sqrMagnitude > 0.0001f ? toEnd.normalized : Vector3.left;
-        axis.Normalize();
+        if (belt == null)
+        {
+            prop.transform.position = end;
+            if (conveyor != null)
+                conveyor.StopConveyors();
+            yield break;
+        }
 
-        while (prop != null && traveled < dist - 0.01f)
+        Vector3 localStart = belt.InverseTransformPoint(start);
+        Vector3 localEnd = belt.InverseTransformPoint(end);
+        localStart.y = ObjectPlacementStation.GetBeltTopLocalY(belt);
+        localEnd.y = ObjectPlacementStation.GetBeltTopLocalY(belt);
+        localStart.z = 0f;
+        localEnd.z = 0f;
+
+        // Guarantee travel toward flow direction across most of the belt.
+        float minX, maxX;
+        ObjectPlacementStation.GetBeltLocalXRange(belt, out minX, out maxX);
+        float inset = Mathf.Max(0.05f, demoBeltStopPullback);
+        if (flowDir < 0f)
+        {
+            localStart.x = maxX - inset;
+            localEnd.x = minX + inset;
+        }
+        else
+        {
+            localStart.x = minX + inset;
+            localEnd.x = maxX - inset;
+        }
+
+        prop.transform.position = belt.TransformPoint(localStart);
+
+        float dist = Mathf.Abs(localEnd.x - localStart.x);
+        float traveled = 0f;
+        float sign = localEnd.x >= localStart.x ? 1f : -1f;
+
+        while (prop != null && traveled < dist - 0.001f)
         {
             float step = speed * Time.deltaTime;
             float remain = dist - traveled;
             if (step > remain)
                 step = remain;
-            prop.transform.position += axis * step;
             traveled += step;
+            Vector3 local = localStart;
+            local.x = localStart.x + sign * traveled;
+            prop.transform.position = belt.TransformPoint(local);
             yield return null;
         }
 
         if (prop != null)
-            prop.transform.position = end;
+            prop.transform.position = belt.TransformPoint(localEnd);
 
         if (conveyor != null)
             conveyor.StopConveyors();
     }
 
-    float GetLeftBeltDirection(Transform belt)
+    Transform GetItemBelt()
     {
-        if (station == null || belt == null)
-            return -1f;
-        if (station.conveyorLeft != null &&
-            (belt == station.beltSurfaceLeft || belt.IsChildOf(station.conveyorLeft) || belt == station.conveyorLeft))
-            return -1f;
-        return 1f;
+        return station != null ? station.ItemBelt : null;
     }
 
-    float GetFrontBeltRideDirection(Transform belt)
+    float GetItemBeltDirection(Transform belt)
+    {
+        // Front item belt scrolls toward the left (gameplay / cutscene same).
+        return -1f;
+    }
+
+    float GetBoxBeltRideDirection(Transform belt)
     {
         if (station == null || belt == null)
             return 1f;
 
-        Transform tunnel = station.supplyBox;
-        if (tunnel == null && station.conveyor != null)
-            tunnel = station.conveyor.Find("ExitTunnel");
+        Transform tunnel = station.supplyBoxLeft;
+        if (tunnel == null && station.conveyorLeft != null)
+            tunnel = station.conveyorLeft.Find("ExitTunnel");
         if (tunnel == null)
             return 1f;
 
         Vector3 toTunnel = tunnel.position - belt.position;
+        // Match gameplay: boxes ride into the ExitTunnel / supply.
         return Vector3.Dot(toTunnel, belt.right) >= 0f ? 1f : -1f;
     }
 
@@ -1188,7 +1535,12 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
 
         float speed = conveyor != null ? Mathf.Max(0.2f, conveyor.BeltFlowSpeed * 1.5f) : 0.55f;
         if (conveyor != null)
+        {
+            // Cutscene-only: reverse left BeltSurface + FlowMarks vs gameplay default (-1).
+            conveyor.SetLeftBeltDirection(1f);
             conveyor.StartConveyors();
+            conveyor.SetLeftBeltActive(true);
+        }
 
         Vector3 axis = belt.right * (Mathf.Sign(direction) == 0f ? 1f : Mathf.Sign(direction));
         float moved = 0f;
@@ -1201,18 +1553,17 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
         }
 
         if (conveyor != null)
+        {
             conveyor.StopConveyors();
+            conveyor.ResetLeftBeltDirection();
+        }
     }
 
-    /// <summary>Stop short of the belt end so demo items don't overshoot.</summary>
+    /// <summary>Outgoing end of front BeltSurface (small inset only).</summary>
     Vector3 GetDemoBeltStop(Vector3 spawn)
     {
-        Vector3 stopper = GetBeltStopper();
-        Vector3 pull = spawn - stopper;
-        pull.y = 0f;
-        if (pull.sqrMagnitude > 0.0001f)
-            stopper += pull.normalized * Mathf.Max(0f, demoBeltStopPullback);
-        return stopper;
+        Transform belt = GetItemBelt();
+        return ObjectPlacementStation.BeltStopPoint(belt, GetItemBeltDirection(belt), demoBeltStopPullback);
     }
 
     static Vector3 GetDemoBoxSeat(Transform box, Vector3 fallback, int stackIndex)
@@ -1254,36 +1605,25 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
         demoPlacedProps.Clear();
         demoFruitInBox = 0;
         demoVegInBox = 0;
+        demoFocusInBox = 0;
     }
 
     Vector3 GetBeltSpawn()
     {
-        if (station == null)
-            return Vector3.zero;
-        Transform spawn = station.grocerySpawnPointLeft != null
-            ? station.grocerySpawnPointLeft
-            : station.grocerySpawnPoint;
-        if (spawn != null)
-            return spawn.position + Vector3.up * 0.04f;
-        return station.transform.position + Vector3.up * 0.9f;
+        Transform belt = GetItemBelt();
+        if (belt != null)
+            return ObjectPlacementStation.BeltSpawnPoint(belt, GetItemBeltDirection(belt));
+        if (station != null && station.grocerySpawnPoint != null)
+            return station.grocerySpawnPoint.position;
+        return station != null ? station.transform.position + Vector3.up * 0.9f : Vector3.zero;
     }
 
     Vector3 GetBeltStopper()
     {
-        if (station != null && station.beltStopperLeft != null)
-            return station.beltStopperLeft.position + Vector3.up * 0.05f;
-
-        // Fallback: end of left belt along -X (left conveyor direction in this project).
-        Vector3 spawn = GetBeltSpawn();
-        if (station != null && station.beltSurfaceLeft != null)
-        {
-            Bounds b = new Bounds(station.beltSurfaceLeft.position, Vector3.one * 0.2f);
-            Renderer r = station.beltSurfaceLeft.GetComponent<Renderer>();
-            if (r != null)
-                b = r.bounds;
-            return new Vector3(b.min.x + 0.12f, spawn.y, spawn.z);
-        }
-        return spawn + Vector3.left * 1.4f;
+        Transform belt = GetItemBelt();
+        if (belt != null)
+            return ObjectPlacementStation.BeltStopPoint(belt, GetItemBeltDirection(belt), demoBeltStopPullback);
+        return GetBeltSpawn() + Vector3.left * 0.8f;
     }
 
     void PlaceRiveraAtPresenter()
@@ -1720,9 +2060,8 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
 
     static GameObject FindItemTemplate(string id, ObjectPlacementGroceryKind kind)
     {
-        GameObject[] pool = kind == ObjectPlacementGroceryKind.Fruit
-            ? ObjectPlacementItemLibrary.Fruits
-            : ObjectPlacementItemLibrary.Vegetables;
+        ObjectPlacementItemLibrary.EnsureLoaded();
+        GameObject[] pool = ObjectPlacementItemLibrary.ForKind(kind);
         if (pool == null || pool.Length == 0)
             return null;
 
@@ -1733,7 +2072,12 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
         }
 
         // Partial match (e.g. "banana" inside "Fruit_banana").
-        string key = id.Replace("Fruit_", string.Empty).Replace("Veg_", string.Empty);
+        string key = id
+            .Replace("Fruit_", string.Empty)
+            .Replace("Veg_", string.Empty)
+            .Replace("Beverage_", string.Empty)
+            .Replace("Fragile_", string.Empty)
+            .Replace("Gadget_", string.Empty);
         for (int i = 0; i < pool.Length; i++)
         {
             if (pool[i] != null &&
@@ -1792,155 +2136,12 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
 
     IEnumerator TypeLine(string line)
     {
-        if (talkText == null)
-        {
-            yield return new WaitForSeconds(Mathf.Max(1.4f, line.Length / Mathf.Max(1f, typeCharsPerSecond)));
-            yield break;
-        }
-
-        talkText.enableAutoSizing = false;
-        talkText.fontSize = talkFontSize;
-        talkText.textWrappingMode = TextWrappingModes.Normal;
-        talkText.overflowMode = TextOverflowModes.Truncate;
-
-        List<string> pages = BuildDialoguePages(line);
-        if (pages.Count == 0)
-            pages.Add(string.Empty);
-
-        float delay = 1f / Mathf.Max(8f, typeCharsPerSecond);
-        for (int p = 0; p < pages.Count; p++)
-        {
-            string page = pages[p];
-            talkText.text = string.Empty;
-            for (int i = 0; i < page.Length; i++)
-            {
-                talkText.text = page.Substring(0, i + 1);
-                yield return new WaitForSeconds(delay);
-            }
-
-            // Page hold = existing dialogue continuation beat (no auto-shrink).
-            if (p < pages.Count - 1)
-                yield return new WaitForSeconds(pageHoldSeconds);
-        }
-    }
-
-    /// <summary>
-    /// Split dialogue into pages that fit the Talk Text (TMP) rect at a fixed font size.
-    /// Words are never cut mid-word; overflow becomes the next page.
-    /// </summary>
-    List<string> BuildDialoguePages(string fullText)
-    {
-        List<string> pages = new List<string>();
-        if (talkText == null || string.IsNullOrEmpty(fullText))
-            return pages;
-
-        // Preserve explicit newlines as paragraph breaks.
-        string[] paragraphs = fullText.Replace("\r\n", "\n").Split('\n');
-        string page = string.Empty;
-
-        for (int p = 0; p < paragraphs.Length; p++)
-        {
-            string paragraph = paragraphs[p];
-            if (p > 0)
-            {
-                // Prefer keeping paragraph break on current page if it fits.
-                string withBreak = string.IsNullOrEmpty(page) ? string.Empty : page + "\n";
-                if (!string.IsNullOrEmpty(page) && !TextFitsTalk(withBreak + paragraph.TrimStart()))
-                {
-                    pages.Add(page.TrimEnd());
-                    page = string.Empty;
-                }
-                else if (!string.IsNullOrEmpty(page))
-                    page += "\n";
-            }
-
-            string[] words = paragraph.Split(new[] { ' ' }, System.StringSplitOptions.RemoveEmptyEntries);
-            for (int w = 0; w < words.Length; w++)
-            {
-                string word = words[w];
-                string candidate = string.IsNullOrEmpty(page) ? word : page + " " + word;
-                if (TextFitsTalk(candidate))
-                {
-                    page = candidate;
-                    continue;
-                }
-
-                if (!string.IsNullOrEmpty(page))
-                {
-                    pages.Add(page.TrimEnd());
-                    page = string.Empty;
-                }
-
-                // Single oversized word: hard-wrap by characters into pages (last resort).
-                if (!TextFitsTalk(word))
-                {
-                    foreach (string chunk in SplitOversizedWord(word))
-                        pages.Add(chunk);
-                    page = string.Empty;
-                }
-                else
-                {
-                    page = word;
-                }
-            }
-        }
-
-        if (!string.IsNullOrEmpty(page))
-            pages.Add(page.TrimEnd());
-
-        return pages;
-    }
-
-    bool TextFitsTalk(string candidate)
-    {
-        if (talkText == null)
-            return true;
-
-        string previous = talkText.text;
-        talkText.enableAutoSizing = false;
-        talkText.fontSize = talkFontSize;
-        talkText.text = candidate ?? string.Empty;
-        talkText.ForceMeshUpdate(true);
-
-        bool overflowing = talkText.isTextOverflowing;
-        // Also guard by preferred height vs rect when overflow flag is unreliable.
-        if (!overflowing)
-        {
-            Vector2 pref = talkText.GetPreferredValues(candidate, talkText.rectTransform.rect.width, 0f);
-            float maxH = talkText.rectTransform.rect.height;
-            if (maxH > 0.001f && pref.y > maxH + 0.01f)
-                overflowing = true;
-        }
-
-        talkText.text = previous;
-        talkText.ForceMeshUpdate(true);
-        return !overflowing;
-    }
-
-    List<string> SplitOversizedWord(string word)
-    {
-        List<string> chunks = new List<string>();
-        if (string.IsNullOrEmpty(word))
-            return chunks;
-
-        string current = string.Empty;
-        for (int i = 0; i < word.Length; i++)
-        {
-            string next = current + word[i];
-            if (TextFitsTalk(next))
-            {
-                current = next;
-            }
-            else
-            {
-                if (!string.IsNullOrEmpty(current))
-                    chunks.Add(current);
-                current = word[i].ToString();
-            }
-        }
-        if (!string.IsNullOrEmpty(current))
-            chunks.Add(current);
-        return chunks;
+        yield return RiveraDialoguePager.TypePaged(
+            talkText,
+            line,
+            talkFontSize,
+            typeCharsPerSecond,
+            pageHoldSeconds);
     }
 
     IEnumerator ShowGuide(string text, float hold)

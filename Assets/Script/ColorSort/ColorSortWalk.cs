@@ -44,10 +44,8 @@ public class ColorSortWalk : MonoBehaviour
 
     static void TryCreate(Scene scene)
     {
+        // Guided Object Placement shares the Simulation scene and needs locomotion too.
         if (!scene.IsValid() || !ModuleScenes.IsColorSort(scene.name))
-            return;
-
-        if (ModuleScenes.IsGuided(scene.name))
             return;
 
         if (FindAnyObjectByType<ColorSortWalk>() != null)

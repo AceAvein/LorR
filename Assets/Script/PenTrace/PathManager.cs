@@ -73,7 +73,11 @@ public class PathManager : MonoBehaviour
             PaintGuide();
             patternCompleted = true;
             PatternReachedEnd?.Invoke();
-            if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+
+            // Lesson shell / legacy Guided scene: wait for lesson handler.
+            if (patternManager != null && patternManager.GuidedLessonShellActive)
+                return;
+            if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
                 return;
 
             StartCoroutine(PatternComplete());
@@ -136,7 +140,8 @@ public class PathManager : MonoBehaviour
         }
 
         float allowed = followDistance;
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+        if ((patternManager != null && patternManager.GuidedLessonShellActive) ||
+            (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive))
             allowed = 0.045f;
 
         if (found && bestDistance <= allowed && bestAlong > progress)
@@ -443,18 +448,15 @@ public class PathManager : MonoBehaviour
 
     static string TierName(int tier)
     {
+        // Desk set slot 0/1/2 within the active clinical phase.
         if (tier < 0)
             return "None";
-
         if (tier == 0)
-            return "Easy";
-
+            return "Set 1";
         if (tier == 1)
-            return "Moderate";
-
+            return "Set 2";
         if (tier == 2)
-            return "Hard";
-
+            return "Set 3";
         return "None";
     }
 
@@ -496,7 +498,17 @@ public class PathManager : MonoBehaviour
         if (timer != null)
             timer.HideFeedback();
 
-        patternManager.NextPattern();
+        // After Table 1 / Table 2 (all phases): clear pattern+ink, show move prompt, then next desk.
+        // After Table 3 final pattern: clear pattern+ink before results.
+        if (patternManager != null)
+        {
+            if (patternManager.NeedsNextTablePrompt())
+                yield return patternManager.ShowNextTablePrompt(3.5f);
+            else if (patternManager.DeckFinished())
+                patternManager.HideTrainingPatternForSetPrompt();
+
+            patternManager.NextPattern();
+        }
     }
 
     public void ClearRound()
@@ -506,6 +518,17 @@ public class PathManager : MonoBehaviour
         patternScored = false;
         finished.Clear();
         ink.Clear();
+    }
+
+    /// <summary>Clear drawn ink + visible pen strokes (used before set-complete prompt / results).</summary>
+    public void ClearInkOnly()
+    {
+        ink.Clear();
+        progress = 0f;
+        patternCompleted = true;
+        coloredPath = null;
+        if (PenTrail.Active != null)
+            PenTrail.Active.ClearInk();
     }
 
     public void ResetPattern()

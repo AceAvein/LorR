@@ -1305,6 +1305,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c4a8e1b27d6f4a0e9b3c5d7e1f2a4b60, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BallAssignController
+  nonDominantHandImage: {fileID: 0}
   leftHandImage: {fileID: 1870156015}
   rightHandImage: {fileID: 0}
   assignCanvas: {fileID: 0}
@@ -11246,8 +11247,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "OBJECTIVE:\nA BALL IS HELD ABOVE AND DROPPED. USE YOUR NON-DOMINANT HAND
-    TO CATCH THE FALLING BALL."
+  m_text: 'OBJECTIVE:
+
+    A BALL IS HELD ABOVE AND DROPPED. USE YOUR NON-DOMINANT
+    HAND TO CATCH THE FALLING BALL.'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -20553,7 +20556,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &2554933618737274225
 Transform:
   m_ObjectHideFlags: 0

@@ -60,6 +60,17 @@ public class PenSelect : MonoBehaviour
 
     public void Open()
     {
+        // Same-scene Guided: Start begins the lesson (skip Unguided intro).
+        if (PenTraceGuidedMode.IsActive)
+        {
+            PenTraceGuidedLesson lesson = PenTraceGuidedLesson.Instance;
+            if (lesson == null)
+                lesson = FindFirstObjectByType<PenTraceGuidedLesson>();
+            if (lesson != null)
+                lesson.BeginFromStartButton();
+            return;
+        }
+
         if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
             return;
 

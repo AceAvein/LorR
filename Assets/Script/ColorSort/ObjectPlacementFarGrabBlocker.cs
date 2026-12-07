@@ -3,29 +3,17 @@ using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit.Filtering;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
-using UnityEngine.XR.Interaction.Toolkit.Interactors.Casters;
-using UnityEngine.XR.Interaction.Toolkit.Interactors.Visuals;
 
 /// <summary>
-/// Hard-disables ray / far-cast interaction with Object Placement grab targets.
-/// Near-hand (NearFar near casting / Direct) still works.
+/// Blocks far / ray grab of Object Placement cargo while leaving the Near-Far UI beam
+/// intact so Objective Start and other world UI stay reachable.
+/// Near-hand (NearFar near casting / Direct) still works for items.
 /// </summary>
 public static class ObjectPlacementFarGrabBlocker
 {
     static bool installed;
-    static readonly List<NearFarBackup> nearFarBackups = new List<NearFarBackup>();
     static readonly List<XRSelectFilterDelegate> selectDelegates = new List<XRSelectFilterDelegate>();
     static readonly List<XRHoverFilterDelegate> hoverDelegates = new List<XRHoverFilterDelegate>();
-
-    struct NearFarBackup
-    {
-        public NearFarInteractor nearFar;
-        public bool enableFarCasting;
-        public float castDistance;
-        public CurveInteractionCaster farCaster;
-        public bool curveEnabled;
-        public CurveVisualController curve;
-    }
 
     public static void Install()
     {
@@ -47,32 +35,8 @@ public static class ObjectPlacementFarGrabBlocker
         if (nf == null)
             return;
 
-        NearFarBackup backup = new NearFarBackup();
-        backup.nearFar = nf;
-        backup.enableFarCasting = nf.enableFarCasting;
-        // Kill far-ray grab for this module. Near casting still reaches items by hand.
-        nf.enableFarCasting = false;
-
-        CurveInteractionCaster far = nf.farInteractionCaster as CurveInteractionCaster;
-        if (far != null)
-        {
-            backup.farCaster = far;
-            backup.castDistance = far.castDistance;
-            far.castDistance = 0.01f;
-        }
-
-        CurveVisualController curve = nf.GetComponentInChildren<CurveVisualController>(true);
-        if (curve != null)
-        {
-            backup.curve = curve;
-            backup.curveEnabled = curve.enabled;
-            // Keep component alive; shorten so the far beam is not usable on items.
-            curve.restingVisualLineLength = Mathf.Min(curve.restingVisualLineLength, 0.05f);
-            curve.maxVisualCurveDistance = Mathf.Min(curve.maxVisualCurveDistance, 0.05f);
-        }
-
-        nearFarBackups.Add(backup);
-
+        // Keep far casting + curve visuals enabled for Objective / world UI.
+        // Filters alone reject far-region grabs of OP cargo.
         XRSelectFilterDelegate select = new XRSelectFilterDelegate((interactor, interactable) =>
             AllowNearFar(interactor, interactable));
         XRHoverFilterDelegate hover = new XRHoverFilterDelegate((interactor, interactable) =>
@@ -107,7 +71,7 @@ public static class ObjectPlacementFarGrabBlocker
         if (!ObjectPlacementHandOnlyFilter.IsOurGrabTarget(interactable, out reach))
             return true;
 
-        // Far region / ray path — never.
+        // Far region / ray path — never grab OP cargo.
         if (interactor is NearFarInteractor nf && nf.selectionRegion.Value == NearFarInteractor.Region.Far)
             return false;
 

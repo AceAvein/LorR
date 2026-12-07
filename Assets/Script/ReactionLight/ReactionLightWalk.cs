@@ -41,10 +41,8 @@ public class ReactionLightWalk : MonoBehaviour
 
     static void TryCreate(Scene scene)
     {
+        // Guided Reaction Light shares the Simulation scene and needs locomotion.
         if (!scene.IsValid() || !ModuleScenes.IsReactionLight(scene.name))
-            return;
-
-        if (ModuleScenes.IsGuided(scene.name))
             return;
 
         if (FindAnyObjectByType<ReactionLightWalk>() != null)

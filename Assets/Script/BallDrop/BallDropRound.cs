@@ -23,11 +23,12 @@ public class BallDropRound : MonoBehaviour
 {
     public static BallDropRound Instance { get; private set; }
 
-    public float timeLimit = 30f;
+    public float timeLimit = 90f;
     public float catchBonus = 2f;
 
     public bool nonDominantIsLeft { get; private set; }
     public bool running { get; private set; }
+    public int ActivePhase { get; private set; } = 1;
 
     readonly List<BallRecord> records = new List<BallRecord>();
 
@@ -43,6 +44,7 @@ public class BallDropRound : MonoBehaviour
     GameObject gameCanvas;
     BallDropSystem dropSystem;
     BallDropGameManager hud;
+    BallDropPhaseSettings phaseSettings;
 
     float timeRemaining;
     float elapsed;
@@ -50,8 +52,15 @@ public class BallDropRound : MonoBehaviour
     int spawnedCount;
     int currentTier;
     int wrongGrabs;
+    int wrongActions;
     bool ended;
     bool feedbackShowing;
+    string actionFlash;
+    float actionFlashUntil;
+
+    bool guidedLessonShell;
+    bool guidedAwaitingTutorial;
+    bool guidedLastTutorialSuccess;
 
     void Awake()
     {
@@ -91,14 +100,20 @@ public class BallDropRound : MonoBehaviour
     {
         dropSystem = system;
         gameCanvas = canvas;
+        ActivePhase = BallDropPhaseConfig.ActivePhase;
+        phaseSettings = BallDropPhaseConfig.Get(ActivePhase);
+        BallDropSystem.CurrentBallTotal = phaseSettings.totalBalls;
         records.Clear();
         wrongGrabs = 0;
+        wrongActions = 0;
         elapsed = 0f;
+        timeLimit = phaseSettings.timeLimitSec;
         timeRemaining = timeLimit;
         spawnedCount = 0;
         currentTier = 0;
         ended = false;
         running = true;
+        actionFlash = null;
         LevelVoices.Reset();
         HideFeedback();
         ScreenHudFit screenHud = FindFirstObjectByType<ScreenHudFit>(FindObjectsInactive.Include);
@@ -165,11 +180,32 @@ public class BallDropRound : MonoBehaviour
 
     public void BallSpawned(int count, int tier)
     {
+        BallSpawned(count, tier, BallDropAction.CatchGrip);
+    }
+
+    public void BallSpawned(int count, int tier, BallDropAction action)
+    {
         spawnedCount = count;
         currentTier = tier;
-        LevelVoices.PlayTier(tier);
-        ApplySky(tier);
+        LevelVoices.PlayTier(Mathf.Clamp(ActivePhase - 1, 0, 2));
+        ApplySky(Mathf.Clamp(ActivePhase - 1, 0, 2));
+        actionFlash = BallDropPhaseConfig.ActionHint(action);
+        actionFlashUntil = Time.time + 1.25f;
         RefreshHud();
+    }
+
+    public void WrongAction(DropBall ball, string hint)
+    {
+        if (!running || ball == null || ball.resolved)
+            return;
+
+        ball.wrongAttempts++;
+        wrongActions++;
+        actionFlash = string.IsNullOrEmpty(hint) ? "WRONG ACTION" : hint;
+        actionFlashUntil = Time.time + 0.9f;
+        RefreshHud();
+        // Guided lesson treats wrong action as fail for this drop (ball keeps falling / reject).
+        // Miss path or later resolve will clear awaiting if needed.
     }
 
     static void ApplySky(int tier)
@@ -191,8 +227,20 @@ public class BallDropRound : MonoBehaviour
         if (feedbackShowing && Time.time >= feedbackHideAt)
             HideFeedback();
 
+        if (!string.IsNullOrEmpty(actionFlash) && Time.time >= actionFlashUntil)
+        {
+            actionFlash = null;
+            RefreshHud();
+        }
+
         if (!running)
             return;
+
+        if (guidedLessonShell)
+        {
+            RefreshHud();
+            return;
+        }
 
         timeRemaining -= Time.deltaTime;
         elapsed += Time.deltaTime;
@@ -206,6 +254,52 @@ public class BallDropRound : MonoBehaviour
         }
 
         RefreshHud();
+    }
+
+    public void BeginGuidedLessonShell(BallDropSystem system)
+    {
+        dropSystem = system;
+        guidedLessonShell = true;
+        guidedAwaitingTutorial = false;
+        guidedLastTutorialSuccess = false;
+        ActivePhase = BallDropPhaseConfig.ActivePhase;
+        phaseSettings = BallDropPhaseConfig.Get(ActivePhase);
+        records.Clear();
+        wrongGrabs = 0;
+        wrongActions = 0;
+        elapsed = 0f;
+        timeRemaining = 9999f;
+        spawnedCount = 0;
+        ended = false;
+        running = true;
+        actionFlash = "GUIDED";
+        HideFeedback();
+        ShowWristHud();
+        if (system != null)
+            system.StopSpawning();
+        RefreshHud();
+    }
+
+    public void GuidedArmForTutorialDrop()
+    {
+        guidedLessonShell = true;
+        guidedAwaitingTutorial = true;
+        guidedLastTutorialSuccess = false;
+        running = true;
+        ended = false;
+    }
+
+    public bool GuidedAwaitingTutorialResult => guidedAwaitingTutorial;
+
+    public bool GuidedLastTutorialSuccess => guidedLastTutorialSuccess;
+
+    public void EndGuidedLessonShell()
+    {
+        guidedLessonShell = false;
+        guidedAwaitingTutorial = false;
+        running = false;
+        if (dropSystem != null)
+            dropSystem.StopSpawning();
     }
 
     public void WrongGrab(DropBall ball)
@@ -224,6 +318,17 @@ public class BallDropRound : MonoBehaviour
 
         ball.resolved = true;
         float reaction = ball.spawnedAt <= 0f ? 0f : Time.time - ball.spawnedAt;
+
+        if (guidedLessonShell)
+        {
+            guidedAwaitingTutorial = false;
+            guidedLastTutorialSuccess = true;
+            BallDropSounds.PlayCatch();
+            ShowFeedback(true);
+            RefreshHud();
+            return;
+        }
+
         records.Add(MakeRecord(ball, true, reaction));
         BallDropSounds.PlayCatch();
 
@@ -244,6 +349,18 @@ public class BallDropRound : MonoBehaviour
             return;
 
         ball.resolved = true;
+
+        if (guidedLessonShell)
+        {
+            guidedAwaitingTutorial = false;
+            guidedLastTutorialSuccess = false;
+            BallDropSounds.PlayMiss();
+            ShowFeedback(false);
+            Destroy(ball.gameObject);
+            RefreshHud();
+            return;
+        }
+
         records.Add(MakeRecord(ball, false, 0f));
         BallDropSounds.PlayMiss();
         ShowFeedback(false);
@@ -253,6 +370,8 @@ public class BallDropRound : MonoBehaviour
 
     void TryFinishDeck()
     {
+        if (guidedLessonShell)
+            return;
         if (!running || records.Count < BallDropSystem.BallTotal)
             return;
 
@@ -382,7 +501,10 @@ public class BallDropRound : MonoBehaviour
 
         if (levelValues.Count == 0)
             FindTexts("Level Value", levelValues);
-        SetTexts(levelValues, TierName(currentTier));
+        string levelLabel = !string.IsNullOrEmpty(actionFlash)
+            ? actionFlash
+            : BallDropPhaseConfig.PhaseLabel(ActivePhase);
+        SetTexts(levelValues, levelLabel);
 
         if (timerValues.Count == 0)
             FindTexts("Timer Value", timerValues);
@@ -390,7 +512,7 @@ public class BallDropRound : MonoBehaviour
 
         if (ballsValues.Count == 0)
             FindTexts("Balls Value", ballsValues);
-        SetTexts(ballsValues, spawnedCount + "/" + BallDropSystem.BallTotal);
+        SetTexts(ballsValues, spawnedCount + "/" + BallDropSystem.CurrentBallTotal);
     }
 
     void ShowFeedback(bool caught)
@@ -416,11 +538,7 @@ public class BallDropRound : MonoBehaviour
 
     static string TierName(int tier)
     {
-        if (tier <= 0)
-            return "Easy";
-        if (tier == 1)
-            return "Moderate";
-        return "Hard";
+        return BallDropPhaseConfig.PhaseLabel(tier + 1);
     }
 
     static void SetTexts(List<TMP_Text> labels, string value)

@@ -104,7 +104,12 @@ public class ColorSortRound : MonoBehaviour, IColorSortHost
 
     static void TryCreate(Scene scene)
     {
-        if (!scene.IsValid() || !ModuleScenes.IsColorSort(scene.name) || ModuleScenes.IsGuided(scene.name))
+        // Legacy Easy/Mod/Hard host — disabled when phase round or Guided coach owns Color Sort.
+        if (!scene.IsValid() || !ModuleScenes.IsColorSort(scene.name))
+            return;
+        if (ModuleScenes.IsGuided(scene.name) || ObjectPlacementGuidedMode.IsActive)
+            return;
+        if (Object.FindAnyObjectByType<ObjectPlacementPhaseIRound>() != null)
             return;
 
         // Object Placement station uses Phase I conveyor groceries instead of legacy shapes.

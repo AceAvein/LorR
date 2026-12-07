@@ -50,10 +50,8 @@ public class BallDropWalk : MonoBehaviour
 
     static void TryCreate(Scene scene)
     {
+        // Guided Ball Drop shares the Simulation scene and needs stance/walk support.
         if (!scene.IsValid() || !ModuleScenes.IsBallDrop(scene.name))
-            return;
-
-        if (ModuleScenes.IsGuided(scene.name))
             return;
 
         if (FindAnyObjectByType<BallDropWalk>() != null)
