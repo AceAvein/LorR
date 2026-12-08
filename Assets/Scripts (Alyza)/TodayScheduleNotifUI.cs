@@ -184,6 +184,7 @@ public class TodayScheduleNotifUI : MonoBehaviour
 
         EnsureBuilt();
         ClinicScheduleService.EnsureSchedule(profile.id);
+        ScheduleEmailClient.SyncSchedule(profile);
 
         boundProfileId = profile.id;
         lastSeenProfileId = profile.id;

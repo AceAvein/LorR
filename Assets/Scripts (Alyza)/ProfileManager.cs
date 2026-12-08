@@ -11,6 +11,10 @@ public class UserProfile
     public string imagePath;
     public int avatarIndex;
     public bool nonDominantIsLeft = true;
+    /// <summary>Optional contact for daily schedule email (8:00 AM Manila via Cloud Function).</summary>
+    public string email = string.Empty;
+    /// <summary>When true and email is set, cloud sends today's schedule each morning.</summary>
+    public bool notifyEmail = true;
 }
 
 [Serializable]
@@ -158,6 +162,25 @@ public class ProfileManager : MonoBehaviour
         return builder.ToString();
     }
 
+    public static string NormalizeEmail(string email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            return string.Empty;
+        return email.Trim().ToLowerInvariant();
+    }
+
+    public static bool IsValidEmail(string email)
+    {
+        email = NormalizeEmail(email);
+        if (string.IsNullOrEmpty(email) || email.Length > 254)
+            return false;
+        int at = email.IndexOf('@');
+        if (at <= 0 || at != email.LastIndexOf('@') || at >= email.Length - 3)
+            return false;
+        int dot = email.LastIndexOf('.');
+        return dot > at + 1 && dot < email.Length - 1;
+    }
+
     public bool ProfileNameExists(string playerName)
     {
         return FindProfile(playerName) != null;
@@ -231,7 +254,9 @@ public class ProfileManager : MonoBehaviour
                     !string.Equals(local.name, remote.name, StringComparison.Ordinal) ||
                     !string.Equals(local.imagePath ?? string.Empty, remote.imagePath ?? string.Empty, StringComparison.Ordinal) ||
                     local.avatarIndex != Mathf.Max(0, remote.avatarIndex) ||
-                    local.nonDominantIsLeft != remote.nonDominantIsLeft;
+                    local.nonDominantIsLeft != remote.nonDominantIsLeft ||
+                    !string.Equals(local.email ?? string.Empty, remote.email ?? string.Empty, StringComparison.OrdinalIgnoreCase) ||
+                    local.notifyEmail != remote.notifyEmail;
 
                 if (changed)
                 {
@@ -239,6 +264,8 @@ public class ProfileManager : MonoBehaviour
                     local.imagePath = remote.imagePath ?? string.Empty;
                     local.avatarIndex = Mathf.Max(0, remote.avatarIndex);
                     local.nonDominantIsLeft = remote.nonDominantIsLeft;
+                    local.email = NormalizeEmail(remote.email);
+                    local.notifyEmail = remote.notifyEmail;
                 }
             }
 
@@ -300,6 +327,17 @@ public class ProfileManager : MonoBehaviour
 
     public bool AddProfile(string playerName, string imagePath, int avatarIndex, bool nonDominantIsLeft)
     {
+        return AddProfile(playerName, imagePath, avatarIndex, nonDominantIsLeft, string.Empty, notifyEmail: true);
+    }
+
+    public bool AddProfile(
+        string playerName,
+        string imagePath,
+        int avatarIndex,
+        bool nonDominantIsLeft,
+        string email,
+        bool notifyEmail)
+    {
         playerName = SanitizeName(playerName);
         if (string.IsNullOrEmpty(playerName))
         {
@@ -313,13 +351,22 @@ public class ProfileManager : MonoBehaviour
             return false;
         }
 
+        email = NormalizeEmail(email);
+        if (!string.IsNullOrEmpty(email) && !IsValidEmail(email))
+        {
+            Debug.LogWarning("Profile email is invalid: " + email);
+            return false;
+        }
+
         UserProfile profile = new UserProfile
         {
             id = NewProfileId(),
             name = playerName,
             imagePath = imagePath ?? string.Empty,
             avatarIndex = Mathf.Max(0, avatarIndex),
-            nonDominantIsLeft = nonDominantIsLeft
+            nonDominantIsLeft = nonDominantIsLeft,
+            email = email,
+            notifyEmail = notifyEmail && !string.IsNullOrEmpty(email)
         };
 
         Profiles.Add(profile);
@@ -329,6 +376,11 @@ public class ProfileManager : MonoBehaviour
         ProgressionService.SeedProfile(profile.id, pushToCloud: false);
         if (!applyingRemote)
             FirebaseProfileSync.UpsertProfile(profile, isNew: true);
+
+        // Cloudflare Worker welcome email (SendGrid) — no Firebase Blaze required.
+        if (!string.IsNullOrEmpty(profile.email) && profile.notifyEmail)
+            ScheduleEmailClient.SendWelcome(profile);
+
         NotifyProfilesChanged();
         return true;
     }
@@ -387,6 +439,8 @@ public class ProfileManager : MonoBehaviour
             // Local-only accounts are uploaded the first time they are selected.
             FirebaseProfileSync.UpsertLocalIfMissing(stored);
             FirebaseProfileSync.SetCurrentProfile(stored.id);
+            // Keep Cloudflare KV schedule cache fresh for the 8am daily email.
+            ScheduleEmailClient.SyncSchedule(stored);
         }
 
         NotifyProfilesChanged();

@@ -1,0 +1,13 @@
+{
+  "name": "lorr-schedule-email",
+  "private": true,
+  "description": "LorR welcome + 8am Manila schedule emails via SendGrid (no Firebase Blaze)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "secret": "wrangler secret put SENDGRID_API_KEY"
+  },
+  "devDependencies": {
+    "wrangler": "^3.99.0"
+  }
+}

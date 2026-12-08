@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using TMPro;
@@ -37,6 +38,8 @@ public class MenuProfilePanel : MonoBehaviour
     TMP_Text avatarNameText;
     TMP_Text windowTitle;
     TMP_InputField nameInput;
+    TMP_InputField emailInput;
+    TMP_InputField activeInput;
     Sprite cardSprite;
     TMP_FontAsset labelFont;
     Material labelMaterial;
@@ -170,6 +173,16 @@ public class MenuProfilePanel : MonoBehaviour
         if (cardTemplate != null)
             cardTemplate.gameObject.SetActive(false);
         nameInput = BuildNameField(FindDeep("NameField"));
+        try
+        {
+            emailInput = EnsureEmailField();
+        }
+        catch (Exception ex)
+        {
+            Debug.LogWarning("[MenuProfilePanel] Email field setup skipped: " + ex.Message);
+            emailInput = null;
+        }
+        activeInput = nameInput;
         BindMainMenu();
     }
 
@@ -206,7 +219,7 @@ public class MenuProfilePanel : MonoBehaviour
 
         if (profileButton == null)
         {
-            Button[] buttons = Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            Button[] buttons = UnityEngine.Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             for (int i = 0; i < buttons.Length; i++)
             {
                 if (buttons[i] != null && buttons[i].gameObject.name == "Profile")
@@ -301,12 +314,98 @@ public class MenuProfilePanel : MonoBehaviour
             if (errorText != null)
                 errorText.text = "";
         });
+        input.onSelect.RemoveAllListeners();
+        input.onSelect.AddListener(_ => activeInput = input);
 
         VrNameKeyboard keyboard = field.GetComponent<VrNameKeyboard>();
         if (keyboard == null)
             keyboard = field.gameObject.AddComponent<VrNameKeyboard>();
         keyboard.field = input;
         return input;
+    }
+
+    TMP_InputField EnsureEmailField()
+    {
+        Transform existing = FindOptional("EmailField");
+        Transform nameField = FindOptional("NameField");
+        if (nameField == null)
+            return null;
+
+        GameObject fieldGo;
+        if (existing != null)
+            fieldGo = existing.gameObject;
+        else
+        {
+            fieldGo = Instantiate(nameField.gameObject, nameField.parent);
+            fieldGo.name = "EmailField";
+            RectTransform rt = fieldGo.GetComponent<RectTransform>();
+            RectTransform nameRt = nameField.GetComponent<RectTransform>();
+            if (rt != null && nameRt != null)
+            {
+                rt.anchoredPosition = nameRt.anchoredPosition + new Vector2(0f, -11f);
+                rt.sizeDelta = nameRt.sizeDelta;
+            }
+
+            RenameDeep(fieldGo.transform, "NameText", "EmailText");
+            RenameDeep(fieldGo.transform, "NamePlaceholder", "EmailPlaceholder");
+        }
+
+        Transform placeholderTf = FindChild(fieldGo.transform, "EmailPlaceholder")
+                                  ?? FindChild(fieldGo.transform, "NamePlaceholder");
+        TMP_Text placeholder = placeholderTf != null ? placeholderTf.GetComponent<TMP_Text>() : null;
+        if (placeholder != null)
+            placeholder.text = "EMAIL (OPTIONAL)";
+
+        // Clone already has TMP_InputField (a Selectable). Do NOT AddComponent<Button>() —
+        // Unity rejects a second Selectable and returns null → NRE that killed the whole panel.
+        TMP_InputField input = fieldGo.GetComponent<TMP_InputField>();
+        if (input == null)
+            return null;
+
+        Transform textTf = FindChild(fieldGo.transform, "EmailText")
+                           ?? FindChild(fieldGo.transform, "NameText");
+        TMP_Text text = textTf != null ? textTf.GetComponent<TMP_Text>() : null;
+        Transform area = FindChild(fieldGo.transform, "TextArea");
+        input.textViewport = area as RectTransform;
+        input.textComponent = text;
+        input.placeholder = placeholder;
+        Image plate = fieldGo.GetComponent<Image>();
+        if (plate != null)
+            input.targetGraphic = plate;
+        input.lineType = TMP_InputField.LineType.SingleLine;
+        input.contentType = TMP_InputField.ContentType.Standard;
+        input.characterLimit = 80;
+        input.caretWidth = 3;
+        input.customCaretColor = true;
+        input.caretColor = Ink;
+        input.shouldHideMobileInput = true;
+        input.shouldHideSoftKeyboard = true;
+        input.text = string.Empty;
+        input.onValueChanged.RemoveAllListeners();
+        input.onValueChanged.AddListener(_ =>
+        {
+            if (errorText != null)
+                errorText.text = "";
+        });
+        input.onSelect.RemoveAllListeners();
+        input.onSelect.AddListener(_ => activeInput = input);
+
+        VrNameKeyboard kb = fieldGo.GetComponent<VrNameKeyboard>();
+        if (kb == null)
+            kb = fieldGo.AddComponent<VrNameKeyboard>();
+        kb.field = input;
+
+        return input;
+    }
+
+    static void RenameDeep(Transform root, string from, string to)
+    {
+        if (root == null)
+            return;
+        if (root.name == from)
+            root.name = to;
+        for (int i = 0; i < root.childCount; i++)
+            RenameDeep(root.GetChild(i), from, to);
     }
 
     void ShowList()
@@ -335,6 +434,9 @@ public class MenuProfilePanel : MonoBehaviour
             windowTitle.text = "CREATE NEW PLAYER";
         selectedAvatar = 0;
         nameInput.text = "";
+        if (emailInput != null)
+            emailInput.text = "";
+        activeInput = nameInput;
         errorText.text = "";
         SetHand(true);
         RefreshAvatars();
@@ -664,7 +766,17 @@ public class MenuProfilePanel : MonoBehaviour
             return;
         }
 
-        bool created = ProfileManager.Instance.AddProfile(playerName, "", selectedAvatar, nonDominantIsLeft);
+        string email = ProfileManager.NormalizeEmail(emailInput != null ? emailInput.text : string.Empty);
+        if (emailInput != null)
+            emailInput.text = email;
+        if (!string.IsNullOrEmpty(email) && !ProfileManager.IsValidEmail(email))
+        {
+            errorText.text = "ENTER A VALID EMAIL";
+            return;
+        }
+
+        bool created = ProfileManager.Instance.AddProfile(
+            playerName, "", selectedAvatar, nonDominantIsLeft, email, notifyEmail: true);
         if (!created)
         {
             errorText.text = "COULD NOT SAVE";
@@ -829,6 +941,12 @@ public class MenuProfilePanel : MonoBehaviour
         return null;
     }
 
+    public void SetActiveInput(TMP_InputField field)
+    {
+        if (field != null)
+            activeInput = field;
+    }
+
     public void ShowKeyboard()
     {
         if (keyboardRoot == null)
@@ -836,10 +954,11 @@ public class MenuProfilePanel : MonoBehaviour
 
         keyboardRoot.SetActive(true);
         keyboardRoot.transform.SetAsLastSibling();
-        if (nameInput != null)
+        TMP_InputField field = activeInput != null ? activeInput : nameInput;
+        if (field != null)
         {
-            nameInput.ActivateInputField();
-            nameInput.caretPosition = nameInput.text.Length;
+            field.ActivateInputField();
+            field.caretPosition = field.text != null ? field.text.Length : 0;
         }
     }
 
@@ -901,35 +1020,38 @@ public class MenuProfilePanel : MonoBehaviour
 
     void TypeName(string value)
     {
-        if (nameInput == null || string.IsNullOrEmpty(value))
+        TMP_InputField field = activeInput != null ? activeInput : nameInput;
+        if (field == null || string.IsNullOrEmpty(value))
             return;
 
-        int limit = nameInput.characterLimit;
-        if (limit > 0 && nameInput.text.Length + value.Length > limit)
+        int limit = field.characterLimit;
+        if (limit > 0 && field.text.Length + value.Length > limit)
             return;
 
-        nameInput.text += value;
-        nameInput.caretPosition = nameInput.text.Length;
+        field.text += value;
+        field.caretPosition = field.text.Length;
         if (errorText != null)
             errorText.text = "";
     }
 
     void BackspaceName()
     {
-        if (nameInput == null || string.IsNullOrEmpty(nameInput.text))
+        TMP_InputField field = activeInput != null ? activeInput : nameInput;
+        if (field == null || string.IsNullOrEmpty(field.text))
             return;
 
-        nameInput.text = nameInput.text.Substring(0, nameInput.text.Length - 1);
-        nameInput.caretPosition = nameInput.text.Length;
+        field.text = field.text.Substring(0, field.text.Length - 1);
+        field.caretPosition = field.text.Length;
     }
 
     void ClearName()
     {
-        if (nameInput == null)
+        TMP_InputField field = activeInput != null ? activeInput : nameInput;
+        if (field == null)
             return;
 
-        nameInput.text = "";
-        nameInput.caretPosition = 0;
+        field.text = "";
+        field.caretPosition = 0;
     }
 
     void ToggleShift()
@@ -1080,6 +1202,10 @@ public class VrNameKeyboard : MonoBehaviour, ISelectHandler, IPointerClickHandle
 
     void OpenKeyboard()
     {
+        MenuProfilePanel panel = GetComponentInParent<MenuProfilePanel>();
+        if (panel != null)
+            panel.SetActiveInput(field);
+
         if (field != null)
         {
             field.shouldHideMobileInput = true;
@@ -1088,7 +1214,6 @@ public class VrNameKeyboard : MonoBehaviour, ISelectHandler, IPointerClickHandle
             field.caretPosition = field.text.Length;
         }
 
-        MenuProfilePanel panel = GetComponentInParent<MenuProfilePanel>();
         if (panel != null)
             panel.ShowKeyboard();
     }

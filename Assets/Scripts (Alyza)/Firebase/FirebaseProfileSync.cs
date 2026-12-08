@@ -315,13 +315,17 @@ public static class FirebaseProfileSync
         if (string.IsNullOrEmpty(name))
             return null;
 
+        string email = ProfileManager.NormalizeEmail(GetString(doc, "email", string.Empty));
+        bool notifyEmail = GetBool(doc, "notifyEmail", !string.IsNullOrEmpty(email));
         return new UserProfile
         {
             id = doc.Id,
             name = name,
             imagePath = GetString(doc, "imagePath", string.Empty),
             avatarIndex = Mathf.Max(0, GetInt(doc, "avatarIndex", 0)),
-            nonDominantIsLeft = GetBool(doc, "nonDominantIsLeft", true)
+            nonDominantIsLeft = GetBool(doc, "nonDominantIsLeft", true),
+            email = email,
+            notifyEmail = notifyEmail && !string.IsNullOrEmpty(email)
         };
     }
 
@@ -339,6 +343,8 @@ public static class FirebaseProfileSync
         if (db == null)
             return;
 
+        string email = ProfileManager.NormalizeEmail(profile.email);
+        bool notifyEmail = profile.notifyEmail && !string.IsNullOrEmpty(email);
         var data = new Dictionary<string, object>
         {
             { "deviceId", FirebaseBootstrap.DeviceId },
@@ -346,6 +352,9 @@ public static class FirebaseProfileSync
             { "nonDominantIsLeft", profile.nonDominantIsLeft },
             { "avatarIndex", profile.avatarIndex },
             { "imagePath", profile.imagePath ?? string.Empty },
+            { "email", email },
+            { "notifyEmail", notifyEmail },
+            { "timezone", "Asia/Manila" },
             { "updatedAt", FieldValue.ServerTimestamp }
         };
 

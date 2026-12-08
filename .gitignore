@@ -73,3 +73,12 @@ crashlytics-build.properties
 # Temporary auto-generated Android Assets
 /[Aa]ssets/[Ss]treamingAssets/aa.meta
 /[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# Firebase Cloud Functions
+/functions/node_modules/
+/functions/*.local
+/.firebase/
+
+# Cloudflare Worker
+/cloudflare-email/node_modules/
+/cloudflare-email/.wrangler/
