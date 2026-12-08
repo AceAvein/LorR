@@ -356,9 +356,11 @@ public class MenuProfilePanel : MonoBehaviour
         if (placeholder != null)
             placeholder.text = "EMAIL (OPTIONAL)";
 
-        // Clone already has TMP_InputField (a Selectable). Do NOT AddComponent<Button>() —
-        // Unity rejects a second Selectable and returns null → NRE that killed the whole panel.
+        // Prefer existing TMP_InputField. Add one only if missing (baked scene EmailField).
+        // Do NOT AddComponent<Button>() — Unity rejects a second Selectable on the same GO.
         TMP_InputField input = fieldGo.GetComponent<TMP_InputField>();
+        if (input == null)
+            input = fieldGo.AddComponent<TMP_InputField>();
         if (input == null)
             return null;
 
