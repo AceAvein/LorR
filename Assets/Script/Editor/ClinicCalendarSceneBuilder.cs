@@ -14,6 +14,12 @@ public static class ClinicCalendarSceneBuilder
 {
     const string MenuScenePath = "Assets/Scenes/Menu.unity";
 
+    [MenuItem("LorR/Today Schedule Notif/Build Into Menu Scene")]
+    public static void BuildTodayScheduleNotif()
+    {
+        TodayScheduleNotifSceneBuilder.CreateOrRefresh();
+    }
+
     [MenuItem("LorR/Clinic Calendar/Build Into Menu Scene")]
     public static void CreateOrRefresh()
     {
