@@ -1,15 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Text;
 using TMPro;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
 /// Menu popup: today's clinic schedule for the current profile.
 /// Close = dismiss for this app session. Snooze = hide until next Manila day (local prefs).
-/// Visual style mirrors Profile_Window ConfirmCard.
+/// Start Session = Unguided Simulation when Calendar would allow it.
 /// </summary>
 public class TodayScheduleNotifUI : MonoBehaviour
 {
@@ -22,20 +22,44 @@ public class TodayScheduleNotifUI : MonoBehaviour
     static readonly Color CloseBtn = new Color(0.35f, 0.55f, 0.85f, 1f);
     static readonly Color SnoozeBtn = new Color(0.55f, 0.55f, 0.62f, 1f);
     static readonly Color CalendarBtn = new Color(0.22f, 0.62f, 0.38f, 1f);
+    static readonly Color StartSessionBtn = new Color(0.2f, 0.78f, 0.36f, 1f);
+
+    // Larger Level-popup card so text/buttons stay readable inside the yellow border.
+    const float CardW = 92f;
+    const float CardH = 78f;
+    const float ContentW = 74f;
+    const float RowH = 8.0f;
+    const float RowLabelW = 48f;
+    const float StartBtnW = 20f;
+    const float StartBtnX = 24f;
+
+    [Serializable]
+    class ModuleRow
+    {
+        public string moduleId;
+        public GameObject go;
+        public TMP_Text label;
+        public Button playButton;
+        public GameObject playGo;
+    }
 
     public static TodayScheduleNotifUI Instance { get; private set; }
 
     GameObject panelRoot;
     TMP_Text titleText;
     TMP_Text subtitleText;
-    TMP_Text bodyText;
     TMP_Text summaryText;
+    Transform rowsRoot;
     Button closeButton;
     Button snoozeButton;
     Button calendarButton;
+    readonly List<ModuleRow> moduleRows = new List<ModuleRow>();
     string boundProfileId;
     string lastSeenProfileId;
     bool wired;
+    Sprite cachedCardSprite;
+    TMP_FontAsset cachedFont;
+    Material cachedFontMat;
 
     public static TodayScheduleNotifUI EnsureInScene()
     {
@@ -85,24 +109,18 @@ public class TodayScheduleNotifUI : MonoBehaviour
         TryShowForCurrentProfile();
     }
 
-    /// <summary>
-    /// Show when the active profile changes (or first resolve on Menu boot).
-    /// Skips if snoozed today or closed earlier this app session.
-    /// </summary>
     public void TryShowForCurrentProfile()
     {
         EnsureBuilt();
 
-        UserProfile profile = ProfileManager.Instance != null ? ProfileManager.Instance.CurrentProfile : null;
-        string profileId = profile != null ? profile.id : null;
-        if (string.IsNullOrEmpty(profileId))
+        if (!TryGetLoggedInPlayer(out UserProfile profile))
         {
             HideImmediate();
             lastSeenProfileId = null;
             return;
         }
 
-        // Only react when the selected profile identity changes (avoids Firebase refresh spam).
+        string profileId = profile.id;
         if (string.Equals(lastSeenProfileId, profileId, StringComparison.Ordinal))
             return;
 
@@ -118,18 +136,51 @@ public class TodayScheduleNotifUI : MonoBehaviour
         Show(profile, today);
     }
 
-    /// <summary>Menu boot: show if ProfilesChanged has not already handled this profile.</summary>
     public void TryShowOnMenuBoot()
     {
+        if (!TryGetLoggedInPlayer(out _))
+        {
+            HideImmediate();
+            lastSeenProfileId = null;
+            return;
+        }
+
         if (!string.IsNullOrEmpty(lastSeenProfileId))
             return;
         TryShowForCurrentProfile();
     }
 
+    /// <summary>Fresh install / no selected player → never show schedule notif.</summary>
+    static bool TryGetLoggedInPlayer(out UserProfile profile)
+    {
+        profile = null;
+        if (ProfileManager.Instance == null)
+            return false;
+        if (ProfileManager.Instance.Profiles == null || ProfileManager.Instance.Profiles.Count == 0)
+            return false;
+
+        profile = ProfileManager.Instance.CurrentProfile;
+        if (profile == null)
+            return false;
+        if (string.IsNullOrEmpty(profile.id))
+            return false;
+        if (string.IsNullOrWhiteSpace(profile.name))
+            return false;
+        return true;
+    }
+
     public void Show(UserProfile profile, string today)
     {
-        if (profile == null)
+        if (profile == null ||
+            string.IsNullOrEmpty(profile.id) ||
+            string.IsNullOrWhiteSpace(profile.name) ||
+            ProfileManager.Instance == null ||
+            ProfileManager.Instance.Profiles == null ||
+            ProfileManager.Instance.Profiles.Count == 0)
+        {
+            HideImmediate();
             return;
+        }
 
         EnsureBuilt();
         ClinicScheduleService.EnsureSchedule(profile.id);
@@ -137,10 +188,14 @@ public class TodayScheduleNotifUI : MonoBehaviour
         boundProfileId = profile.id;
         lastSeenProfileId = profile.id;
 
-        titleText.text = "Today's schedule";
-        subtitleText.text = BuildSubtitle(profile.name, today);
-        bodyText.text = BuildBody(profile.id, today, out int pendingSessions, out int restCount, out bool anyPlan);
-        summaryText.text = BuildSummary(pendingSessions, restCount, anyPlan);
+        if (titleText != null)
+            titleText.text = "Today's schedule";
+        if (subtitleText != null)
+            subtitleText.text = BuildSubtitle(profile.name, today);
+
+        RefreshModuleRows(profile.id, today, out int pendingSessions, out int restCount, out bool anyPlan);
+        if (summaryText != null)
+            summaryText.text = BuildSummary(pendingSessions, restCount, anyPlan);
 
         if (panelRoot != null)
             panelRoot.SetActive(true);
@@ -185,6 +240,90 @@ public class TodayScheduleNotifUI : MonoBehaviour
             calendar.Open();
     }
 
+    void OnPlayModule(string moduleId)
+    {
+        if (string.IsNullOrEmpty(moduleId) || string.IsNullOrEmpty(boundProfileId))
+            return;
+
+        string today = ProgressionConfig.TodayManila();
+        if (!TryResolvePlayable(boundProfileId, moduleId, today, out int phase))
+            return;
+
+        string sceneName = SceneNameForModule(moduleId);
+        if (string.IsNullOrEmpty(sceneName))
+            return;
+
+        DismissForSession(boundProfileId);
+        HideImmediate();
+
+        ProgressionSessionContext.Set(moduleId, ProgressionConfig.ModeUnguided, phase);
+        SceneManager.LoadScene(sceneName);
+    }
+
+    void RefreshModuleRows(string profileId, string today, out int pendingSessions, out int restCount, out bool anyPlan)
+    {
+        pendingSessions = 0;
+        restCount = 0;
+        anyPlan = false;
+        EnsureModuleRows();
+
+        for (int i = 0; i < moduleRows.Count; i++)
+        {
+            ModuleRow row = moduleRows[i];
+            if (row == null || string.IsNullOrEmpty(row.moduleId))
+                continue;
+
+            ClinicDayPlan plan = ClinicScheduleService.GetModuleDayPlan(profileId, row.moduleId, today);
+            ClinicDayMark mark = ClinicScheduleService.GetModuleMark(profileId, row.moduleId, today);
+            string line = FormatModuleLine(profileId, row.moduleId, plan, mark,
+                out bool pending, out bool rest, out bool planned);
+            if (planned)
+                anyPlan = true;
+            if (pending)
+                pendingSessions++;
+            if (rest)
+                restCount++;
+
+            if (row.label != null)
+                row.label.text = line;
+
+            bool canPlay = TryResolvePlayable(profileId, row.moduleId, today, out _);
+            if (row.playGo != null)
+                row.playGo.SetActive(canPlay);
+            if (row.playButton != null)
+                row.playButton.interactable = canPlay;
+        }
+
+        if (!anyPlan && moduleRows.Count > 0 && moduleRows[0].label != null)
+            moduleRows[0].label.text = "No training scheduled yet";
+    }
+
+    static bool TryResolvePlayable(string profileId, string moduleId, string today, out int playPhase)
+    {
+        playPhase = 1;
+        if (string.IsNullOrEmpty(profileId) || string.IsNullOrEmpty(moduleId))
+            return false;
+
+        ModuleProgress module = ProgressionService.GetModule(profileId, moduleId);
+        ClinicDayPlan plan = ClinicScheduleService.GetModuleDayPlan(profileId, moduleId, today);
+
+        playPhase = plan != null && plan.phase > 0
+            ? ProgressionConfig.ClampPhase(plan.phase)
+            : ResolveModulePlayPhase(module);
+
+        bool unlocked = ProgressionService.IsPhaseUnlocked(profileId, moduleId, playPhase);
+        bool playedThisDate = ModuleFinishedOnDate(profileId, moduleId, playPhase, today);
+        bool isMissed = plan != null &&
+                        plan.missed &&
+                        plan.type == (int)ClinicDayPlanType.Session;
+
+        // Soft rest: Start still allowed today if gate says CanPlay (same as ClinicCalendarUI).
+        if (!unlocked || playedThisDate || isMissed)
+            return false;
+
+        return ProgressionService.CanPlay(profileId, moduleId, playPhase, out _, out _);
+    }
+
     static void DismissForSession(string profileId)
     {
         if (string.IsNullOrEmpty(profileId))
@@ -207,40 +346,6 @@ public class TodayScheduleNotifUI : MonoBehaviour
         if (ProgressionConfig.TryParseDay(today, out DateTime day))
             pretty = day.ToString("ddd, MMM d", CultureInfo.InvariantCulture);
         return name + " · " + pretty;
-    }
-
-    static string BuildBody(string profileId, string today, out int pendingSessions, out int restCount, out bool anyPlan)
-    {
-        pendingSessions = 0;
-        restCount = 0;
-        anyPlan = false;
-        var sb = new StringBuilder(256);
-
-        string[] modules = ProgressionConfig.AllModules;
-        for (int i = 0; i < modules.Length; i++)
-        {
-            string moduleId = modules[i];
-            ClinicDayPlan plan = ClinicScheduleService.GetModuleDayPlan(profileId, moduleId, today);
-            ClinicDayMark mark = ClinicScheduleService.GetModuleMark(profileId, moduleId, today);
-
-            string line = FormatModuleLine(profileId, moduleId, plan, mark,
-                out bool pending, out bool rest, out bool planned);
-            if (planned)
-                anyPlan = true;
-            if (pending)
-                pendingSessions++;
-            if (rest)
-                restCount++;
-
-            if (sb.Length > 0)
-                sb.Append('\n');
-            sb.Append("• ").Append(line);
-        }
-
-        if (!anyPlan)
-            return "• No training scheduled yet";
-
-        return sb.ToString();
     }
 
     static string FormatModuleLine(
@@ -295,10 +400,10 @@ public class TodayScheduleNotifUI : MonoBehaviour
             return "Open Calendar when you are ready to start.";
         if (pendingSessions > 0)
             return pendingSessions == 1
-                ? "You have 1 session left today."
-                : "You have " + pendingSessions + " sessions left today.";
+                ? "You have 1 session left today. Tap Start Session to begin."
+                : "You have " + pendingSessions + " sessions left today. Tap Start Session to begin.";
         if (restCount > 0)
-            return "Rest day across modules — light practice still allowed if unlocked.";
+            return "Rest day across modules — Start Session appears if practice is still allowed.";
         return "All planned sessions for today are done.";
     }
 
@@ -311,12 +416,73 @@ public class TodayScheduleNotifUI : MonoBehaviour
         return moduleId;
     }
 
+    static string SceneNameForModule(string moduleId)
+    {
+        if (moduleId == ProgressionConfig.ReactionLight) return "Reaction Light";
+        if (moduleId == ProgressionConfig.BallDrop) return "Ball Drop";
+        if (moduleId == ProgressionConfig.ObjectPlacement) return "Color Sort";
+        if (moduleId == ProgressionConfig.PenTrace) return "Pen Control Tracing";
+        return null;
+    }
+
+    static int ResolveModulePlayPhase(ModuleProgress module)
+    {
+        if (module == null)
+            return 1;
+
+        int unlocked = Math.Max(1, module.unlockedThroughPhase);
+        int phase = ProgressionConfig.ClampPhase(module.currentPhase);
+        if (phase < 1)
+            phase = 1;
+        if (phase > unlocked)
+            phase = unlocked;
+
+        if (module.phaseWeeks != null)
+        {
+            for (int i = 0; i < module.phaseWeeks.Count; i++)
+            {
+                PhaseWeekProgress week = module.phaseWeeks[i];
+                if (week == null || week.phase != phase)
+                    continue;
+                if (week.weekPassed && phase < unlocked)
+                    phase = ProgressionConfig.ClampPhase(phase + 1);
+                break;
+            }
+        }
+
+        return ProgressionConfig.ClampPhase(phase);
+    }
+
+    static bool ModuleFinishedOnDate(string profileId, string moduleId, int phase, string date)
+    {
+        ModuleProgress module = ProgressionService.GetModule(profileId, moduleId);
+        if (module == null || module.phaseWeeks == null || string.IsNullOrEmpty(date))
+            return false;
+
+        phase = ProgressionConfig.ClampPhase(phase);
+        for (int i = 0; i < module.phaseWeeks.Count; i++)
+        {
+            PhaseWeekProgress week = module.phaseWeeks[i];
+            if (week == null || week.phase != phase || week.playDates == null)
+                continue;
+            for (int d = 0; d < week.playDates.Count; d++)
+            {
+                if (string.Equals(week.playDates[d], date, StringComparison.Ordinal))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
     void EnsureBuilt()
     {
         if (transform.Find("Panel") == null)
             BuildHierarchy();
 
         CacheRefs();
+        EnsureModuleRows();
+        ApplyCardLayout();
         if (!wired)
         {
             WireButtons();
@@ -388,7 +554,6 @@ public class TodayScheduleNotifUI : MonoBehaviour
         }
     }
 
-    /// <summary>Rebuild Panel/Card hierarchy (safe to call from editor builder).</summary>
     public void BuildHierarchy()
     {
         Transform existing = transform.Find("Panel");
@@ -401,7 +566,8 @@ public class TodayScheduleNotifUI : MonoBehaviour
         }
 
         wired = false;
-        TryCopyConfirmStyle(out Sprite cardSprite, out TMP_FontAsset font, out Material fontMat);
+        moduleRows.Clear();
+        TryCopyConfirmStyle(out cachedCardSprite, out cachedFont, out cachedFontMat);
 
         panelRoot = new GameObject("Panel", typeof(RectTransform));
         panelRoot.transform.SetParent(transform, false);
@@ -411,42 +577,274 @@ public class TodayScheduleNotifUI : MonoBehaviour
         StretchFull(shade.rectTransform);
         shade.raycastTarget = true;
 
-        Image card = CreateImage("Card", panelRoot.transform, new Color(0.93f, 0.96f, 1f, 1f), cardSprite);
+        Image card = CreateImage("Card", panelRoot.transform, new Color(0.93f, 0.96f, 1f, 1f), cachedCardSprite);
         RectTransform cardRt = card.rectTransform;
         cardRt.anchorMin = new Vector2(0.5f, 0.5f);
         cardRt.anchorMax = new Vector2(0.5f, 0.5f);
         cardRt.pivot = new Vector2(0.5f, 0.5f);
-        cardRt.sizeDelta = new Vector2(56f, 42f);
+        cardRt.sizeDelta = new Vector2(CardW, CardH);
         cardRt.anchoredPosition = Vector2.zero;
 
-        titleText = CreateText("Title", cardRt, "Today's schedule", 3.0f, TitleInk, font, fontMat, FontStyles.Bold);
-        SetRect(titleText.rectTransform, 0f, 16.5f, 50f, 5f);
+        titleText = CreateText("Title", cardRt, "Today's schedule", 3.6f, TitleInk, cachedFont, cachedFontMat, FontStyles.Bold);
+        subtitleText = CreateText("Subtitle", cardRt, "Player · Today", 2.5f, BodyInk, cachedFont, cachedFontMat, FontStyles.Normal);
 
-        subtitleText = CreateText("Subtitle", cardRt, "Player · Today", 2.2f, BodyInk, font, fontMat, FontStyles.Normal);
-        SetRect(subtitleText.rectTransform, 0f, 12.5f, 50f, 4f);
+        GameObject rowsGo = new GameObject("Rows", typeof(RectTransform));
+        rowsGo.transform.SetParent(cardRt, false);
+        rowsRoot = rowsGo.transform;
 
-        bodyText = CreateText("Body", cardRt, "• …", 2.15f, BodyInk, font, fontMat, FontStyles.Normal);
-        SetRect(bodyText.rectTransform, 0f, 1.5f, 50f, 18f);
-        bodyText.alignment = TextAlignmentOptions.TopLeft;
-        bodyText.textWrappingMode = TextWrappingModes.Normal;
+        summaryText = CreateText("Summary", cardRt, "", 2.2f, TitleInk, cachedFont, cachedFontMat, FontStyles.Italic);
 
-        summaryText = CreateText("Summary", cardRt, "", 2.0f, TitleInk, font, fontMat, FontStyles.Italic);
-        SetRect(summaryText.rectTransform, 0f, -9.5f, 50f, 4.5f);
+        closeButton = CreateButton("Close", cardRt, "Close", CloseBtn, cachedCardSprite, cachedFont, cachedFontMat);
+        snoozeButton = CreateButton("Snooze", cardRt, "Snooze", SnoozeBtn, cachedCardSprite, cachedFont, cachedFontMat);
+        calendarButton = CreateButton("Calendar", cardRt, "Calendar", CalendarBtn, cachedCardSprite, cachedFont, cachedFontMat);
 
-        closeButton = CreateButton("Close", cardRt, "Close", CloseBtn, cardSprite, font, fontMat);
-        SetRect((RectTransform)closeButton.transform, -16f, -15.5f, 15f, 6.5f);
-
-        snoozeButton = CreateButton("Snooze", cardRt, "Snooze", SnoozeBtn, cardSprite, font, fontMat);
-        SetRect((RectTransform)snoozeButton.transform, 0f, -15.5f, 15f, 6.5f);
-
-        calendarButton = CreateButton("Calendar", cardRt, "Calendar", CalendarBtn, cardSprite, font, fontMat);
-        SetRect((RectTransform)calendarButton.transform, 16f, -15.5f, 15f, 6.5f);
-
-        // Keep Panel visible in Hierarchy/Scene view for design edits; runtime Awake hides it.
+        BuildModuleRowObjects();
+        ApplyCardLayout();
         panelRoot.SetActive(true);
         CacheRefs();
         WireButtons();
         wired = true;
+    }
+
+    /// <summary>Reposition card contents inside the Level-popup border (also fixes crowded baked hierarchies).</summary>
+    void ApplyCardLayout()
+    {
+        Transform card = transform.Find("Panel/Card");
+        if (card == null)
+            return;
+
+        RectTransform cardRt = card as RectTransform;
+        if (cardRt != null)
+            cardRt.sizeDelta = new Vector2(CardW, CardH);
+
+        if (titleText != null)
+        {
+            SetRect(titleText.rectTransform, 0f, 30f, ContentW, 6f);
+            titleText.fontSize = 3.6f;
+        }
+
+        if (subtitleText != null)
+        {
+            SetRect(subtitleText.rectTransform, 0f, 24f, ContentW, 4.5f);
+            subtitleText.fontSize = 2.5f;
+        }
+
+        if (rowsRoot == null)
+            rowsRoot = card.Find("Rows");
+        if (rowsRoot != null)
+            SetRect((RectTransform)rowsRoot, 0f, 3f, ContentW, RowH * 4f + 2f);
+
+        if (summaryText != null)
+        {
+            SetRect(summaryText.rectTransform, 0f, -19f, ContentW, 5.5f);
+            summaryText.fontSize = 2.2f;
+            summaryText.textWrappingMode = TextWrappingModes.Normal;
+            summaryText.alignment = TextAlignmentOptions.Center;
+        }
+
+        if (closeButton != null)
+            SetRect((RectTransform)closeButton.transform, -22f, -28.5f, 18f, 7.5f);
+        if (snoozeButton != null)
+            SetRect((RectTransform)snoozeButton.transform, 0f, -28.5f, 18f, 7.5f);
+        if (calendarButton != null)
+            SetRect((RectTransform)calendarButton.transform, 22f, -28.5f, 18f, 7.5f);
+
+        ApplyRowLayout();
+    }
+
+    void ApplyRowLayout()
+    {
+        if (moduleRows.Count == 0)
+            return;
+
+        float top = (moduleRows.Count - 1) * 0.5f * RowH;
+        for (int i = 0; i < moduleRows.Count; i++)
+        {
+            ModuleRow row = moduleRows[i];
+            if (row == null || row.go == null)
+                continue;
+
+            float y = top - i * RowH;
+            SetRect((RectTransform)row.go.transform, 0f, y, ContentW, RowH - 0.6f);
+
+            if (row.label != null)
+            {
+                SetRect(row.label.rectTransform, -StartBtnW * 0.55f, 0f, RowLabelW, RowH - 1f);
+                row.label.alignment = TextAlignmentOptions.MidlineLeft;
+                row.label.fontSize = 2.3f;
+                row.label.textWrappingMode = TextWrappingModes.NoWrap;
+                row.label.overflowMode = TextOverflowModes.Ellipsis;
+                row.label.margin = new Vector4(0.5f, 0f, 0.5f, 0f);
+            }
+
+            if (row.playButton != null)
+            {
+                row.playButton.gameObject.name = "StartSession";
+                SetRect((RectTransform)row.playButton.transform, StartBtnX, 0f, StartBtnW, 5.6f);
+                TMP_Text startLabel = row.playButton.GetComponentInChildren<TMP_Text>(true);
+                if (startLabel != null)
+                {
+                    startLabel.text = "Start Session";
+                    startLabel.fontSize = 1.7f;
+                    startLabel.enableAutoSizing = true;
+                    startLabel.fontSizeMin = 1.2f;
+                    startLabel.fontSizeMax = 1.85f;
+                }
+            }
+        }
+    }
+
+    void EnsureModuleRows()
+    {
+        Transform card = transform.Find("Panel/Card");
+        if (card == null)
+            return;
+
+        // Hide legacy Body text if present from earlier bake.
+        Transform body = card.Find("Body");
+        if (body != null)
+            body.gameObject.SetActive(false);
+
+        if (rowsRoot == null)
+        {
+            Transform existingRows = card.Find("Rows");
+            if (existingRows != null)
+                rowsRoot = existingRows;
+            else
+            {
+                GameObject rowsGo = new GameObject("Rows", typeof(RectTransform));
+                rowsGo.transform.SetParent(card, false);
+                rowsRoot = rowsGo.transform;
+            }
+        }
+
+        if (cachedFont == null)
+            TryCopyConfirmStyle(out cachedCardSprite, out cachedFont, out cachedFontMat);
+
+        if (moduleRows.Count != ProgressionConfig.AllModules.Length)
+        {
+            if (rowsRoot.childCount == 0)
+                BuildModuleRowObjects();
+            else
+                CacheModuleRowsFromHierarchy();
+        }
+
+        ApplyRowLayout();
+    }
+
+    void BuildModuleRowObjects()
+    {
+        moduleRows.Clear();
+        if (rowsRoot == null)
+            return;
+
+        for (int i = rowsRoot.childCount - 1; i >= 0; i--)
+        {
+            Transform child = rowsRoot.GetChild(i);
+            if (Application.isPlaying)
+                Destroy(child.gameObject);
+            else
+                DestroyImmediate(child.gameObject);
+        }
+
+        string[] modules = ProgressionConfig.AllModules;
+        for (int i = 0; i < modules.Length; i++)
+        {
+            string moduleId = modules[i];
+
+            GameObject rowGo = new GameObject("Row_" + moduleId, typeof(RectTransform));
+            rowGo.transform.SetParent(rowsRoot, false);
+
+            TMP_Text label = CreateText("Label", rowGo.transform, ModuleDisplayName(moduleId), 2.3f, BodyInk,
+                cachedFont, cachedFontMat, FontStyles.Normal);
+            label.alignment = TextAlignmentOptions.MidlineLeft;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.overflowMode = TextOverflowModes.Ellipsis;
+
+            Button play = CreateButton("StartSession", rowGo.transform, "Start Session", StartSessionBtn,
+                cachedCardSprite, cachedFont, cachedFontMat);
+            TMP_Text startLabel = play.GetComponentInChildren<TMP_Text>(true);
+            if (startLabel != null)
+            {
+                startLabel.fontSize = 1.7f;
+                startLabel.enableAutoSizing = true;
+                startLabel.fontSizeMin = 1.2f;
+                startLabel.fontSizeMax = 1.85f;
+            }
+
+            string capturedId = moduleId;
+            play.onClick.RemoveAllListeners();
+            play.onClick.AddListener(() => OnPlayModule(capturedId));
+            play.gameObject.SetActive(false);
+
+            moduleRows.Add(new ModuleRow
+            {
+                moduleId = moduleId,
+                go = rowGo,
+                label = label,
+                playButton = play,
+                playGo = play.gameObject
+            });
+        }
+
+        ApplyRowLayout();
+    }
+
+    void CacheModuleRowsFromHierarchy()
+    {
+        moduleRows.Clear();
+        if (rowsRoot == null)
+            return;
+
+        string[] modules = ProgressionConfig.AllModules;
+        for (int i = 0; i < modules.Length; i++)
+        {
+            string moduleId = modules[i];
+            Transform rowT = rowsRoot.Find("Row_" + moduleId);
+            if (rowT == null && i < rowsRoot.childCount)
+                rowT = rowsRoot.GetChild(i);
+            if (rowT == null)
+                continue;
+
+            Transform startT = rowT.Find("StartSession");
+            if (startT == null)
+                startT = rowT.Find("Play");
+            Button play = startT != null
+                ? startT.GetComponent<Button>()
+                : rowT.GetComponentInChildren<Button>(true);
+            TMP_Text label = rowT.Find("Label") != null
+                ? rowT.Find("Label").GetComponent<TMP_Text>()
+                : null;
+            if (label == null)
+            {
+                TMP_Text[] texts = rowT.GetComponentsInChildren<TMP_Text>(true);
+                for (int t = 0; t < texts.Length; t++)
+                {
+                    if (play != null && texts[t].transform.IsChildOf(play.transform))
+                        continue;
+                    label = texts[t];
+                    break;
+                }
+            }
+
+            string capturedId = moduleId;
+            if (play != null)
+            {
+                play.onClick.RemoveAllListeners();
+                play.onClick.AddListener(() => OnPlayModule(capturedId));
+            }
+
+            moduleRows.Add(new ModuleRow
+            {
+                moduleId = moduleId,
+                go = rowT.gameObject,
+                label = label,
+                playButton = play,
+                playGo = play != null ? play.gameObject : null
+            });
+        }
+
+        ApplyRowLayout();
     }
 
     void CacheRefs()
@@ -462,8 +860,6 @@ public class TodayScheduleNotifUI : MonoBehaviour
             titleText = transform.Find("Panel/Card/Title")?.GetComponent<TMP_Text>();
         if (subtitleText == null)
             subtitleText = transform.Find("Panel/Card/Subtitle")?.GetComponent<TMP_Text>();
-        if (bodyText == null)
-            bodyText = transform.Find("Panel/Card/Body")?.GetComponent<TMP_Text>();
         if (summaryText == null)
             summaryText = transform.Find("Panel/Card/Summary")?.GetComponent<TMP_Text>();
         if (closeButton == null)
@@ -472,6 +868,8 @@ public class TodayScheduleNotifUI : MonoBehaviour
             snoozeButton = transform.Find("Panel/Card/Snooze")?.GetComponent<Button>();
         if (calendarButton == null)
             calendarButton = transform.Find("Panel/Card/Calendar")?.GetComponent<Button>();
+        if (rowsRoot == null)
+            rowsRoot = transform.Find("Panel/Card/Rows");
     }
 
     void WireButtons()
@@ -611,7 +1009,7 @@ public class TodayScheduleNotifUI : MonoBehaviour
         Button button = bg.gameObject.AddComponent<Button>();
         button.targetGraphic = bg;
 
-        TMP_Text text = CreateText("Label", bg.transform, label, 2.2f, Color.white, font, fontMat, FontStyles.Bold);
+        TMP_Text text = CreateText("Label", bg.transform, label, 2.4f, Color.white, font, fontMat, FontStyles.Bold);
         StretchFull(text.rectTransform);
         text.alignment = TextAlignmentOptions.Center;
         return button;

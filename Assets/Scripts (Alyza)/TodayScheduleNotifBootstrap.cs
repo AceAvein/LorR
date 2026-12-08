@@ -47,7 +47,11 @@ public static class TodayScheduleNotifBootstrap
         float until = Time.realtimeSinceStartup + 1.25f;
         while (Time.realtimeSinceStartup < until)
         {
-            if (ProfileManager.Instance != null && ProfileManager.Instance.CurrentProfile != null)
+            if (ProfileManager.Instance != null &&
+                ProfileManager.Instance.Profiles != null &&
+                ProfileManager.Instance.Profiles.Count > 0 &&
+                ProfileManager.Instance.CurrentProfile != null &&
+                !string.IsNullOrEmpty(ProfileManager.Instance.CurrentProfile.id))
                 break;
             yield return null;
         }
@@ -55,6 +59,7 @@ public static class TodayScheduleNotifBootstrap
         if (ui == null)
             yield break;
 
+        // Fresh install / no selected player → keep hidden.
         ui.TryShowOnMenuBoot();
     }
 }
