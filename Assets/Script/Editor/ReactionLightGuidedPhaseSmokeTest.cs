@@ -43,7 +43,7 @@ public static class ReactionLightGuidedPhaseSmokeTest
                 "GuidedLesson exists");
             string modeSelect = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "..",
                 "Assets", "Scripts (Alyza)", "ModeSelectUI.cs")));
-            Check(log, ref fails, modeSelect.Contains("IsReactionLight"), "ModeSelect same-scene Reaction Light Guided");
+            Check(log, ref fails, modeSelect.Contains("GuidedSceneFromPending"), "ModeSelect loads Guided Reaction Light scene");
         }
         finally
         {

@@ -123,10 +123,13 @@ public class ResultsNav : MonoBehaviour
             moduleId = ProgressionSessionContext.ModuleIdFromPendingScene(SceneManager.GetActiveScene().name);
 
         ProgressionSessionContext.Set(moduleId, ProgressionConfig.ModeUnguided, phase);
-        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        string sceneName = ModuleScenes.SimulationSceneName(moduleId);
+        if (string.IsNullOrEmpty(sceneName))
+            sceneName = SceneManager.GetActiveScene().name;
+        SceneManager.LoadScene(sceneName);
     }
 
-    /// <summary>Reload current Simulation still in Guided, same phase.</summary>
+    /// <summary>Reload Guided scene, same phase.</summary>
     public void RetryGuided()
     {
         Time.timeScale = 1f;
@@ -136,7 +139,10 @@ public class ResultsNav : MonoBehaviour
             moduleId = ProgressionSessionContext.ModuleIdFromPendingScene(SceneManager.GetActiveScene().name);
 
         ProgressionSessionContext.Set(moduleId, ProgressionConfig.ModeGuided, phase);
-        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        string sceneName = ModuleScenes.GuidedSceneName(moduleId);
+        if (string.IsNullOrEmpty(sceneName))
+            sceneName = SceneManager.GetActiveScene().name;
+        SceneManager.LoadScene(sceneName);
     }
 
     public void TryAgain()

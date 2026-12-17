@@ -118,15 +118,11 @@ public class ClinicCalendarUI : MonoBehaviour
 
     public void Open()
     {
-        string profileId = ProgressionService.CurrentProfileId();
-        if (!string.IsNullOrEmpty(profileId))
-            ClinicScheduleService.EnsureSchedule(profileId);
+        // Block until preload finished (overlay already covers Menu during sync).
+        if (!ClinicDataPreload.Ready)
+            return;
 
-        DateTime manila = ProgressionConfig.NowManila();
-        viewYear = manila.Year;
-        viewMonth = manila.Month;
-        CacheRefs();
-
+        // Show panel first so the tap feels instant; fill from memory cache.
         if (mainMenu == null)
         {
             Transform buttons = FindNamedTransform("MainMenu_Buttons");
@@ -137,15 +133,25 @@ public class ClinicCalendarUI : MonoBehaviour
         if (mainMenu != null)
             mainMenu.SetActive(false);
 
+        gameObject.SetActive(true);
+        MenuDesktopClickSupport.Apply();
+
+        string profileId = ProgressionService.CurrentProfileId();
+        DateTime manila = ProgressionConfig.NowManila();
+        viewYear = manila.Year;
+        viewMonth = manila.Month;
+        CacheRefs();
         EnsureModuleRows();
         if (detailText != null)
             detailText.text = "Tap a day for schedule.";
         HideModuleRows();
 
+        // Paint only — preload already warmed RAM.
+        if (!string.IsNullOrEmpty(profileId))
+            ClinicScheduleService.EnsurePlayDateCaches(profileId);
+
         Refresh();
-        gameObject.SetActive(true);
         ShowDetail(ProgressionConfig.TodayManila());
-        MenuDesktopClickSupport.Apply();
     }
 
     public void Close()
@@ -197,9 +203,9 @@ public class ClinicCalendarUI : MonoBehaviour
             CacheRefs();
 
         string profileId = ProgressionService.CurrentProfileId();
-        HashSet<string> playDates = string.IsNullOrEmpty(profileId)
-            ? new HashSet<string>()
-            : ClinicScheduleService.CollectAllPlayDates(profileId);
+        Dictionary<string, ClinicDayMark> monthMarks = string.IsNullOrEmpty(profileId)
+            ? null
+            : ClinicScheduleService.GetOrBuildMonthMarks(profileId, viewYear, viewMonth);
 
         DateTime first = new DateTime(viewYear, viewMonth, 1);
         int startOffset = ((int)first.DayOfWeek + 6) % 7; // Monday-first
@@ -237,9 +243,9 @@ public class ClinicCalendarUI : MonoBehaviour
             if (cell.bg != null)
                 cell.bg.color = date == today ? CellBg * 1.15f : CellBg;
 
-            ClinicDayMark mark = string.IsNullOrEmpty(profileId)
-                ? ClinicDayMark.None
-                : ClinicScheduleService.GetMark(profileId, date, playDates);
+            ClinicDayMark mark = ClinicDayMark.None;
+            if (monthMarks != null)
+                monthMarks.TryGetValue(date, out mark);
 
             if (cell.mark != null)
                 cell.mark.color = ColorForMark(mark);

@@ -44,15 +44,7 @@ public class GuidedPenTraceLesson : MonoBehaviour
 
     static void TryCreate(Scene scene)
     {
-        if (!scene.IsValid() || scene.name != "Guided Pen Control Tracing")
-            return;
-
-        if (FindAnyObjectByType<GuidedPenTraceLesson>() != null)
-            return;
-
-        GameObject host = new GameObject("GuidedLesson");
-        SceneManager.MoveGameObjectToScene(host, scene);
-        host.AddComponent<GuidedPenTraceLesson>();
+        // Scene Guided now uses the Simulation copy + PenTraceGuidedLesson. Legacy lesson stays off.
     }
 
     void Awake()

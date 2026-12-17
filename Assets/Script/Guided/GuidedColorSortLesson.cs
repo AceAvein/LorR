@@ -77,15 +77,7 @@ public class GuidedColorSortLesson : MonoBehaviour, IColorSortHost
 
     static void TryCreate(Scene scene)
     {
-        if (!scene.IsValid() || scene.name != "Guided Color Sort")
-            return;
-
-        if (FindAnyObjectByType<GuidedColorSortLesson>() != null)
-            return;
-
-        GameObject host = new GameObject("GuidedLesson");
-        SceneManager.MoveGameObjectToScene(host, scene);
-        host.AddComponent<GuidedColorSortLesson>();
+        // Scene Guided now uses the Simulation copy + ObjectPlacementGuidedLesson. Legacy lesson stays off.
     }
 
     void Awake()

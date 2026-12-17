@@ -21,6 +21,13 @@ public static class FirebaseProfileSync
     static bool pullInFlight;
     static bool permissionDeniedLogged;
     static HashSet<string> lastQueryIds = new HashSet<string>(StringComparer.Ordinal);
+    /// <summary>profileId → last cloud updatedAt stamp we already pulled progress for.</summary>
+    static readonly Dictionary<string, string> progressPulledStamp =
+        new Dictionary<string, string>(StringComparer.Ordinal);
+    static readonly HashSet<string> progressPullInFlight = new HashSet<string>(StringComparer.Ordinal);
+    static readonly Queue<string> progressPullQueue = new Queue<string>();
+    static readonly HashSet<string> progressQueued = new HashSet<string>(StringComparer.Ordinal);
+    static bool progressQueueRunning;
 
     /// <summary>True after the first successful cloud users pull for this device.</summary>
     public static bool InitialCloudPullComplete { get; private set; }
@@ -41,7 +48,8 @@ public static class FirebaseProfileSync
         }
     }
 
-    static Query DeviceUsersQuery
+    /// <summary>All clinic users (shared across every headset). Not filtered by deviceId.</summary>
+    static Query AllUsersQuery
     {
         get
         {
@@ -49,14 +57,13 @@ public static class FirebaseProfileSync
             if (db == null || string.IsNullOrEmpty(FirebaseBootstrap.DeviceId))
                 return null;
 
-            return db.Collection(UsersCollection)
-                .WhereEqualTo("deviceId", FirebaseBootstrap.DeviceId);
+            return db.Collection(UsersCollection);
         }
     }
 
     public static void StartSyncFromCloud()
     {
-        if (!CanWrite() || DeviceUsersQuery == null)
+        if (!CanWrite() || AllUsersQuery == null)
         {
             Debug.LogWarning("[Firebase] StartSyncFromCloud skipped (not ready). Continuing with local profiles.");
             MarkInitialCloudPullComplete(0);
@@ -68,7 +75,7 @@ public static class FirebaseProfileSync
         InitialCloudPullComplete = false;
         lastQueryIds = new HashSet<string>(StringComparer.Ordinal);
 
-        Query query = DeviceUsersQuery;
+        Query query = AllUsersQuery;
 
         try
         {
@@ -86,7 +93,7 @@ public static class FirebaseProfileSync
         PullOnceFromServer();
         FirebaseBootstrap.StartProfilePoll();
 
-        Debug.Log("[Firebase] Listening + polling users for deviceId=" + FirebaseBootstrap.DeviceId);
+        Debug.Log("[Firebase] Listening + polling ALL users (shared clinic DB). authUid=" + FirebaseBootstrap.DeviceId);
     }
 
     public static void StopSync()
@@ -134,7 +141,7 @@ public static class FirebaseProfileSync
         if (!CanWrite() || pullInFlight)
             return;
 
-        Query query = DeviceUsersQuery;
+        Query query = AllUsersQuery;
         if (query == null)
             return;
 
@@ -210,6 +217,11 @@ public static class FirebaseProfileSync
             }
 
             RememberKnownRemoteId(remote.id);
+
+            // Hydrate progress only when missing/stale — never on every 1.5s poll (Quest lag).
+            string stamp = GetUpdatedAtStamp(doc);
+            if (NeedsProgressPull(remote.id, stamp))
+                EnqueueProgressPull(remote.id, stamp, prioritize: IsCurrentProfile(remote.id));
         }
 
         if (!initialSnapshotHandled)
@@ -223,7 +235,7 @@ public static class FirebaseProfileSync
         }
         else
         {
-            // Docs that left this device query were deleted or deviceId changed in Console.
+            // Docs removed from the shared users collection were deleted in Console.
             foreach (string previousId in lastQueryIds)
             {
                 if (remoteIds.Contains(previousId))
@@ -347,7 +359,6 @@ public static class FirebaseProfileSync
         bool notifyEmail = profile.notifyEmail && !string.IsNullOrEmpty(email);
         var data = new Dictionary<string, object>
         {
-            { "deviceId", FirebaseBootstrap.DeviceId },
             { "displayName", profile.name ?? string.Empty },
             { "nonDominantIsLeft", profile.nonDominantIsLeft },
             { "avatarIndex", profile.avatarIndex },
@@ -355,11 +366,16 @@ public static class FirebaseProfileSync
             { "email", email },
             { "notifyEmail", notifyEmail },
             { "timezone", "Asia/Manila" },
+            { "lastDeviceId", FirebaseBootstrap.DeviceId ?? string.Empty },
             { "updatedAt", FieldValue.ServerTimestamp }
         };
 
+        // Keep original creator deviceId; do not overwrite when another headset updates the shared user.
         if (isNew)
+        {
+            data["deviceId"] = FirebaseBootstrap.DeviceId ?? string.Empty;
             data["createdAt"] = FieldValue.ServerTimestamp;
+        }
 
         string profileId = profile.id;
         db.Collection(UsersCollection).Document(profileId)
@@ -914,6 +930,440 @@ public static class FirebaseProfileSync
             metrics,
             out _,
             out _);
+    }
+
+    static bool IsCurrentProfile(string profileId)
+    {
+        if (string.IsNullOrEmpty(profileId) || ProfileManager.Instance == null)
+            return false;
+        UserProfile cur = ProfileManager.Instance.CurrentProfile;
+        return cur != null && string.Equals(cur.id, profileId, StringComparison.Ordinal);
+    }
+
+    static string GetUpdatedAtStamp(DocumentSnapshot doc)
+    {
+        if (doc == null || !doc.ContainsField("updatedAt"))
+            return string.Empty;
+
+        try
+        {
+            Timestamp ts = doc.GetValue<Timestamp>("updatedAt");
+            return ts.ToDateTime().Ticks.ToString();
+        }
+        catch
+        {
+            try
+            {
+                object raw = doc.GetValue<object>("updatedAt");
+                return raw != null ? raw.ToString() : string.Empty;
+            }
+            catch
+            {
+                return string.Empty;
+            }
+        }
+    }
+
+    static bool NeedsProgressPull(string profileId, string stamp)
+    {
+        if (string.IsNullOrEmpty(profileId))
+            return false;
+        if (progressPullInFlight.Contains(profileId) || progressQueued.Contains(profileId))
+            return false;
+        if (!progressPulledStamp.TryGetValue(profileId, out string prev))
+            return true;
+        // Empty stamp: pull once, then skip until we see a real stamp change.
+        if (string.IsNullOrEmpty(stamp))
+            return false;
+        return !string.Equals(prev, stamp, StringComparison.Ordinal);
+    }
+
+    static void EnqueueProgressPull(string profileId, string stamp, bool prioritize)
+    {
+        if (string.IsNullOrEmpty(profileId))
+            return;
+
+        // Reserve stamp early so poll snapshots don't re-queue the same user.
+        progressPulledStamp[profileId] = string.IsNullOrEmpty(stamp) ? "queued" : stamp;
+
+        if (prioritize)
+        {
+            // Current profile: pull immediately (still deduped by in-flight set).
+            PullCloudProgressAndSchedule(profileId);
+            return;
+        }
+
+        if (progressQueued.Add(profileId))
+            progressPullQueue.Enqueue(profileId);
+
+        if (!progressQueueRunning && FirebaseBootstrap.Instance != null)
+            FirebaseBootstrap.Instance.StartCoroutine(DrainProgressPullQueue());
+        else if (!progressQueueRunning)
+            PullCloudProgressAndSchedule(profileId);
+    }
+
+    static System.Collections.IEnumerator DrainProgressPullQueue()
+    {
+        progressQueueRunning = true;
+        while (progressPullQueue.Count > 0)
+        {
+            string id = progressPullQueue.Dequeue();
+            progressQueued.Remove(id);
+            PullCloudProgressAndSchedule(id);
+            // Spread main-thread Firebase callbacks across frames on Quest.
+            yield return new WaitForSecondsRealtime(0.35f);
+        }
+
+        progressQueueRunning = false;
+    }
+
+    /// <summary>
+    /// Force a progress refresh for one profile (e.g. on select). Ignores stamp cache.
+    /// </summary>
+    public static void RefreshProgressForProfile(string profileId)
+    {
+        if (string.IsNullOrEmpty(profileId))
+            return;
+        progressPulledStamp.Remove(profileId);
+        progressPullInFlight.Remove(profileId);
+        PullCloudProgressAndSchedule(profileId);
+    }
+
+    /// <summary>
+    /// Download modules + session history + clinic schedule for one user into local PlayerPrefs.
+    /// Shared clinic: Quest/Editor both see the same progress.
+    /// </summary>
+    public static void PullCloudProgressAndSchedule(string profileId)
+    {
+        if (!CanWrite() || string.IsNullOrEmpty(profileId))
+            return;
+        if (!progressPullInFlight.Add(profileId))
+            return;
+
+        var db = Db;
+        if (db == null)
+        {
+            progressPullInFlight.Remove(profileId);
+            return;
+        }
+
+        DocumentReference userRef = db.Collection(UsersCollection).Document(profileId);
+
+        userRef.Collection(ModulesCollection).GetSnapshotAsync(Source.Server)
+            .ContinueWithOnMainThread(modulesTask =>
+            {
+                if (modulesTask.IsFaulted || modulesTask.IsCanceled || modulesTask.Result == null)
+                {
+                    progressPullInFlight.Remove(profileId);
+                    if (modulesTask.IsFaulted)
+                        Debug.LogWarning("[Firebase] Progress pull failed for " + profileId + ": " + modulesTask.Exception);
+                    return;
+                }
+
+                ProfileProgressState state = ProgressionService.Load(profileId) ?? ProgressionService.SeedLocal(profileId);
+                ProgressionService.EnsureAllModules(state);
+
+                var moduleDocs = new List<DocumentSnapshot>();
+                foreach (DocumentSnapshot d in modulesTask.Result.Documents)
+                    moduleDocs.Add(d);
+
+                if (moduleDocs.Count == 0)
+                {
+                    ProgressionService.SaveLocal(state);
+                    ProgressionService.MarkCloudSeededPublic(profileId);
+                    PullClinicScheduleFromCloud(profileId);
+                    progressPullInFlight.Remove(profileId);
+                    return;
+                }
+
+                int pendingModules = moduleDocs.Count;
+                for (int i = 0; i < moduleDocs.Count; i++)
+                {
+                    DocumentSnapshot moduleDoc = moduleDocs[i];
+                    ModuleProgress module = ModuleProgressUtil.GetOrCreateModule(state, moduleDoc.Id);
+                    module.unlockedThroughPhase = Mathf.Max(1, GetInt(moduleDoc, "unlockedThroughPhase", module.unlockedThroughPhase));
+                    module.currentPhase = Mathf.Max(1, GetInt(moduleDoc, "currentPhase", module.currentPhase));
+                    module.currentWeekStart = GetString(moduleDoc, "currentWeekStart", module.currentWeekStart ?? string.Empty);
+                    module.playDatesThisWeek = GetStringList(moduleDoc, "playDatesThisWeek");
+
+                    PullPhasesForModule(profileId, state, module, moduleDoc.Reference, () =>
+                    {
+                        pendingModules--;
+                        if (pendingModules > 0)
+                            return;
+
+                        ProgressionService.SaveLocal(state);
+                        ProgressionService.MarkCloudSeededPublic(profileId);
+                        Debug.Log("[Firebase] Progress pulled for " + profileId);
+                        PullClinicScheduleFromCloud(profileId);
+                        progressPullInFlight.Remove(profileId);
+                    });
+                }
+            });
+    }
+
+    static void PullPhasesForModule(
+        string profileId,
+        ProfileProgressState state,
+        ModuleProgress module,
+        DocumentReference moduleRef,
+        Action onDone)
+    {
+        if (module == null || moduleRef == null)
+        {
+            onDone?.Invoke();
+            return;
+        }
+
+        moduleRef.Collection("phases").GetSnapshotAsync(Source.Server)
+            .ContinueWithOnMainThread(phasesTask =>
+            {
+                if (phasesTask.IsFaulted || phasesTask.Result == null)
+                {
+                    onDone?.Invoke();
+                    return;
+                }
+
+                if (module.phaseWeeks == null)
+                    module.phaseWeeks = new List<PhaseWeekProgress>();
+
+                var phaseDocs = new List<DocumentSnapshot>();
+                foreach (DocumentSnapshot d in phasesTask.Result.Documents)
+                    phaseDocs.Add(d);
+
+                if (phaseDocs.Count == 0)
+                {
+                    onDone?.Invoke();
+                    return;
+                }
+
+                int pendingPhases = phaseDocs.Count;
+                for (int p = 0; p < phaseDocs.Count; p++)
+                {
+                    DocumentSnapshot phaseDoc = phaseDocs[p];
+                    int phase = GetInt(phaseDoc, "phase", 0);
+                    if (phase <= 0)
+                        int.TryParse(phaseDoc.Id, out phase);
+                    if (phase <= 0)
+                    {
+                        pendingPhases--;
+                        if (pendingPhases <= 0)
+                            onDone?.Invoke();
+                        continue;
+                    }
+
+                    PhaseWeekProgress week = null;
+                    for (int i = 0; i < module.phaseWeeks.Count; i++)
+                    {
+                        if (module.phaseWeeks[i] != null && module.phaseWeeks[i].phase == phase)
+                        {
+                            week = module.phaseWeeks[i];
+                            break;
+                        }
+                    }
+
+                    if (week == null)
+                    {
+                        week = new PhaseWeekProgress { phase = phase };
+                        module.phaseWeeks.Add(week);
+                    }
+
+                    week.weekStart = GetString(phaseDoc, "weekStart", week.weekStart ?? string.Empty);
+                    week.playDates = GetStringList(phaseDoc, "playDates");
+                    week.weekEvaluated = GetBool(phaseDoc, "weekEvaluated", week.weekEvaluated);
+                    week.weekPassed = GetBool(phaseDoc, "weekPassed", week.weekPassed);
+                    week.averageUnguidedScore = GetFloat(phaseDoc, "averageUnguidedScore", week.averageUnguidedScore);
+
+                    PhaseWeekProgress weekCapture = week;
+                    phaseDoc.Reference.Collection("days").GetSnapshotAsync(Source.Server)
+                        .ContinueWithOnMainThread(daysTask =>
+                        {
+                            if (!daysTask.IsFaulted && daysTask.Result != null)
+                                ApplyDaySlots(weekCapture, daysTask.Result);
+
+                            pendingPhases--;
+                            if (pendingPhases <= 0)
+                            {
+                                ProgressionService.SaveLocal(state);
+                                onDone?.Invoke();
+                            }
+                        });
+                }
+            });
+    }
+
+    static void ApplyDaySlots(PhaseWeekProgress week, QuerySnapshot daysSnap)
+    {
+        if (week == null || daysSnap == null)
+            return;
+
+        if (week.days == null)
+            week.days = new List<DaySessionSave>();
+
+        while (week.days.Count < ProgressionConfig.MaxPlayDaysPerWeek)
+            week.days.Add(new DaySessionSave { phase = week.phase });
+
+        foreach (DocumentSnapshot dayDoc in daysSnap.Documents)
+        {
+            if (GetBool(dayDoc, "placeholder", true) &&
+                string.IsNullOrEmpty(GetString(dayDoc, "playedOn", string.Empty)))
+                continue;
+
+            int slot = GetInt(dayDoc, "sessionSlot", 0);
+            if (slot < 1 || slot > ProgressionConfig.MaxPlayDaysPerWeek)
+            {
+                string id = dayDoc.Id ?? string.Empty;
+                if (id.StartsWith("sessionSlot", StringComparison.Ordinal))
+                    int.TryParse(id.Substring("sessionSlot".Length), out slot);
+            }
+
+            if (slot < 1 || slot > ProgressionConfig.MaxPlayDaysPerWeek)
+                continue;
+
+            DaySessionSave day = week.days[slot - 1] ?? new DaySessionSave();
+            day.phase = GetInt(dayDoc, "phase", week.phase);
+            day.playedOn = GetString(dayDoc, "playedOn", day.playedOn ?? string.Empty);
+            day.mode = GetString(dayDoc, "mode", day.mode ?? string.Empty);
+            day.primaryScore = GetFloat(dayDoc, "primaryScore", day.primaryScore);
+            day.passed = GetBool(dayDoc, "passed", day.passed);
+            day.accuracy = GetFloat(dayDoc, "accuracy", day.accuracy);
+            day.completionTimeSec = GetFloat(dayDoc, "completionTimeSec", day.completionTimeSec);
+            day.averageReactionMs = GetFloat(dayDoc, "averageReactionMs", day.averageReactionMs);
+            day.avgDeviationMm = GetFloat(dayDoc, "avgDeviationMm", day.avgDeviationMm);
+            day.maxDeviationMm = GetFloat(dayDoc, "maxDeviationMm", day.maxDeviationMm);
+            day.interceptionRate = GetFloat(dayDoc, "interceptionRate", day.interceptionRate);
+            day.correct = GetInt(dayDoc, "correct", day.correct);
+            day.incorrect = GetInt(dayDoc, "incorrect", day.incorrect);
+            day.missed = GetInt(dayDoc, "missed", day.missed);
+            day.success = GetInt(dayDoc, "success", day.success);
+            day.fail = GetInt(dayDoc, "fail", day.fail);
+            day.patternsCompleted = GetInt(dayDoc, "patternsCompleted", day.patternsCompleted);
+            day.patternTotal = GetInt(dayDoc, "patternTotal", day.patternTotal);
+            day.metricsJson = GetString(dayDoc, "metricsJson", day.metricsJson ?? "{}");
+            week.days[slot - 1] = day;
+        }
+    }
+
+    static void PullClinicScheduleFromCloud(string profileId)
+    {
+        var db = Db;
+        if (db == null || string.IsNullOrEmpty(profileId))
+            return;
+
+        db.Collection(UsersCollection).Document(profileId).Collection("clinicSchedule")
+            .GetSnapshotAsync(Source.Server)
+            .ContinueWithOnMainThread(task =>
+            {
+                if (task.IsFaulted || task.IsCanceled || task.Result == null)
+                    return;
+
+                ClinicScheduleState state = ClinicScheduleService.Load(profileId)
+                                           ?? new ClinicScheduleState { profileId = profileId };
+                state.profileId = profileId;
+                state.schemaVersion = ClinicScheduleState.CurrentSchema;
+                if (state.modules == null)
+                    state.modules = new List<ModuleClinicSchedule>();
+
+                foreach (DocumentSnapshot doc in task.Result.Documents)
+                {
+                    string moduleId = GetString(doc, "moduleId", string.Empty);
+                    string date = GetString(doc, "date", string.Empty);
+                    if (string.IsNullOrEmpty(date))
+                        continue;
+
+                    ModuleClinicSchedule mod = null;
+                    for (int i = 0; i < state.modules.Count; i++)
+                    {
+                        if (state.modules[i] != null &&
+                            string.Equals(state.modules[i].moduleId, moduleId, StringComparison.Ordinal))
+                        {
+                            mod = state.modules[i];
+                            break;
+                        }
+                    }
+
+                    if (mod == null)
+                    {
+                        mod = new ModuleClinicSchedule
+                        {
+                            moduleId = moduleId,
+                            days = new List<ClinicDayPlan>()
+                        };
+                        state.modules.Add(mod);
+                    }
+
+                    if (mod.days == null)
+                        mod.days = new List<ClinicDayPlan>();
+
+                    ClinicDayPlan day = null;
+                    for (int i = 0; i < mod.days.Count; i++)
+                    {
+                        if (mod.days[i] != null &&
+                            string.Equals(mod.days[i].date, date, StringComparison.Ordinal))
+                        {
+                            day = mod.days[i];
+                            break;
+                        }
+                    }
+
+                    if (day == null)
+                    {
+                        day = new ClinicDayPlan { date = date, moduleId = moduleId };
+                        mod.days.Add(day);
+                    }
+
+                    string type = GetString(doc, "type", "rest").ToLowerInvariant();
+                    day.type = type == "session" ? (int)ClinicDayPlanType.Session : (int)ClinicDayPlanType.Rest;
+                    day.slot = GetInt(doc, "slot", day.slot);
+                    day.phase = GetInt(doc, "phase", day.phase > 0 ? day.phase : 1);
+                    day.moduleId = moduleId;
+                }
+
+                ClinicScheduleService.Save(state);
+            });
+    }
+
+    static List<string> GetStringList(DocumentSnapshot doc, string field)
+    {
+        var list = new List<string>();
+        if (doc == null || !doc.ContainsField(field))
+            return list;
+
+        try
+        {
+            List<object> raw = doc.GetValue<List<object>>(field);
+            if (raw == null)
+                return list;
+            for (int i = 0; i < raw.Count; i++)
+            {
+                if (raw[i] != null)
+                    list.Add(raw[i].ToString());
+            }
+        }
+        catch
+        {
+            try
+            {
+                string[] arr = doc.GetValue<string[]>(field);
+                if (arr != null)
+                    list.AddRange(arr);
+            }
+            catch
+            {
+                // ignore type mismatch
+            }
+        }
+
+        return list;
+    }
+
+    static float GetFloat(DocumentSnapshot doc, string field, float fallback)
+    {
+        if (doc == null || !doc.ContainsField(field))
+            return fallback;
+
+        try { return Convert.ToSingle(doc.GetValue<object>(field)); }
+        catch { return fallback; }
     }
 
     static bool CanWrite()

@@ -1,7 +1,7 @@
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Pen Trace Guided — same Simulation scene; mode from ProgressionSessionContext.
+/// Pen Trace Guided — Guided scene is a Simulation copy; mode from ProgressionSessionContext.
 /// </summary>
 public static class PenTraceGuidedMode
 {

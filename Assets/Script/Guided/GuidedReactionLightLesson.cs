@@ -70,15 +70,7 @@ public class GuidedReactionLightLesson : MonoBehaviour
 
     static void TryCreate(Scene scene)
     {
-        if (!scene.IsValid() || scene.name != "Guided Reaction Light")
-            return;
-
-        if (FindAnyObjectByType<GuidedReactionLightLesson>() != null)
-            return;
-
-        GameObject host = new GameObject("GuidedLesson");
-        SceneManager.MoveGameObjectToScene(host, scene);
-        host.AddComponent<GuidedReactionLightLesson>();
+        // Scene Guided now uses the Simulation copy + ReactionLightGuidedLesson. Legacy lesson stays off.
     }
 
     void Awake()

@@ -47,7 +47,7 @@ public static class BallDropGuidedPhaseSmokeTest
                 "GuidedLesson exists");
             string modeSelect = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "..",
                 "Assets", "Scripts (Alyza)", "ModeSelectUI.cs")));
-            Check(log, ref fails, modeSelect.Contains("IsBallDrop"), "ModeSelect same-scene Ball Drop Guided");
+            Check(log, ref fails, modeSelect.Contains("GuidedSceneFromPending"), "ModeSelect loads Guided Ball Drop scene");
         }
         finally
         {

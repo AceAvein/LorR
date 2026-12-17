@@ -44,9 +44,6 @@ public class PenTraceWalk : MonoBehaviour
         if (!scene.IsValid() || !ModuleScenes.IsPenTrace(scene.name))
             return;
 
-        if (ModuleScenes.IsGuided(scene.name))
-            return;
-
         if (FindAnyObjectByType<PenTraceWalk>() != null)
             return;
 

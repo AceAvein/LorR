@@ -1,7 +1,7 @@
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Ball Drop Guided run detection — same Simulation scene; mode from ProgressionSessionContext.
+/// Ball Drop Guided run detection — Guided scene is a Simulation copy; mode from ProgressionSessionContext.
 /// </summary>
 public static class BallDropGuidedMode
 {

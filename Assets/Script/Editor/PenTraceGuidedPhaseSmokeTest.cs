@@ -50,7 +50,7 @@ public static class PenTraceGuidedPhaseSmokeTest
                 "GuidedLesson exists");
             string modeSelect = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "..",
                 "Assets", "Scripts (Alyza)", "ModeSelectUI.cs")));
-            Check(log, ref fails, modeSelect.Contains("IsPenTrace"), "ModeSelect same-scene Pen Trace Guided");
+            Check(log, ref fails, modeSelect.Contains("GuidedSceneFromPending"), "ModeSelect loads Guided Pen Trace scene");
         }
         finally
         {

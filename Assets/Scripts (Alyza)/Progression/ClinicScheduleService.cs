@@ -11,30 +11,144 @@ public static class ClinicScheduleService
 {
     const string PrefsPrefix = "LorR.ClinicSchedule.";
 
-    public static ClinicScheduleState Load(string profileId)
+    // In-memory cache — Quest UI reads this; never re-parse JSON / reconcile on every tap.
+    static string memProfileId;
+    static ClinicScheduleState memState;
+    static HashSet<string> memPlayDates;
+    static Dictionary<string, HashSet<string>> memModulePlayDates;
+    static string memMonthKey;
+    static Dictionary<string, ClinicDayMark> memMonthMarks;
+
+    public static void InvalidateMemoryCache(string profileId = null)
+    {
+        if (!string.IsNullOrEmpty(profileId) &&
+            !string.IsNullOrEmpty(memProfileId) &&
+            !string.Equals(memProfileId, profileId, StringComparison.Ordinal))
+            return;
+
+        memProfileId = null;
+        memState = null;
+        memPlayDates = null;
+        memModulePlayDates = null;
+        memMonthKey = null;
+        memMonthMarks = null;
+    }
+
+    public static void InvalidatePlayDateCache(string profileId = null)
+    {
+        if (!string.IsNullOrEmpty(profileId) &&
+            !string.IsNullOrEmpty(memProfileId) &&
+            !string.Equals(memProfileId, profileId, StringComparison.Ordinal))
+            return;
+
+        // Keep memState — drop derived maps only. Next EnsurePlayDateCaches rebuilds cheaply
+        // (SaveLocal must not run EnsureSchedule / ProcessPastMisses).
+        memPlayDates = null;
+        memModulePlayDates = null;
+        memMonthKey = null;
+        memMonthMarks = null;
+    }
+
+    static void BindMemory(ClinicScheduleState state)
+    {
+        if (state == null || string.IsNullOrEmpty(state.profileId))
+            return;
+
+        memProfileId = state.profileId;
+        memState = state;
+        memPlayDates = null;
+        memModulePlayDates = null;
+        memMonthKey = null;
+        memMonthMarks = null;
+    }
+
+    /// <summary>
+    /// Heavy warm once (profile select / preload). UI taps use cached reads after this.
+    /// If schedule RAM is already bound, only rebuilds play-date maps (cheap).
+    /// </summary>
+    public static void WarmCache(string profileId)
+    {
+        if (string.IsNullOrEmpty(profileId))
+            return;
+
+        if (memState != null && string.Equals(memProfileId, profileId, StringComparison.Ordinal))
+        {
+            EnsurePlayDateCaches(profileId);
+            return;
+        }
+
+        EnsureSchedule(profileId, pushToCloud: false);
+        RebuildPlayDateCaches(profileId);
+    }
+
+    /// <summary>Cheap: rebuild play-date / month maps if missing. Never runs ProcessPastMisses.</summary>
+    public static void EnsurePlayDateCaches(string profileId)
+    {
+        if (string.IsNullOrEmpty(profileId))
+            return;
+
+        if (memState == null || !string.Equals(memProfileId, profileId, StringComparison.Ordinal))
+        {
+            GetCachedState(profileId);
+        }
+
+        if (memPlayDates == null || memModulePlayDates == null)
+            RebuildPlayDateCaches(profileId);
+    }
+
+    static void RebuildPlayDateCaches(string profileId)
+    {
+        if (string.IsNullOrEmpty(profileId))
+            return;
+
+        memPlayDates = BuildAllPlayDates(profileId);
+        memModulePlayDates = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        for (int i = 0; i < ProgressionConfig.AllModules.Length; i++)
+        {
+            string moduleId = ProgressionConfig.AllModules[i];
+            memModulePlayDates[moduleId] = BuildModulePlayDates(profileId, moduleId);
+        }
+
+        memMonthKey = null;
+        memMonthMarks = null;
+    }
+
+    /// <summary>Read-only schedule for UI. Does not run ProcessPastMisses / cloud push.</summary>
+    public static ClinicScheduleState GetCachedState(string profileId)
     {
         if (string.IsNullOrEmpty(profileId))
             return null;
 
+        if (memState != null && string.Equals(memProfileId, profileId, StringComparison.Ordinal))
+            return memState;
+
         string key = PrefsPrefix + profileId;
-        if (!PlayerPrefs.HasKey(key))
-            return EnsureSchedule(profileId);
-
-        try
+        if (PlayerPrefs.HasKey(key))
         {
-            ClinicScheduleState state = JsonUtility.FromJson<ClinicScheduleState>(PlayerPrefs.GetString(key));
-            if (state == null)
-                return EnsureSchedule(profileId);
+            try
+            {
+                ClinicScheduleState state = JsonUtility.FromJson<ClinicScheduleState>(PlayerPrefs.GetString(key));
+                if (state != null)
+                {
+                    state.profileId = profileId;
+                    MigrateToPerModuleIfNeeded(state);
+                    EnsureAllModuleSchedules(state);
+                    BindMemory(state);
+                    return state;
+                }
+            }
+            catch
+            {
+                // fall through
+            }
+        }
 
-            state.profileId = profileId;
-            MigrateToPerModuleIfNeeded(state);
-            EnsureAllModuleSchedules(state);
-            return state;
-        }
-        catch
-        {
-            return EnsureSchedule(profileId);
-        }
+        return EnsureSchedule(profileId, pushToCloud: false);
+    }
+
+    public static ClinicScheduleState Load(string profileId)
+    {
+        return GetCachedState(profileId) ?? EnsureSchedule(profileId, pushToCloud: false);
     }
 
     public static void Save(ClinicScheduleState state)
@@ -43,11 +157,18 @@ public static class ClinicScheduleService
             return;
 
         state.schemaVersion = ClinicScheduleState.CurrentSchema;
+        BindMemory(state);
         PlayerPrefs.SetString(PrefsPrefix + state.profileId, JsonUtility.ToJson(state));
         PlayerPrefs.Save();
+        // Schedule structure changed — play-date marks may still be valid, month marks not.
+        memMonthKey = null;
+        memMonthMarks = null;
     }
 
-    public static ClinicScheduleState EnsureSchedule(string profileId)
+    /// <param name="pushToCloud">
+    /// False for UI open paths (calendar / today notif) so taps stay smooth; push later if needed.
+    /// </param>
+    public static ClinicScheduleState EnsureSchedule(string profileId, bool pushToCloud = true)
     {
         if (string.IsNullOrEmpty(profileId))
             return null;
@@ -68,9 +189,15 @@ public static class ClinicScheduleService
                     if (changed)
                     {
                         Save(existing);
-                        FirebaseProfileSync.PushClinicSchedule(existing);
+                        if (pushToCloud)
+                            FirebaseProfileSync.PushClinicSchedule(existing);
+                    }
+                    else
+                    {
+                        BindMemory(existing);
                     }
 
+                    RebuildPlayDateCaches(profileId);
                     return existing;
                 }
             }
@@ -90,7 +217,9 @@ public static class ClinicScheduleService
         ReconcileFromProgress(state);
         ProcessPastMisses(state);
         Save(state);
-        FirebaseProfileSync.PushClinicSchedule(state);
+        RebuildPlayDateCaches(profileId);
+        if (pushToCloud)
+            FirebaseProfileSync.PushClinicSchedule(state);
         Debug.Log("[ClinicSchedule] Seeded per-module Phases 1–4 from " + start + " for " + profileId);
         return state;
     }
@@ -499,7 +628,7 @@ public static class ClinicScheduleService
 
     public static ModuleClinicSchedule GetModuleSchedule(string profileId, string moduleId)
     {
-        ClinicScheduleState state = EnsureSchedule(profileId);
+        ClinicScheduleState state = GetCachedState(profileId);
         return ClinicScheduleUtil.FindModule(state, moduleId);
     }
 
@@ -552,6 +681,23 @@ public static class ClinicScheduleService
 
     public static HashSet<string> CollectAllPlayDates(string profileId)
     {
+        if (string.IsNullOrEmpty(profileId))
+            return new HashSet<string>(StringComparer.Ordinal);
+
+        if (memPlayDates != null && string.Equals(memProfileId, profileId, StringComparison.Ordinal))
+            return memPlayDates;
+
+        if (string.Equals(memProfileId, profileId, StringComparison.Ordinal) || memState == null)
+            RebuildPlayDateCaches(profileId);
+
+        if (memPlayDates != null && string.Equals(memProfileId, profileId, StringComparison.Ordinal))
+            return memPlayDates;
+
+        return BuildAllPlayDates(profileId);
+    }
+
+    static HashSet<string> BuildAllPlayDates(string profileId)
+    {
         var set = new HashSet<string>(StringComparer.Ordinal);
         ProfileProgressState progress = ProgressionService.Load(profileId);
         if (progress == null || progress.modules == null)
@@ -582,6 +728,19 @@ public static class ClinicScheduleService
 
     public static HashSet<string> CollectModulePlayDates(string profileId, string moduleId)
     {
+        if (string.IsNullOrEmpty(profileId) || string.IsNullOrEmpty(moduleId))
+            return new HashSet<string>(StringComparer.Ordinal);
+
+        if (memModulePlayDates != null &&
+            string.Equals(memProfileId, profileId, StringComparison.Ordinal) &&
+            memModulePlayDates.TryGetValue(moduleId, out HashSet<string> cached))
+            return cached;
+
+        return BuildModulePlayDates(profileId, moduleId);
+    }
+
+    static HashSet<string> BuildModulePlayDates(string profileId, string moduleId)
+    {
         var set = new HashSet<string>(StringComparer.Ordinal);
         ModuleProgress module = ProgressionService.GetModule(profileId, moduleId);
         if (module == null || module.phaseWeeks == null)
@@ -602,6 +761,43 @@ public static class ClinicScheduleService
         return set;
     }
 
+    public static bool IsCacheWarm(string profileId)
+    {
+        return !string.IsNullOrEmpty(profileId) &&
+               memState != null &&
+               string.Equals(memProfileId, profileId, StringComparison.Ordinal);
+    }
+
+    /// <summary>Precompute marks for one month — Next/Prev month paints from this map.</summary>
+    public static Dictionary<string, ClinicDayMark> GetOrBuildMonthMarks(string profileId, int year, int month)
+    {
+        string key = (profileId ?? "") + ":" + year + "-" + month.ToString("00");
+        if (memMonthMarks != null && string.Equals(memMonthKey, key, StringComparison.Ordinal))
+            return memMonthMarks;
+
+        var dict = new Dictionary<string, ClinicDayMark>(StringComparer.Ordinal);
+        if (string.IsNullOrEmpty(profileId))
+        {
+            memMonthKey = key;
+            memMonthMarks = dict;
+            return dict;
+        }
+
+        EnsurePlayDateCaches(profileId);
+
+        HashSet<string> playDates = CollectAllPlayDates(profileId);
+        int daysInMonth = DateTime.DaysInMonth(year, month);
+        for (int day = 1; day <= daysInMonth; day++)
+        {
+            string date = new DateTime(year, month, day).ToString("yyyy-MM-dd");
+            dict[date] = GetMark(profileId, date, playDates);
+        }
+
+        memMonthKey = key;
+        memMonthMarks = dict;
+        return dict;
+    }
+
     /// <summary>Aggregate mark for month cell (any module).</summary>
     public static ClinicDayMark GetMark(string profileId, string date, HashSet<string> playDates = null)
     {
@@ -611,7 +807,7 @@ public static class ClinicScheduleService
         bool isPast = string.CompareOrdinal(date, today) < 0;
         bool isToday = date == today;
 
-        ClinicScheduleState state = EnsureSchedule(profileId);
+        ClinicScheduleState state = GetCachedState(profileId);
         bool anySession = false;
         bool anyRest = false;
         bool anyEarlyPlay = false;
@@ -626,7 +822,7 @@ public static class ClinicScheduleService
                 ModuleClinicSchedule mod = state.modules[i];
                 ClinicDayPlan plan = ClinicScheduleUtil.FindDay(mod, date);
                 HashSet<string> modPlays = CollectModulePlayDates(profileId, mod != null ? mod.moduleId : null);
-                bool modPlayed = modPlays.Contains(date);
+                bool modPlayed = modPlays != null && modPlays.Contains(date);
 
                 if (plan == null)
                 {
@@ -755,7 +951,7 @@ public static class ClinicScheduleService
         if (string.IsNullOrEmpty(profileId) || string.IsNullOrEmpty(moduleId) || string.IsNullOrEmpty(playedOn))
             return;
 
-        ClinicScheduleState state = EnsureSchedule(profileId);
+        ClinicScheduleState state = EnsureSchedule(profileId, pushToCloud: false);
         ModuleClinicSchedule mod = ClinicScheduleUtil.FindModule(state, moduleId);
         if (mod == null)
             return;
@@ -768,6 +964,7 @@ public static class ClinicScheduleService
         ClinicScheduleUtil.ReplanAfterPlay(mod, playedOn, phase, completedSlot);
         ClinicScheduleUtil.RebuildLaterPhases(mod, phase);
         Save(state);
+        RebuildPlayDateCaches(profileId);
         FirebaseProfileSync.PushClinicSchedule(state);
         Debug.Log("[ClinicSchedule] Replanned " + moduleId + " after play " + playedOn +
                   " phase " + phase + " session " + completedSlot);

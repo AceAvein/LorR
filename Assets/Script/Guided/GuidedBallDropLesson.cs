@@ -44,15 +44,7 @@ public class GuidedBallDropLesson : MonoBehaviour
 
     static void TryCreate(Scene scene)
     {
-        if (!scene.IsValid() || scene.name != "Guided Ball Drop")
-            return;
-
-        if (FindAnyObjectByType<GuidedBallDropLesson>() != null)
-            return;
-
-        GameObject host = new GameObject("GuidedLesson");
-        SceneManager.MoveGameObjectToScene(host, scene);
-        host.AddComponent<GuidedBallDropLesson>();
+        // Scene Guided now uses the Simulation copy + BallDropGuidedLesson. Legacy lesson stays off.
     }
 
     void Awake()

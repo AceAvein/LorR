@@ -83,6 +83,9 @@ public class ProfileManager : MonoBehaviour
         // After cloud users are applied, ensure SuperAdmin exists locally (and can upsert if missing remotely).
         SuperAdminBootstrap.Ensure();
         ProgressionService.EnsureCloudSeededForAllProfiles();
+        // Warm calendar/schedule RAM cache for the logged-in player so first tap is smooth.
+        if (CurrentProfile != null && !string.IsNullOrEmpty(CurrentProfile.id))
+            ClinicScheduleService.WarmCache(CurrentProfile.id);
     }
 
     public void LoadProfiles()
@@ -434,11 +437,15 @@ public class ProfileManager : MonoBehaviour
         SaveProfiles();
         if (stored != null && !string.IsNullOrEmpty(stored.id))
             ProgressionService.SeedProfile(stored.id, pushToCloud: syncRemote && !applyingRemote);
+        if (stored != null && !string.IsNullOrEmpty(stored.id))
+            ClinicScheduleService.WarmCache(stored.id);
         if (syncRemote && !applyingRemote && stored != null)
         {
             // Local-only accounts are uploaded the first time they are selected.
             FirebaseProfileSync.UpsertLocalIfMissing(stored);
             FirebaseProfileSync.SetCurrentProfile(stored.id);
+            // Fresh progress for the selected player only (not all clinic users).
+            FirebaseProfileSync.RefreshProgressForProfile(stored.id);
             // Keep Cloudflare KV schedule cache fresh for the 8am daily email.
             ScheduleEmailClient.SyncSchedule(stored);
         }
@@ -571,6 +578,11 @@ public class ProfileManager : MonoBehaviour
             return;
 
         other.name = SanitizeName(baseName + "x" + suffix);
+    }
+
+    public void RaiseProfilesChanged()
+    {
+        NotifyProfilesChanged();
     }
 
     void NotifyProfilesChanged()

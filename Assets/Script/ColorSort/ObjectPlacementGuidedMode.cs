@@ -2,7 +2,7 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Color Sort / Object Placement Guided run detection.
-/// Guided uses the same Simulation scene; mode comes from ProgressionSessionContext.
+/// Guided uses a Scene Guided copy of the Simulation scene; mode comes from ProgressionSessionContext.
 /// </summary>
 public static class ObjectPlacementGuidedMode
 {

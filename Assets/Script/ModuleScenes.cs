@@ -38,4 +38,40 @@ public static class ModuleScenes
     {
         return !string.IsNullOrEmpty(name) && name.StartsWith("Guided ");
     }
+
+    public static string SimulationSceneName(string moduleId)
+    {
+        if (moduleId == ProgressionConfig.PenTrace)
+            return "Pen Control Tracing";
+        if (moduleId == ProgressionConfig.ReactionLight)
+            return "Reaction Light";
+        if (moduleId == ProgressionConfig.BallDrop)
+            return "Ball Drop";
+        if (moduleId == ProgressionConfig.ObjectPlacement)
+            return "Color Sort";
+        return null;
+    }
+
+    public static string GuidedSceneName(string moduleId)
+    {
+        string sim = SimulationSceneName(moduleId);
+        return string.IsNullOrEmpty(sim) ? null : ("Guided " + sim);
+    }
+
+    /// <summary>Guided loads the Scene Guided copy of the Simulation scene.</summary>
+    public static string SceneForMode(string moduleId, string mode)
+    {
+        return ProgressionConfig.IsGuided(mode)
+            ? GuidedSceneName(moduleId)
+            : SimulationSceneName(moduleId);
+    }
+
+    public static string GuidedSceneFromPending(string pendingMode)
+    {
+        if (string.IsNullOrEmpty(pendingMode))
+            return pendingMode;
+        if (IsGuided(pendingMode))
+            return pendingMode;
+        return "Guided " + pendingMode;
+    }
 }

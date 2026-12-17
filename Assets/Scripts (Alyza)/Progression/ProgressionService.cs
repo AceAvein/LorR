@@ -65,6 +65,8 @@ public static class ProgressionService
 
         PlayerPrefs.SetString(PrefsPrefix + state.profileId, JsonUtility.ToJson(state));
         PlayerPrefs.Save();
+        // Calendar marks depend on play dates — drop month/play cache.
+        ClinicScheduleService.InvalidatePlayDateCache(state.profileId);
     }
 
     public static ProfileProgressState SeedLocal(string profileId)
@@ -119,6 +121,10 @@ public static class ProgressionService
         TryPushCloudSeed(profileId, state, ignoreAlreadySeededFlag: true);
     }
 
+    /// <summary>
+    /// Flush pending session pushes only. Do NOT re-upsert every profile or push empty seeds —
+    /// that would wipe shared clinic cloud progress when another headset opens the app.
+    /// </summary>
     public static void EnsureCloudSeededForAllProfiles()
     {
         EnsureFirebaseReadyHook();
@@ -126,29 +132,25 @@ public static class ProgressionService
         if (!FirebaseBootstrap.Ready)
             return;
 
-        if (ProfileManager.Instance != null && ProfileManager.Instance.Profiles != null)
-        {
-            List<UserProfile> profiles = ProfileManager.Instance.Profiles;
-            for (int i = 0; i < profiles.Count; i++)
-            {
-                UserProfile profile = profiles[i];
-                if (profile == null || string.IsNullOrEmpty(profile.id))
-                    continue;
-
-                ClearCloudSeededFlag(profile.id);
-                pendingCloudSeeds.Add(profile.id);
-                FirebaseProfileSync.UpsertProfile(profile, isNew: false);
-            }
-        }
-
-        string currentId = CurrentProfileId();
-        if (!string.IsNullOrEmpty(currentId))
-        {
-            ClearCloudSeededFlag(currentId);
-            pendingCloudSeeds.Add(currentId);
-        }
-
         FlushPendingProgressSync();
+
+        if (pendingCloudSeeds.Count == 0)
+            return;
+
+        var ids = new List<string>(pendingCloudSeeds);
+        for (int i = 0; i < ids.Count; i++)
+        {
+            string profileId = ids[i];
+            ProfileProgressState state = Load(profileId);
+            if (state != null)
+                TryPushCloudSeed(profileId, state, ignoreAlreadySeededFlag: false);
+        }
+    }
+
+    public static void MarkCloudSeededPublic(string profileId)
+    {
+        if (!string.IsNullOrEmpty(profileId))
+            MarkCloudSeeded(profileId);
     }
 
     static void TryPushCloudSeed(

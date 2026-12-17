@@ -115,12 +115,20 @@ public class FirebaseBootstrap : MonoBehaviour
 
     IEnumerator PollProfilesLoop()
     {
-        var wait = new WaitForSecondsRealtime(1.5f);
+        // Light flush often; full user list poll rarely (Listen is primary — avoids Quest hitch).
+        var flushWait = new WaitForSecondsRealtime(2f);
+        float sinceFullPull = 0f;
+        const float fullPullEvery = 12f;
         while (Ready)
         {
-            yield return wait;
-            FirebaseProfileSync.PullOnceFromServer();
+            yield return flushWait;
+            sinceFullPull += 2f;
             ProgressionService.FlushPendingProgressSync();
+            if (sinceFullPull >= fullPullEvery)
+            {
+                sinceFullPull = 0f;
+                FirebaseProfileSync.PullOnceFromServer();
+            }
         }
     }
 

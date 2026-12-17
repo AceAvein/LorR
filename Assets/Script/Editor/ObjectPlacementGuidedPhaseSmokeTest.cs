@@ -98,14 +98,13 @@ public static class ObjectPlacementGuidedPhaseSmokeTest
                             "ObjectPlacementGuidedBeats.cs"))),
                 "GuidedBeats file exists");
 
-            // ModeSelect same-scene rule for Color Sort.
             Check(log, ref fails,
                 System.IO.File.ReadAllText(
                     System.IO.Path.GetFullPath(
                         System.IO.Path.Combine(Application.dataPath, "..",
                             "Assets", "Scripts (Alyza)", "ModeSelectUI.cs")))
-                    .Contains("colorSortSameScene"),
-                "ModeSelect Color Sort same-scene Guided");
+                    .Contains("GuidedSceneFromPending"),
+                "ModeSelect loads Guided Color Sort scene");
 
             Check(log, ref fails,
                 System.IO.File.Exists(

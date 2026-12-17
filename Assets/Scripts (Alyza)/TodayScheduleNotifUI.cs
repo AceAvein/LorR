@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using TMPro;
@@ -60,6 +61,8 @@ public class TodayScheduleNotifUI : MonoBehaviour
     Sprite cachedCardSprite;
     TMP_FontAsset cachedFont;
     Material cachedFontMat;
+    Coroutine profilesChangedDebounce;
+    bool emailSyncedThisShow;
 
     public static TodayScheduleNotifUI EnsureInScene()
     {
@@ -106,6 +109,16 @@ public class TodayScheduleNotifUI : MonoBehaviour
 
     void OnProfilesChanged()
     {
+        // Firebase may apply many users in a burst — debounce so schedule UI does not rebuild N times.
+        if (profilesChangedDebounce != null)
+            StopCoroutine(profilesChangedDebounce);
+        profilesChangedDebounce = StartCoroutine(DebouncedProfilesChanged());
+    }
+
+    IEnumerator DebouncedProfilesChanged()
+    {
+        yield return new WaitForSecondsRealtime(0.4f);
+        profilesChangedDebounce = null;
         TryShowForCurrentProfile();
     }
 
@@ -183,8 +196,13 @@ public class TodayScheduleNotifUI : MonoBehaviour
         }
 
         EnsureBuilt();
-        ClinicScheduleService.EnsureSchedule(profile.id);
-        ScheduleEmailClient.SyncSchedule(profile);
+        // Memory cache only — preload should have warmed; light play-date maps if needed.
+        ClinicScheduleService.EnsurePlayDateCaches(profile.id);
+        if (!emailSyncedThisShow)
+        {
+            emailSyncedThisShow = true;
+            ScheduleEmailClient.SyncSchedule(profile);
+        }
 
         boundProfileId = profile.id;
         lastSeenProfileId = profile.id;

@@ -179,18 +179,9 @@ public class ModeSelectUI : MonoBehaviour
         string mode = pendingGuided ? ProgressionConfig.ModeGuided : ProgressionConfig.ModeUnguided;
         ProgressionSessionContext.Set(moduleId, mode, phase);
 
-        // All modules Guided → same Simulation scene (SelectedMode=Guided).
-        bool sameSceneGuided =
-            ModuleScenes.IsColorSort(pendingMode) ||
-            ModuleScenes.IsBallDrop(pendingMode) ||
-            ModuleScenes.IsReactionLight(pendingMode) ||
-            ModuleScenes.IsPenTrace(pendingMode) ||
-            string.Equals(pendingMode, "Color Sort", System.StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(pendingMode, "Ball Drop", System.StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(pendingMode, "Reaction Light", System.StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(pendingMode, "Pen Control Tracing", System.StringComparison.OrdinalIgnoreCase);
-        string sceneName = (pendingGuided && !sameSceneGuided)
-            ? ("Guided " + pendingMode)
+        // Guided: separate Scene Guided file, content copied from Simulation.
+        string sceneName = pendingGuided
+            ? ModuleScenes.GuidedSceneFromPending(pendingMode)
             : pendingMode;
         HideSelect();
         HidePhase();

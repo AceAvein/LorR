@@ -1,7 +1,7 @@
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Reaction Light Guided — same Simulation scene; mode from ProgressionSessionContext.
+/// Reaction Light Guided — Guided scene is a Simulation copy; mode from ProgressionSessionContext.
 /// </summary>
 public static class ReactionLightGuidedMode
 {

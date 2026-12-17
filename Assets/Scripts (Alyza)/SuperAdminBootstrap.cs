@@ -81,8 +81,13 @@ public static class SuperAdminBootstrap
 
         ProgressionService.SeedProfile(existing.id, pushToCloud: false);
         ProgressionService.EnsureSuperAdminProgress(existing.id);
-        FirebaseProfileSync.UpsertProfile(existing, isNew: true);
+        // Only create cloud doc if missing — never overwrite shared progress from another device.
+        if (!FirebaseProfileSync.IsKnownOnCloud(existing.id))
+            FirebaseProfileSync.UpsertProfile(existing, isNew: true);
+        else
+            FirebaseProfileSync.PullCloudProgressAndSchedule(existing.id);
 
+        ProfileManager.Instance.RaiseProfilesChanged();
         return existing;
     }
 

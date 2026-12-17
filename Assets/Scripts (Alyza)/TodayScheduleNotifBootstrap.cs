@@ -40,21 +40,12 @@ public static class TodayScheduleNotifBootstrap
 
     static IEnumerator ShowWhenReady(TodayScheduleNotifUI ui)
     {
-        // Wait a couple frames + short settle for profile restore.
-        yield return null;
-        yield return null;
-
-        float until = Time.realtimeSinceStartup + 1.25f;
-        while (Time.realtimeSinceStartup < until)
-        {
-            if (ProfileManager.Instance != null &&
-                ProfileManager.Instance.Profiles != null &&
-                ProfileManager.Instance.Profiles.Count > 0 &&
-                ProfileManager.Instance.CurrentProfile != null &&
-                !string.IsNullOrEmpty(ProfileManager.Instance.CurrentProfile.id))
-                break;
+        // Wait for clinic preload (cloud sync or offline continue) so schedule uses warm cache.
+        float until = Time.realtimeSinceStartup + 20f;
+        while (Time.realtimeSinceStartup < until && !ClinicDataPreload.Ready)
             yield return null;
-        }
+
+        yield return null;
 
         if (ui == null)
             yield break;

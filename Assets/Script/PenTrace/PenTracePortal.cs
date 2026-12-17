@@ -50,9 +50,6 @@ public class PenTracePortal : MonoBehaviour
         if (!scene.IsValid() || !ModuleScenes.IsPenTrace(scene.name))
             return;
 
-        if (ModuleScenes.IsGuided(scene.name))
-            return;
-
         if (FindAnyObjectByType<PenTracePortal>() != null)
             return;
 
@@ -103,9 +100,6 @@ public class PenTracePortal : MonoBehaviour
 
     public void ArmForCountdown(Countdown nextCountdown)
     {
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
-            return;
-
         countdown = nextCountdown;
         armed = true;
         starting = false;

@@ -103,9 +103,12 @@ public class MenuProfilePanel : MonoBehaviour
         // Always refresh the main-menu profile button text, even if this panel GO is hidden.
         ShowCurrentOnButton();
 
-        // Refresh cards whenever the list UI exists (panel may be inactive but still in hierarchy).
-        if (listView != null && listView.activeSelf && content != null)
-            RefreshList();
+        // Refresh cards when list is visible, or when panel is open (cloud users may arrive late).
+        if (content != null && listView != null && (listView.activeSelf || gameObject.activeInHierarchy))
+        {
+            if (listView.activeSelf)
+                RefreshList();
+        }
     }
 
     public void Open()
@@ -115,6 +118,22 @@ public class MenuProfilePanel : MonoBehaviour
             mainMenu.SetActive(false);
         gameObject.SetActive(true);
         MenuDesktopClickSupport.Apply();
+        // Shared clinic pull may still be in flight — refresh list when it lands.
+        if (FirebaseBootstrap.Ready && !FirebaseProfileSync.InitialCloudPullComplete)
+            StartCoroutine(OpenAfterCloudPull());
+    }
+
+    System.Collections.IEnumerator OpenAfterCloudPull()
+    {
+        float timeout = 15f;
+        while (timeout > 0f && !FirebaseProfileSync.InitialCloudPullComplete)
+        {
+            timeout -= Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        if (ready && gameObject.activeInHierarchy)
+            ShowList();
     }
 
     public void Close()
