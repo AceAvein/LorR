@@ -83,6 +83,18 @@ public class PenSelect : MonoBehaviour
         OpenAfterCheck();
     }
 
+    public void PrepareGuidedPickup()
+    {
+        hasPen = false;
+        ShowOnly(null);
+        ResolveGrabs();
+        for (int i = 0; i < grabs.Length; i++)
+        {
+            if (grabs[i] != null)
+                grabs[i].ReturnHome();
+        }
+    }
+
     public void EquipGuidedPencil(bool rightHand)
     {
         useRightHand = rightHand;
@@ -145,9 +157,15 @@ public class PenSelect : MonoBehaviour
 
     public bool TryEquipFromGrab(PenGrabKind kind, bool rightHand)
     {
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+        if (PenTraceGuidedMode.IsActive)
+        {
+            bool guidedLeft = !rightHand;
+            if (!ProfileManager.MatchesNonDominantHand(guidedLeft))
+                return false;
+        }
+        else if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
             return false;
-        if (!PenTraceIntroDirector.IsTrainingUnlocked)
+        else if (!PenTraceIntroDirector.IsTrainingUnlocked)
             return false;
 
         // Pens may only be equipped with the profile non-dominant hand.

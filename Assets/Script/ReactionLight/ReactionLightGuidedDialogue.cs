@@ -1,4 +1,4 @@
-/// <summary>Canon Reaction Light Guided lines (Flow + Dialogue).</summary>
+/// <summary>Canon Reaction Light Guided lines (Flow + Dialogue, new section).</summary>
 public static class ReactionLightGuidedDialogue
 {
     public static string Welcome(int phase)
@@ -6,75 +6,83 @@ public static class ReactionLightGuidedDialogue
         switch (ProgressionConfig.ClampPhase(phase))
         {
             case 2:
-                return "Phase II Reaction Light. NEW: Green = Grip, Blue = Trigger. Match the color, then poke.";
+                return "Good job! The lights will now appear more frequently, approximately every one and a half seconds. You will also encounter different controller inputs. Pay attention to the response mapping shown on the board before reacting.";
             case 3:
-                return "Phase III Reaction Light. NEW: faster flashes — same Green/Blue mapping, decide Trigger or Grip immediately.";
+                return "You're making progress! The next exercise will be faster. Lights will appear approximately every 0.8 seconds, and different targets may require different responses. Stay focused and pay attention to each target's assigned action.";
             case 4:
-                return "Phase IV Reaction Light. NEW: color + left/right position choose Trigger or Grip. Red is idle only.";
+                return "You have reached the most challenging reaction exercise. Lights may now appear every 0.5 seconds or faster. Some lights may serve as distractions, so you must identify the correct active target before responding. Remember, accuracy is just as important as speed.";
             default:
-                return "Phase I Reaction Light. Welcome! Lights appear on the board. Identify the active target and respond with your non-dominant controller.";
+                return "Welcome to the Reaction Light station! In this activity, different lights will appear on the training board. Your task is to identify the active target and respond using your non-dominant controller. Focus on recognizing the correct target and responding as quickly and accurately as possible.";
         }
     }
 
     public static string NonDominant =>
-        "Before we begin, use your highlighted non-dominant-hand controller.";
-
-    public static string SpoonFeedIntro =>
-        "First I will spoon-feed you. Follow every step — I will tell you exactly which button and which light.";
-
-    public static string TestIntro =>
-        "Now a short test. Same skills — shorter coaching. Show me you remember.";
-
-    public static string PracticeHandoff(int phase) =>
-        "Great. Next is the full Phase " + ProgressionConfig.ClampPhase(phase) +
-        " practice set. I will keep correcting you if needed.";
+        "Before we begin, make sure you are using your non-dominant-hand controller. You will use this controller throughout the reaction exercises.";
 
     public static string DemoBasic =>
-        "When a light becomes active, identify it and respond. One light flashes about every three seconds.";
+        "When a light becomes active, quickly identify its location and respond using the assigned controller input. Pay attention to the instruction displayed on the board because different targets may require different responses in the later exercises.";
+
+    public static string Phase1IntroPractice =>
+        "Let's begin with a simple reaction exercise. One light will flash every three seconds. Watch the board carefully. When you see an active light, respond using the assigned controller input.";
 
     public static string YourTurnBasic =>
-        "Now it's your turn! When you see an active light, poke it while holding Grip or Trigger.";
+        "Now it's your turn! Wait for the light to appear and respond as quickly as you can. Make sure you select the active target.";
 
     public static string DemoTwoColor =>
-        "NEW rule: Green = Grip. Blue = Trigger. Red stays idle. Match the color before you poke.";
+        "Each active target may require a different controller input. Check the response mapping displayed on the board and use the assigned button when the target appears.";
 
-    public static string YourTurnTrigger =>
-        "Your turn! Blue target — hold TRIGGER, then poke.";
-
-    public static string YourTurnGrip =>
-        "Your turn! Green target — hold GRIP, then poke.";
+    public static string Phase2Practice =>
+        "Let's try a few targets. Identify the active light and check which controller input is assigned to it. Respond as quickly as possible without sacrificing accuracy.";
 
     public static string DemoMulti =>
-        "NEW this phase: flashes are much faster (~0.8s). Green/Blue mapping is the same — identify, then input immediately.";
+        "Watch the training board carefully. Each target has its own assigned response. Identify the active target first, then use the correct controller input as quickly as possible.";
+
+    public static string Phase3Practice =>
+        "Get ready! Identify each active target and respond using the correct input. Try to maintain a balance between speed and accuracy.";
 
     public static string DemoColorPosition =>
-        "NEW mapping: Blue+Left=Trigger, Blue+Right=Grip, Green+Left=Grip, Green+Right=Trigger. Red is idle only.";
+        "Pay close attention to the training board. Not every light requires a response. Some lights are distractions, so make sure you identify the correct active target before pressing the assigned controller input.";
 
-    public static string YourTurnMapped(string hint) =>
-        "Your turn! This flash needs " + hint + ". Poke the lit target with that input.";
+    public static string Phase4Practice =>
+        "Let's put your reaction skills to the test! Focus on the active targets and ignore the distracting lights. Respond using the correct controller input as quickly and accurately as possible.";
+
+    public static string WrongTarget =>
+        "That was not the active target. Look carefully at the board and respond only when the correct light appears.";
+
+    public static string MissedPhase1 =>
+        "You missed the active target. Stay focused and prepare for the next light.";
 
     public static string WrongInput =>
         "That was the wrong controller input. Review the response mapping and use the assigned button for the next target.";
 
+    public static string WrongInputPhase3 =>
+        "That response was incorrect. Check the target and its assigned controller input before responding to the next light.";
+
     public static string Missed =>
+        "You missed that target. Stay alert and prepare for the next light.";
+
+    public static string MissedPhase3 =>
         "You missed that target. Stay alert and prepare for the next active light.";
 
-    public static string Completion(int phase) => PracticeHandoff(phase);
+    public static string Distraction =>
+        "That light was only a distraction. Wait for the correct active target before responding.";
 
-    public static string GuidanceSummary(int phase, float accuracy)
-    {
-        if (accuracy >= 85f)
-            return "Guidance: Strong reactions — ready for Simulation when you are.";
-        switch (ProgressionConfig.ClampPhase(phase))
-        {
-            case 2:
-                return "Guidance: Green = Grip, Blue = Trigger — match the color before you poke.";
-            case 3:
-                return "Guidance: Faster flashes — decide Trigger/Grip as soon as the light appears.";
-            case 4:
-                return "Guidance: Blue/Green + left/right decide Trigger vs Grip. Ignore red idle lights.";
-            default:
-                return "Guidance: Watch the board, poke the active light with Grip or Trigger.";
-        }
-    }
+    public static string WrongInputPhase4 =>
+        "That was the wrong response. Pay attention to the target's assigned input and try again on the next light.";
+
+    public static string MissedPhase4 =>
+        "You missed that target. Stay focused and prepare for the next one.";
+
+    public static string Completion(int phase) =>
+        "Great job! You have completed the guided Reaction Light activity. Your reaction time, response accuracy, and missed targets have been recorded. Let's review your results.";
+
+    public static string GuidanceSummary(int phase, float accuracy) =>
+        GuidedFlowAssist.WithFinalLine(GuidedFlowAssist.GuidanceSummaryText());
+
+    public static string SpoonFeedIntro => DemoBasic;
+    public static string TestIntro => YourTurnBasic;
+    public static string PracticeHandoff(int phase) => Completion(phase);
+    public static string YourTurnTrigger => Phase2Practice;
+    public static string YourTurnGrip => Phase2Practice;
+    public static string YourTurnMapped(string hint) => Phase4Practice;
 }

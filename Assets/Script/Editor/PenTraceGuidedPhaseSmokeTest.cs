@@ -40,8 +40,11 @@ public static class PenTraceGuidedPhaseSmokeTest
                 Check(log, ref fails, hasTrace, "Phase " + phase + " has gated PlayerTrace");
                 Check(log, ref fails, hasTrigger, "Phase " + phase + " has TriggerDemo");
                 Check(log, ref fails,
-                    !string.IsNullOrEmpty(PenTraceGuidedDialogue.GuidanceSummary(phase, 2.5f)),
+                    PenTraceGuidedDialogue.GuidanceSummary(phase, 2.5f).Contains("Guidance Summary"),
                     "GuidanceSummary Phase " + phase);
+                Check(log, ref fails,
+                    PenTraceGuidedDialogue.Welcome(1).Contains("Pen Tracing station"),
+                    "Flow Pen Trace welcome");
             }
 
             Check(log, ref fails,

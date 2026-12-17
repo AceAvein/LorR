@@ -1,9 +1,5 @@
 /// <summary>
-/// Uniform Guided format (all modules):
-/// 1) Spoon-feed — tiny steps + coached try
-/// 2) Test — same skill, shorter prompt
-/// 3) Full practice set (lesson handoff)
-/// Phase I = full basics. Phase II–IV = NEW skill only.
+/// Flow + Dialogue Object Placement Guided beats.
 /// </summary>
 public enum ObjectPlacementGuidedBeatKind
 {
@@ -40,19 +36,11 @@ public static class ObjectPlacementGuidedBeats
         {
             Talk(ObjectPlacementGuidedDialogue.Welcome(1)),
             Talk(ObjectPlacementGuidedDialogue.NonDominantReminder),
-            Talk(ObjectPlacementGuidedDialogue.SpoonFeedIntro),
             Talk(ObjectPlacementGuidedDialogue.ControlsOverview),
-            EnsureConveyor("Step 1: press the green Start button so the conveyor moves."),
-            Talk("Spoon-feed — Yellow fruit: 1) Hold Grip. 2) Pick up the yellow item. 3) Put it in the yellow box. 4) Release Grip."),
-            Place(ObjectPlacementGroceryKind.Fruit,
-                "Do it with me: Grip → yellow item → yellow box → release."),
-            Talk("Spoon-feed — Red vegetable: 1) Hold Trigger. 2) Pick up the red item. 3) Put it in the red box. 4) Release Trigger."),
-            Place(ObjectPlacementGroceryKind.Vegetable,
-                "Do it with me: Trigger → red item → red box → release."),
-            Talk(ObjectPlacementGuidedDialogue.TestIntro),
-            Place(ObjectPlacementGroceryKind.Fruit, "Test: yellow fruit → yellow box (Grip)."),
-            Place(ObjectPlacementGroceryKind.Vegetable, "Test: red vegetable → red box (Trigger)."),
-            Talk(ObjectPlacementGuidedDialogue.PracticeHandoff(1))
+            EnsureConveyor("Press Start so the items can move."),
+            Place(ObjectPlacementGroceryKind.Fruit, ObjectPlacementGuidedDialogue.YellowPractice),
+            Place(ObjectPlacementGroceryKind.Vegetable, ObjectPlacementGuidedDialogue.RedPractice),
+            Talk(ObjectPlacementGuidedDialogue.Completion(1))
         };
     }
 
@@ -61,15 +49,10 @@ public static class ObjectPlacementGuidedBeats
         return new[]
         {
             Talk(ObjectPlacementGuidedDialogue.Welcome(2)),
-            Talk(ObjectPlacementGuidedDialogue.SpoonFeedIntro),
-            Talk("NEW: blue beverages. Yellow/Red stay in play later — this lesson is Blue only."),
-            Talk("Blue steps: 1) Press Grip AND Trigger together. 2) Pick up the blue item. 3) Place in the blue box. 4) Release both."),
-            EnsureConveyor("Press the green Start button so the conveyor moves."),
-            Place(ObjectPlacementGroceryKind.Beverage,
-                "Do it with me: Grip+Trigger → blue item → blue box → release."),
-            Talk(ObjectPlacementGuidedDialogue.TestIntro),
-            Place(ObjectPlacementGroceryKind.Beverage, "Test: blue beverage → blue box (Grip+Trigger)."),
-            Talk(ObjectPlacementGuidedDialogue.PracticeHandoff(2))
+            Talk(ObjectPlacementGuidedDialogue.BlueDemo),
+            EnsureConveyor("Press Start so the items can move."),
+            Place(ObjectPlacementGroceryKind.Beverage, ObjectPlacementGuidedDialogue.BlueDemo),
+            Talk(ObjectPlacementGuidedDialogue.Completion(2))
         };
     }
 
@@ -78,15 +61,11 @@ public static class ObjectPlacementGuidedBeats
         return new[]
         {
             Talk(ObjectPlacementGuidedDialogue.Welcome(3)),
-            Talk(ObjectPlacementGuidedDialogue.SpoonFeedIntro),
-            Talk("NEW: green fragile. Earlier colors stay in play later — this lesson is Green only."),
-            Talk("Fragile steps: 1) Move under the item. 2) Follow the screen input (Grip / timed Grip / Joystick+Grip). 3) Place in the green box."),
-            EnsureConveyor("Press the green Start button so the conveyor moves."),
-            Place(ObjectPlacementGroceryKind.Fragile,
-                "Do it with me: approach from below → follow the screen → green box."),
-            Talk(ObjectPlacementGuidedDialogue.TestIntro),
-            Place(ObjectPlacementGroceryKind.Fragile, "Test: fragile → from below → green box."),
-            Talk(ObjectPlacementGuidedDialogue.PracticeHandoff(3))
+            Talk(ObjectPlacementGuidedDialogue.GreenDemo),
+            Talk(ObjectPlacementGuidedDialogue.TimedHint),
+            EnsureConveyor("Press Start so the items can move."),
+            Place(ObjectPlacementGroceryKind.Fragile, ObjectPlacementGuidedDialogue.GreenDemo),
+            Talk(ObjectPlacementGuidedDialogue.Completion(3))
         };
     }
 
@@ -95,15 +74,15 @@ public static class ObjectPlacementGuidedBeats
         return new[]
         {
             Talk(ObjectPlacementGuidedDialogue.Welcome(4)),
-            Talk(ObjectPlacementGuidedDialogue.SpoonFeedIntro),
-            Talk("NEW: brown gadgets + box swaps every 5 items. Other colors stay in play later — this lesson is Brown only."),
-            Talk("Gadget steps: 1) Read the screen (Trigger or timed Trigger). 2) Pick up the gadget. 3) Find the brown box (even if it moved). 4) Place and release."),
-            EnsureConveyor("Press the green Start button so the conveyor moves."),
-            Place(ObjectPlacementGroceryKind.Gadget,
-                "Do it with me: follow the screen → brown box."),
-            Talk(ObjectPlacementGuidedDialogue.TestIntro),
-            Place(ObjectPlacementGroceryKind.Gadget, "Test: gadget → brown box (Trigger / timed Trigger)."),
-            Talk(ObjectPlacementGuidedDialogue.PracticeHandoff(4))
+            Talk(ObjectPlacementGuidedDialogue.Phase4Demo),
+            Talk(ObjectPlacementGuidedDialogue.BoxesMoved),
+            EnsureConveyor("Press Start so the items can move."),
+            Place(ObjectPlacementGroceryKind.Fruit, ObjectPlacementGuidedDialogue.Phase4Demo),
+            Place(ObjectPlacementGroceryKind.Vegetable, ObjectPlacementGuidedDialogue.Phase4Demo),
+            Place(ObjectPlacementGroceryKind.Beverage, ObjectPlacementGuidedDialogue.Phase4Demo),
+            Place(ObjectPlacementGroceryKind.Fragile, ObjectPlacementGuidedDialogue.Phase4Demo),
+            Place(ObjectPlacementGroceryKind.Gadget, ObjectPlacementGuidedDialogue.Phase4Demo),
+            Talk(ObjectPlacementGuidedDialogue.Completion(4))
         };
     }
 

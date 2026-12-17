@@ -182,6 +182,7 @@ public class PenTraceGuidedLesson : MonoBehaviour
     {
         IsRunning = true;
         IsComplete = false;
+        GuidedFlowAssist.Reset();
         int phase = PenTraceGuidedMode.ActivePhase;
         PenTraceGuidedBeat[] beats = PenTraceGuidedBeats.ForPhase(phase);
 
@@ -193,7 +194,7 @@ public class PenTraceGuidedLesson : MonoBehaviour
 
         bool ndhRight = !ProfileManager.IsNonDominantLeft();
         if (penSelect != null)
-            penSelect.EquipGuidedPencil(ndhRight);
+            penSelect.PrepareGuidedPickup();
 
         if (rivera != null)
         {
@@ -217,6 +218,7 @@ public class PenTraceGuidedLesson : MonoBehaviour
             if (beat.kind == PenTraceGuidedBeatKind.TriggerDemo)
             {
                 yield return Speak(beat.line);
+                yield return WaitForPenPickup();
                 yield return WaitForTriggerSqueeze(ndhRight);
                 if (rivera != null)
                     rivera.Agree();
@@ -257,6 +259,21 @@ public class PenTraceGuidedLesson : MonoBehaviour
             patterns.EndGuidedLessonAndStartPractice();
         else if (countdown != null)
             countdown.StartCountdown();
+    }
+
+    IEnumerator WaitForPenPickup()
+    {
+        if (penSelect == null)
+            penSelect = Object.FindFirstObjectByType<PenSelect>(FindObjectsInactive.Include);
+        if (penSelect == null)
+            yield break;
+
+        float until = Time.time + 20f;
+        while (!penSelect.HasPen && Time.time < until)
+            yield return null;
+
+        if (!penSelect.HasPen)
+            penSelect.EquipGuidedPencil(!ProfileManager.IsNonDominantLeft());
     }
 
     IEnumerator WaitForTriggerSqueeze(bool rightHand)
@@ -308,7 +325,12 @@ public class PenTraceGuidedLesson : MonoBehaviour
             if (lastTraceSuccess && lastTraceScore >= beat.minScore)
                 yield break;
 
-            yield return Speak(PenTraceGuidedDialogue.RetryPath);
+            GuidedFlowAssist.NoteCorrection();
+            GuidedFlowAssist.NoteRetry();
+            string fail = PenTraceGuidedMode.ActivePhase <= 1
+                ? PenTraceGuidedDialogue.OutsidePath
+                : PenTraceGuidedDialogue.OutsideCurve;
+            yield return Speak(fail);
             yield return new WaitForSeconds(retryDelay);
         }
     }

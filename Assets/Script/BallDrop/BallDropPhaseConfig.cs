@@ -86,7 +86,7 @@ public static class BallDropPhaseConfig
                     spawnIntervalMin = 1.2f,
                     spawnIntervalMax = 2.2f,
                     useBallTypeRules = true,
-                    useDistractor = false,
+                    useDistractor = true,
                     timeLimitSec = 140f
                 };
             default:

@@ -28,6 +28,7 @@ public class BallDropRound : MonoBehaviour
 
     public bool nonDominantIsLeft { get; private set; }
     public bool running { get; private set; }
+    public bool IsRunning => running;
     public int ActivePhase { get; private set; } = 1;
 
     readonly List<BallRecord> records = new List<BallRecord>();
@@ -126,6 +127,11 @@ public class BallDropRound : MonoBehaviour
         ShowWristHud();
         RefreshHud();
         ApplySky(0);
+        if (phaseSettings.useDistractor)
+        {
+            BallDropDistractorPrompt prompt = BallDropDistractorPrompt.Ensure();
+            prompt.ResetCounts();
+        }
     }
 
     public void HideWristHud()
@@ -278,6 +284,8 @@ public class BallDropRound : MonoBehaviour
         if (system != null)
             system.StopSpawning();
         RefreshHud();
+        if (phaseSettings.useDistractor)
+            BallDropDistractorPrompt.Ensure();
     }
 
     public void GuidedArmForTutorialDrop()
@@ -392,6 +400,8 @@ public class BallDropRound : MonoBehaviour
         ended = true;
         running = false;
         StopSpawning();
+        if (BallDropDistractorPrompt.Instance != null)
+            BallDropDistractorPrompt.Instance.Hide();
         ResolveLeftovers();
 
         BallDropWalk walk = BallDropWalk.FindActive();

@@ -43,8 +43,8 @@ public static class BallDropPhaseSmokeTest
             "Phase II = 30 @ 1.5m/s");
         Check(log, ref fails, BallDropPhaseConfig.Get(3).totalBalls == 36 && BallDropPhaseConfig.Get(3).useBallTypeRules,
             "Phase III = 36 typed rules");
-        Check(log, ref fails, BallDropPhaseConfig.Get(4).totalBalls == 45 && !BallDropPhaseConfig.Get(4).useDistractor,
-            "Phase IV = 45, no TAP distractor");
+        Check(log, ref fails, BallDropPhaseConfig.Get(4).totalBalls == 45 && BallDropPhaseConfig.Get(4).useDistractor,
+            "Phase IV = 45 + Flow button prompt distractor");
 
         Check(log, ref fails,
             BallDropPhaseConfig.ActionFor(3, BallDropKind.Baseball, true) == BallDropAction.CatchTrigger,

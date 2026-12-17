@@ -41,6 +41,9 @@ public static class ProgressionSessionRecorder
             return;
         }
 
+        if (ProgressionConfig.IsGuided(mode))
+            GuidedFlowAssist.SaveGuidedCompletion(moduleId, phase);
+
         ProgressionService.RecordSession(
             profileId,
             moduleId,

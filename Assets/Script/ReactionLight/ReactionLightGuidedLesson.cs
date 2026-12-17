@@ -141,6 +141,7 @@ public class ReactionLightGuidedLesson : MonoBehaviour
     {
         IsRunning = true;
         IsComplete = false;
+        GuidedFlowAssist.Reset();
         int phase = ReactionLightGuidedMode.ActivePhase;
         ReactionLightGuidedBeat[] beats = ReactionLightGuidedBeats.ForPhase(phase);
 
@@ -209,9 +210,26 @@ public class ReactionLightGuidedLesson : MonoBehaviour
             if (round.GuidedLastTutorialSuccess)
                 yield break;
 
-            yield return Speak(round.GuidedLastWasMiss
-                ? ReactionLightGuidedDialogue.Missed
-                : ReactionLightGuidedDialogue.WrongInput);
+            GuidedFlowAssist.NoteCorrection();
+            GuidedFlowAssist.NoteRetry();
+            int phase = ReactionLightGuidedMode.ActivePhase;
+            string fail;
+            if (round.GuidedLastWasDistraction)
+                fail = ReactionLightGuidedDialogue.Distraction;
+            else if (round.GuidedLastWasMiss)
+                fail = phase >= 4 ? ReactionLightGuidedDialogue.MissedPhase4
+                    : phase == 3 ? ReactionLightGuidedDialogue.MissedPhase3
+                    : phase == 1 ? ReactionLightGuidedDialogue.MissedPhase1
+                    : ReactionLightGuidedDialogue.Missed;
+            else if (phase >= 4)
+                fail = ReactionLightGuidedDialogue.WrongInputPhase4;
+            else if (phase == 3)
+                fail = ReactionLightGuidedDialogue.WrongInputPhase3;
+            else if (phase == 1)
+                fail = ReactionLightGuidedDialogue.WrongTarget;
+            else
+                fail = ReactionLightGuidedDialogue.WrongInput;
+            yield return Speak(fail);
             yield return new WaitForSeconds(retryDelay);
         }
     }

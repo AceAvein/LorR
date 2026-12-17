@@ -89,6 +89,7 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
     {
         IsRunning = true;
         IsComplete = false;
+        GuidedFlowAssist.Reset();
         int phase = ObjectPlacementGuidedMode.ActivePhase;
         ObjectPlacementGuidedBeat[] beats = ObjectPlacementGuidedBeats.ForPhase(phase);
 
@@ -150,9 +151,8 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
             }
         }
 
-        // PracticeHandoff already spoken as the last beat; keep a short beat if needed.
-        if (beats.Length == 0 || !beats[beats.Length - 1].line.Contains("practice set"))
-            yield return Speak(ObjectPlacementGuidedDialogue.PracticeHandoff(phase));
+        if (beats.Length == 0 || beats[beats.Length - 1].line != ObjectPlacementGuidedDialogue.Completion(phase))
+            yield return Speak(ObjectPlacementGuidedDialogue.Completion(phase));
 
         SetTalkVisible(false);
         if (rivera != null)
@@ -186,7 +186,8 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
             if (phaseRound.GuidedLastTutorialCorrect)
                 yield break;
 
-            // Wrong placement — coach + respawn same teaching item.
+            GuidedFlowAssist.NoteCorrection();
+            GuidedFlowAssist.NoteRetry();
             yield return Speak(ObjectPlacementGuidedDialogue.WrongBox(
                 ObjectPlacementGuidedDialogue.BoxColorName(ObjectPlacementPhaseConfig.BoxForKind(kind))));
             if (ObjectPlacementGuidedCoach.Instance != null)

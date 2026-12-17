@@ -35,6 +35,13 @@ public static class ReactionLightGuidedPhaseSmokeTest
                 }
 
                 Check(log, ref fails, hasFlash, "Phase " + phase + " has gated PlayerFlash");
+                Check(log, ref fails,
+                    ReactionLightGuidedDialogue.Welcome(phase).Contains("Reaction Light") ||
+                    ReactionLightGuidedDialogue.Welcome(phase).Contains("lights") ||
+                    ReactionLightGuidedDialogue.Welcome(phase).Contains("Good job") ||
+                    ReactionLightGuidedDialogue.Welcome(phase).Contains("progress") ||
+                    ReactionLightGuidedDialogue.Welcome(phase).Contains("challenging"),
+                    "Flow welcome Phase " + phase);
             }
 
             Check(log, ref fails,

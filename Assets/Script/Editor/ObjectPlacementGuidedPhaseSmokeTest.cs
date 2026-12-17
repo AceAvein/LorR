@@ -66,8 +66,8 @@ public static class ObjectPlacementGuidedPhaseSmokeTest
                     !string.IsNullOrEmpty(ObjectPlacementGuidedDialogue.PracticePrompt(phase)),
                     "Guided practice prompt Phase " + phase);
                 Check(log, ref fails,
-                    ObjectPlacementGuidedDialogue.Completion(phase).Contains("Phase " + phase),
-                    "Guided completion mentions Phase " + phase);
+                    ObjectPlacementGuidedDialogue.Completion(phase).Contains("guided Object Placement"),
+                    "Guided completion Flow line Phase " + phase);
 
                 ObjectPlacementGuidedBeat[] beats = ObjectPlacementGuidedBeats.ForPhase(phase);
                 Check(log, ref fails, beats != null && beats.Length >= 4,

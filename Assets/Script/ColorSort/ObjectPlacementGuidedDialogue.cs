@@ -1,7 +1,4 @@
-/// <summary>
-/// Canon Object Placement Guided lines (Flow + Dialogue).
-/// Phase-scoped so Guided difficulty matches Unguided Phase I–IV.
-/// </summary>
+/// <summary>Canon Object Placement Guided lines (Flow + Dialogue, new section).</summary>
 public static class ObjectPlacementGuidedDialogue
 {
     public static string Welcome(int phase)
@@ -9,55 +6,76 @@ public static class ObjectPlacementGuidedDialogue
         switch (ProgressionConfig.ClampPhase(phase))
         {
             case 2:
-                return "Phase II Object Placement. NEW: blue beverages need Grip and Trigger together → blue box.";
+                return "You're doing well! Now, let's make the activity a little more challenging. Some items will require you to use two controller inputs at the same time.";
             case 3:
-                return "Phase III Object Placement. NEW: green fragile items — approach from below and follow the screen input.";
+                return "Now, let's try handling a more challenging item. Pay attention to the instruction displayed on the screen. Some items will require you to approach them from a specific direction before you can pick them up.";
             case 4:
-                return "Phase IV Object Placement. NEW: brown gadgets (Trigger / timed Trigger) and box swaps every 5 items.";
+                return "You have reached the advanced sorting exercise! You will now handle different types of grocery items in randomized order. Remember to check the category and controller instruction before picking up each item.";
             default:
-                return "Phase I Object Placement. Welcome! Pick up groceries with the correct Grip/Trigger input and place them in the matching colored boxes.";
+                return "Welcome to the Object Placement station! In this activity, you will pick up different grocery items and place them into their corresponding colored boxes. You will need to identify each item's category, use the correct controller input, and carefully place it in the correct location.";
         }
     }
 
     public static string NonDominantReminder =>
-        "Use your non-dominant-hand controller for the entire activity.";
+        "Before starting, make sure you are using your non-dominant-hand controller. You will use this hand throughout the entire activity.";
 
     public static string ControlsOverview =>
-        "Grip = middle finger. Trigger = index finger. Some items need Grip, Trigger, or both together.";
+        "Before we begin, let me explain the controller inputs. Grip is activated using your middle finger, while Trigger is activated using your index finger. Depending on the item, you may need to use Grip, Trigger, or both buttons simultaneously. Once you pick up an item, move it toward the corresponding colored box. Release the required button or buttons once the item is inside the box.";
 
-    public static string SpoonFeedIntro =>
-        "First I will spoon-feed you. Follow every step exactly — I will tell you what to press and where to place.";
+    public static string YellowPractice =>
+        "Let's begin with a yellow item. Press and hold Grip to pick it up. Now, move it toward the yellow box. Once the item is inside, release Grip.";
 
-    public static string TestIntro =>
-        "Now a short test. Same skill — less coaching. Show me you remember.";
+    public static string RedPractice =>
+        "Great! Now, let's try a different control. This time, use Trigger to pick up the red item. Place it inside the red box and release the button.";
 
-    public static string PracticeHandoff(int phase) =>
-        "Great. Next is the full Phase " + ProgressionConfig.ClampPhase(phase) +
-        " practice set. I will keep correcting you if needed.";
+    public static string BlueDemo =>
+        "This beverage item belongs in the blue box. Press Grip and Trigger together to pick it up. Move it carefully and release both controls once it is inside.";
+
+    public static string GreenDemo =>
+        "This item requires you to approach it from below. Move your controller underneath the object before attempting to pick it up. Once you have successfully grabbed it, place it inside the green box.";
+
+    public static string TimedHint =>
+        "Pay close attention to the instruction displayed on the screen. Complete the required controller action within the given time limit.";
+
+    public static string Phase4Demo =>
+        "Each item will appear in a different order. Identify its category, check the required controller input, and place it inside the corresponding box.";
+
+    public static string Completion(int phase) =>
+        "Well done! You have completed the guided Object Placement activity. Your placement accuracy, completion time, and handling errors have been recorded. Let's review your performance.";
 
     public static string PracticePrompt(int phase)
     {
         switch (ProgressionConfig.ClampPhase(phase))
         {
             case 2:
-                return "Yellow = Grip → yellow box. Red = Trigger → red box. Blue = Grip+Trigger → blue box.";
+                return BlueDemo;
             case 3:
-                return "Fragile (green): approach from below, then follow the timed / joystick / grip cue.";
+                return GreenDemo;
             case 4:
-                return "Identify category + input, then place. After every 5 items, boxes may swap places.";
+                return Phase4Demo;
             default:
-                return "Yellow fruit = Grip → yellow box. Red vegetable = Trigger → red box.";
+                return YellowPractice;
         }
     }
 
     public static string WrongInput =>
         "That is not the correct button for this item. Check the instruction prompt and use the required controller input.";
 
+    public static string WrongTrigger =>
+        "Remember to use Trigger for this item. Try pressing and holding the correct button before moving it.";
+
+    public static string BothControls =>
+        "Both controls are required for this item. Press Grip and Trigger at the same time before moving it.";
+
     public static string WrongBox(string boxHint)
     {
         if (string.IsNullOrEmpty(boxHint))
-            return "That's the wrong box! Check the item's category and move it to the correct location.";
-        return "That's the wrong box! This item belongs in the " + boxHint + " box.";
+            return "That item was placed in the wrong box. Check its category and locate the correct box before trying again.";
+        if (boxHint == "yellow")
+            return "That's the wrong box! Look at the item's category again. This item belongs in the yellow box. Try moving it to the correct location.";
+        if (boxHint == "blue")
+            return "Check the item's category again. This item belongs in the blue box. Move it to the correct location.";
+        return "That item was placed in the wrong box. Check its category and locate the correct box before trying again.";
     }
 
     public static string WrongApproach =>
@@ -66,28 +84,18 @@ public static class ObjectPlacementGuidedDialogue
     public static string TooSlow =>
         "That took too long! Follow the displayed instruction and complete the required controller action within the time limit.";
 
+    public static string Dropped =>
+        "The item was dropped before reaching its destination. Pick it up again using the required control and carefully place it inside the correct box.";
+
     public static string BoxesMoved =>
-        "Attention! The boxes have changed positions. Observe their new locations, then continue sorting.";
+        "Attention! The boxes have changed positions. Take a moment to observe their new locations. Continue sorting each item into its corresponding box.";
 
-    public static string Completion(int phase) => PracticeHandoff(phase);
+    public static string GuidanceSummary(int phase, float accuracy, int incorrect) =>
+        GuidedFlowAssist.WithFinalLine(GuidedFlowAssist.GuidanceSummaryText());
 
-    public static string GuidanceSummary(int phase, float accuracy, int incorrect)
-    {
-        if (incorrect <= 0 && accuracy >= 90f)
-            return "Guidance: Strong control match — ready for Simulation when you are.";
-
-        switch (ProgressionConfig.ClampPhase(phase))
-        {
-            case 2:
-                return "Guidance: Recheck Grip vs Trigger vs Grip+Trigger before lifting each item.";
-            case 3:
-                return "Guidance: For green/fragile, approach from below and finish the timed cue quickly.";
-            case 4:
-                return "Guidance: After box swaps, pause, re-locate colors, then place carefully.";
-            default:
-                return "Guidance: Yellow→Grip, Red→Trigger. Focus on the matching box color.";
-        }
-    }
+    public static string SpoonFeedIntro => ControlsOverview;
+    public static string TestIntro => YellowPractice;
+    public static string PracticeHandoff(int phase) => Completion(phase);
 
     public static string BoxColorName(ObjectPlacementSortBox.BoxId id)
     {

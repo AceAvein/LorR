@@ -26,7 +26,8 @@ public class ReactionLightRound : MonoBehaviour
     {
         Red,
         Green,
-        Blue
+        Blue,
+        Yellow
     }
 
     class Target
@@ -38,6 +39,7 @@ public class ReactionLightRound : MonoBehaviour
         public float radius;
         public ReactionLightInputNeed required;
         public bool isLive;
+        public bool isDistractor;
         public int column;
     }
 
@@ -86,11 +88,13 @@ public class ReactionLightRound : MonoBehaviour
     bool guidedAwaitingTutorial;
     bool guidedLastTutorialSuccess;
     bool guidedLastWasMiss;
+    bool guidedLastWasDistraction;
     bool lastBlueFamily;
 
     static readonly Color Red = new Color(0.85f, 0.08f, 0.08f);
     static readonly Color Green = new Color(0.1f, 0.9f, 0.2f);
     static readonly Color Blue = new Color(0.15f, 0.45f, 1f);
+    static readonly Color Yellow = new Color(1f, 0.85f, 0.12f);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void AutoStart()
@@ -290,6 +294,7 @@ public class ReactionLightRound : MonoBehaviour
         guidedAwaitingTutorial = false;
         guidedLastTutorialSuccess = false;
         guidedLastWasMiss = false;
+        guidedLastWasDistraction = false;
         ActivePhase = ReactionLightPhaseConfig.ActivePhase;
         phaseSettings = ReactionLightPhaseConfig.Get(ActivePhase);
         ProfileManager.TryGetNonDominantLeft(out bool leftHand);
@@ -340,11 +345,13 @@ public class ReactionLightRound : MonoBehaviour
 
         Paint(ball, paint, need, true);
         liveTargets.Add(ball);
+        PaintPhase4Distractor(ball);
         flashOpen = true;
         flashEndsAt = Time.time + Mathf.Max(2.5f, phaseSettings.flashIntervalSec * 2f);
         guidedAwaitingTutorial = true;
         guidedLastTutorialSuccess = false;
         guidedLastWasMiss = false;
+        guidedLastWasDistraction = false;
         setOpen = true;
         running = true;
         inputFlash = ReactionLightPhaseConfig.InputHint(need);
@@ -375,6 +382,7 @@ public class ReactionLightRound : MonoBehaviour
     public bool GuidedAwaitingTutorialResult => guidedAwaitingTutorial;
     public bool GuidedLastTutorialSuccess => guidedLastTutorialSuccess;
     public bool GuidedLastWasMiss => guidedLastWasMiss;
+    public bool GuidedLastWasDistraction => guidedLastWasDistraction;
 
     public void EndGuidedLessonAndStartPractice()
     {
@@ -572,6 +580,7 @@ public class ReactionLightRound : MonoBehaviour
 
         Paint(ball, paint, need, true);
         liveTargets.Add(ball);
+        PaintPhase4Distractor(ball);
         flashOpen = true;
         flashEndsAt = Time.time + phaseSettings.flashIntervalSec;
         inputFlash = ReactionLightPhaseConfig.InputHint(need);
@@ -590,6 +599,7 @@ public class ReactionLightRound : MonoBehaviour
             guidedAwaitingTutorial = false;
             guidedLastTutorialSuccess = false;
             guidedLastWasMiss = true;
+            guidedLastWasDistraction = false;
             ShowWord("Oops");
             BallDropSounds.PlayMiss();
             ClearLiveTargets();
@@ -632,6 +642,30 @@ public class ReactionLightRound : MonoBehaviour
         }
     }
 
+    void PaintPhase4Distractor(Target active)
+    {
+        if (phaseSettings.mode != ReactionLightRuleMode.ColorPosition || balls.Count < 2)
+            return;
+
+        Target distractor = null;
+        for (int i = 0; i < 8; i++)
+        {
+            Target candidate = balls[Random.Range(0, balls.Count)];
+            if (candidate != null && candidate != active)
+            {
+                distractor = candidate;
+                break;
+            }
+        }
+
+        if (distractor == null)
+            return;
+
+        Paint(distractor, LightKind.Yellow, ReactionLightInputNeed.Any, false);
+        distractor.isDistractor = true;
+        liveTargets.Add(distractor);
+    }
+
     void ClearLiveTargets()
     {
         for (int i = 0; i < liveTargets.Count; i++)
@@ -639,6 +673,7 @@ public class ReactionLightRound : MonoBehaviour
             if (liveTargets[i] != null)
             {
                 liveTargets[i].isLive = false;
+                liveTargets[i].isDistractor = false;
                 liveTargets[i].required = ReactionLightInputNeed.Any;
             }
         }
@@ -777,6 +812,34 @@ public class ReactionLightRound : MonoBehaviour
     {
         if (!running || !setOpen)
             return;
+
+        if (ball.isDistractor)
+        {
+            if (guidedLessonShell)
+            {
+                guidedAwaitingTutorial = false;
+                guidedLastTutorialSuccess = false;
+                guidedLastWasMiss = false;
+                guidedLastWasDistraction = true;
+                ShowWord("Wrong");
+                BallDropSounds.PlayMiss();
+                flashOpen = false;
+                ClearLiveTargets();
+                PaintAll(LightKind.Red);
+                return;
+            }
+
+            redHits++;
+            ShowWord("Wrong");
+            BallDropSounds.PlayMiss();
+            timeRemaining -= RedPenalty;
+            if (timeRemaining <= 0f)
+            {
+                timeRemaining = 0f;
+                EndRound();
+            }
+            return;
+        }
 
         if (ball.isLive)
         {
@@ -1260,14 +1323,16 @@ public class ReactionLightRound : MonoBehaviour
         ball.kind = kind;
         ball.required = need;
         ball.isLive = live;
+        ball.isDistractor = kind == LightKind.Yellow;
         if (ball.material == null)
             return;
-
         Color color = Red;
         if (kind == LightKind.Green)
             color = Green;
         else if (kind == LightKind.Blue)
             color = Blue;
+        else if (kind == LightKind.Yellow)
+            color = Yellow;
 
         if (ball.material.HasProperty("_BaseColor"))
             ball.material.SetColor("_BaseColor", color);

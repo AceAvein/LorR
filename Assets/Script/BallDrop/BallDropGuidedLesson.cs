@@ -100,6 +100,7 @@ public class BallDropGuidedLesson : MonoBehaviour
     {
         IsRunning = true;
         IsComplete = false;
+        GuidedFlowAssist.Reset();
         int phase = BallDropGuidedMode.ActivePhase;
         BallDropGuidedBeat[] beats = BallDropGuidedBeats.ForPhase(phase);
 
@@ -144,6 +145,10 @@ public class BallDropGuidedLesson : MonoBehaviour
 
             yield return Speak(beat.line);
             yield return WaitForSuccessfulCatch(beat);
+            if (BallDropGuidedMode.ActivePhase >= 3)
+                yield return Speak(BallDropGuidedDialogue.CorrectType);
+            else
+                yield return Speak(BallDropGuidedDialogue.NiceCatch);
             if (rivera != null)
                 rivera.Agree();
             yield return new WaitForSeconds(beat.waitAfter);
@@ -171,6 +176,11 @@ public class BallDropGuidedLesson : MonoBehaviour
             if (round == null || dropSystem == null)
                 yield break;
 
+            bool dual = BallDropGuidedMode.ActivePhase >= 4;
+            BallDropDistractorPrompt prompt = dual ? BallDropDistractorPrompt.Ensure() : null;
+            if (prompt != null)
+                prompt.ArmTutorialPrompt();
+
             round.GuidedArmForTutorialDrop();
             GameObject spawned = dropSystem.SpawnTutorial(beat.ballKind, beat.action, beat.fallSpeed);
             if (spawned == null)
@@ -182,12 +192,33 @@ public class BallDropGuidedLesson : MonoBehaviour
             while (round.GuidedAwaitingTutorialResult)
                 yield return null;
 
-            if (round.GuidedLastTutorialSuccess)
-                yield break;
+            if (dual && prompt != null)
+            {
+                float waitPrompt = Time.time + 2.4f;
+                while (prompt.Live && Time.time < waitPrompt)
+                    yield return null;
+            }
 
-            string fail = beat.action == BallDropAction.Deflect || beat.action == BallDropAction.CatchTrigger
-                ? BallDropGuidedDialogue.WrongType(beat.action)
-                : BallDropGuidedDialogue.MissNoGrip;
+            bool catchOk = round.GuidedLastTutorialSuccess;
+            bool promptOk = !dual || (prompt != null && prompt.LastHit);
+            if (catchOk && promptOk)
+            {
+                if (dual)
+                    yield return Speak(BallDropGuidedDialogue.BothTasks);
+                yield break;
+            }
+
+            GuidedFlowAssist.NoteCorrection();
+            GuidedFlowAssist.NoteRetry();
+            string fail;
+            if (dual && catchOk && !promptOk)
+                fail = BallDropGuidedDialogue.MissedPrompt;
+            else if (dual && !catchOk)
+                fail = BallDropGuidedDialogue.MissBallWithPrompt;
+            else if (beat.action == BallDropAction.Deflect || beat.action == BallDropAction.CatchTrigger)
+                fail = BallDropGuidedDialogue.WrongType(beat.action);
+            else
+                fail = BallDropGuidedDialogue.MissNoGrip;
             yield return Speak(fail);
             yield return new WaitForSeconds(retryDelay);
         }

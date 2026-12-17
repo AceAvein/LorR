@@ -230,23 +230,32 @@ public class ObjectPlacementGuidedCoach : MonoBehaviour
     public void OnWrongInput()
     {
         wrongInputCount++;
-        ShowHint(ObjectPlacementGuidedDialogue.WrongInput, 2.2f);
+        GuidedFlowAssist.NoteCorrection();
+        string line = ObjectPlacementGuidedDialogue.WrongInput;
+        if (phase == 2)
+            line = ObjectPlacementGuidedDialogue.BothControls;
+        else if (phase <= 1)
+            line = ObjectPlacementGuidedDialogue.WrongInput;
+        ShowHint(line, 2.2f);
     }
 
     public void OnWrongApproach()
     {
+        GuidedFlowAssist.NoteCorrection();
         ShowHint(ObjectPlacementGuidedDialogue.WrongApproach, 2.2f);
     }
 
     public void OnTooSlow()
     {
         tooSlowCount++;
+        GuidedFlowAssist.NoteCorrection();
         ShowHint(ObjectPlacementGuidedDialogue.TooSlow, 2.0f);
     }
 
     public void OnWrongBox(ObjectPlacementGroceryKind kind)
     {
         wrongBoxCount++;
+        GuidedFlowAssist.NoteCorrection();
         ObjectPlacementSortBox.BoxId box = ObjectPlacementPhaseConfig.BoxForKind(kind);
         ShowHint(ObjectPlacementGuidedDialogue.WrongBox(ObjectPlacementGuidedDialogue.BoxColorName(box)), 2.4f);
     }
@@ -263,14 +272,7 @@ public class ObjectPlacementGuidedCoach : MonoBehaviour
 
     public string BuildGuidanceSummary(float accuracy, int incorrect)
     {
-        string tip = ObjectPlacementGuidedDialogue.GuidanceSummary(phase, accuracy, incorrect);
-        if (wrongInputCount > 0)
-            tip += " Wrong inputs: " + wrongInputCount + ".";
-        if (wrongBoxCount > 0)
-            tip += " Wrong boxes: " + wrongBoxCount + ".";
-        if (tooSlowCount > 0)
-            tip += " Timed misses: " + tooSlowCount + ".";
-        return tip;
+        return ObjectPlacementGuidedDialogue.GuidanceSummary(phase, accuracy, incorrect);
     }
 
     public static void AppendGuidanceSummary(Transform panel, ColorSortReport report)

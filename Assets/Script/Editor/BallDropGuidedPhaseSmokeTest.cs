@@ -40,7 +40,15 @@ public static class BallDropGuidedPhaseSmokeTest
                 }
 
                 Check(log, ref fails, hasCatch, "Phase " + phase + " has gated PlayerCatch");
+                Check(log, ref fails,
+                    BallDropGuidedDialogue.Welcome(phase).Contains("Ball Drop") ||
+                    BallDropGuidedDialogue.Welcome(phase).Contains("interception") ||
+                    BallDropGuidedDialogue.Welcome(phase).Contains("progress") ||
+                    BallDropGuidedDialogue.Welcome(phase).Contains("advanced"),
+                    "Flow welcome Phase " + phase);
             }
+
+            Check(log, ref fails, BallDropPhaseConfig.Get(4).useDistractor, "Phase IV dual-task prompt enabled");
 
             Check(log, ref fails,
                 File.Exists(Path.GetFullPath(Path.Combine(Application.dataPath, "Script", "BallDrop", "BallDropGuidedLesson.cs"))),
