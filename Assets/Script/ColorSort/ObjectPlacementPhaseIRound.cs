@@ -1409,8 +1409,7 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
             else
             {
                 BallDropSounds.PlayMiss();
-                if (ObjectPlacementGuidedCoach.Instance != null && item != null)
-                    ObjectPlacementGuidedCoach.Instance.OnWrongBox(item.Kind);
+                // Lesson Speak owns wrong-box VO; skip coach to avoid double audio.
                 if (station != null)
                     station.SetScreenText("TRY AGAIN");
             }

@@ -315,6 +315,7 @@ public class ObjectPlacementGuidedCoach : MonoBehaviour
         flashUntil = Time.time + Mathf.Max(0.5f, seconds);
         if (station != null)
             station.SetScreenText(message);
+        ObjectPlacementGuidedVoices.PlayLine(message);
         Debug.Log("[ObjectPlacementGuided] " + message);
     }
 }
