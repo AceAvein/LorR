@@ -88,6 +88,15 @@ public class ReactionLightRound : MonoBehaviour
     bool guidedAwaitingTutorial;
     bool guidedLastTutorialSuccess;
     bool guidedLastWasMiss;
+    bool guidedAwaitingStartButton;
+    bool guidedAwaitingGesture;
+    ReactionLightInputNeed guidedGestureNeed = ReactionLightInputNeed.Any;
+    float guidedGestureHeldFor;
+    const float GuidedGestureHoldSeconds = 0.55f;
+    readonly List<GameObject> tutorialNotes = new List<GameObject>();
+    bool hudTextsResolved;
+    bool wristHudsResolved;
+    string lastHudLevel;
     bool guidedLastWasDistraction;
     bool lastBlueFamily;
 
@@ -151,6 +160,7 @@ public class ReactionLightRound : MonoBehaviour
         if (Instance == this)
             Instance = null;
 
+        ClearTutorialNotes();
         grip?.Dispose();
         trigger?.Dispose();
     }
@@ -174,10 +184,13 @@ public class ReactionLightRound : MonoBehaviour
 
         if (guidedLessonShell)
         {
-            RefreshHud();
-            ReadPokes();
-            if (setOpen && flashOpen && Time.time >= flashEndsAt)
-                MissFlash();
+            // Tutorial: no flash timeout — wait until the player succeeds or errs.
+            // Avoid full HUD rescans every frame (Editor OnBeforeAssemblyReload hang risk).
+            RefreshHudIfChanged();
+            if (guidedAwaitingGesture)
+                PollGuidedGesture();
+            else if (!guidedAwaitingStartButton)
+                ReadPokes();
             return;
         }
 
@@ -221,7 +234,14 @@ public class ReactionLightRound : MonoBehaviour
     {
         if (ReactionLightGuidedMode.IsActive)
         {
-            BeginGuidedOrPractice();
+            if (GuidedConsumeStartButtonPress())
+                return;
+
+            ReactionLightGuidedLesson lesson = ReactionLightGuidedLesson.Instance;
+            if (lesson == null)
+                lesson = Object.FindAnyObjectByType<ReactionLightGuidedLesson>();
+            if (lesson != null && !lesson.IsRunning && !lesson.IsComplete)
+                lesson.BeginFromStartButton();
             return;
         }
 
@@ -238,12 +258,22 @@ public class ReactionLightRound : MonoBehaviour
         // After intro, ignore UI Start — player must poke Btn_Start_World.
     }
 
-    /// <summary>World Btn_Start_World poke — starts countdown + round after intro unlock.</summary>
+    /// <summary>World Btn_Start_World poke — Guided: lesson step / Unguided: countdown.</summary>
     public void StartFromWorldButton()
     {
         if (ReactionLightGuidedMode.IsActive)
         {
-            BeginGuidedOrPractice();
+            if (GuidedConsumeStartButtonPress())
+                return;
+
+            ReactionLightGuidedLesson lesson = ReactionLightGuidedLesson.Instance;
+            if (lesson == null)
+                lesson = Object.FindAnyObjectByType<ReactionLightGuidedLesson>();
+
+            // Lesson auto-boots; ignore stray Start presses while teaching.
+            if (lesson != null && (lesson.IsRunning || !lesson.IsComplete))
+                return;
+
             return;
         }
 
@@ -252,26 +282,6 @@ public class ReactionLightRound : MonoBehaviour
         if (running || countingDown)
             return;
         if (!ReactionLightIntroDirector.IsTrainingUnlocked)
-            return;
-
-        StartFromWorldAfterCheck();
-    }
-
-    void BeginGuidedOrPractice()
-    {
-        ReactionLightGuidedLesson lesson = ReactionLightGuidedLesson.Instance;
-        if (lesson == null)
-            lesson = Object.FindAnyObjectByType<ReactionLightGuidedLesson>();
-
-        if (lesson != null && !lesson.IsComplete && !lesson.IsRunning)
-        {
-            if (objectiveScreen != null)
-                objectiveScreen.SetActive(false);
-            lesson.BeginFromStartButton();
-            return;
-        }
-
-        if (lesson != null && lesson.IsRunning)
             return;
 
         StartFromWorldAfterCheck();
@@ -292,6 +302,9 @@ public class ReactionLightRound : MonoBehaviour
     {
         guidedLessonShell = true;
         guidedAwaitingTutorial = false;
+        guidedAwaitingStartButton = false;
+        guidedAwaitingGesture = false;
+        guidedGestureHeldFor = 0f;
         guidedLastTutorialSuccess = false;
         guidedLastWasMiss = false;
         guidedLastWasDistraction = false;
@@ -347,16 +360,89 @@ public class ReactionLightRound : MonoBehaviour
         liveTargets.Add(ball);
         PaintPhase4Distractor(ball);
         flashOpen = true;
-        flashEndsAt = Time.time + Mathf.Max(2.5f, phaseSettings.flashIntervalSec * 2f);
+        flashEndsAt = float.PositiveInfinity;
         guidedAwaitingTutorial = true;
         guidedLastTutorialSuccess = false;
         guidedLastWasMiss = false;
         guidedLastWasDistraction = false;
         setOpen = true;
         running = true;
-        inputFlash = ReactionLightPhaseConfig.InputHint(need);
-        inputFlashUntil = Time.time + 1.2f;
+        inputFlash = TutorialHudHint(need, beat);
+        inputFlashUntil = float.PositiveInfinity;
+        ShowTutorialNotes(beat, ball, need);
         RefreshHud();
+    }
+
+    static string TutorialHudHint(ReactionLightInputNeed need, ReactionLightGuidedBeat beat)
+    {
+        string core = ReactionLightPhaseConfig.InputHint(need);
+        if (beat.preferLeftColumn)
+            return core + " · LEFT";
+        if (beat.preferRightColumn)
+            return core + " · RIGHT";
+        if (need == ReactionLightInputNeed.Any)
+            return "POKE · no rush";
+        return core + " · no rush";
+    }
+
+    void ShowTutorialNotes(ReactionLightGuidedBeat beat, Target active, ReactionLightInputNeed need)
+    {
+        ClearTutorialNotes();
+        if (active == null)
+            return;
+
+        AttachTutorialNote(
+            active.transform,
+            ReactionLightGuidedDialogue.BallNote(need, beat.preferLeftColumn, beat.preferRightColumn),
+            new Color(0.2f, 0.95f, 0.45f));
+
+        for (int i = 0; i < liveTargets.Count; i++)
+        {
+            Target t = liveTargets[i];
+            if (t == null || t == active || !t.isDistractor)
+                continue;
+            AttachTutorialNote(t.transform, ReactionLightGuidedDialogue.DistractorNote, new Color(1f, 0.85f, 0.2f));
+        }
+    }
+
+    void AttachTutorialNote(Transform ball, string text, Color color)
+    {
+        if (ball == null || string.IsNullOrEmpty(text))
+            return;
+
+        // Lightweight world TMP (no Canvas) — cheaper create/destroy during Guided retries.
+        GameObject note = new GameObject("TutorialBallNote");
+        note.transform.SetParent(ball, false);
+        note.transform.localPosition = new Vector3(0f, 0.16f, 0f);
+        note.transform.localRotation = Quaternion.identity;
+        note.transform.localScale = Vector3.one * 0.012f;
+
+        TextMeshPro label = note.AddComponent<TextMeshPro>();
+        label.text = text;
+        label.fontSize = 8f;
+        label.alignment = TextAlignmentOptions.Center;
+        label.color = color;
+        label.fontStyle = FontStyles.Bold;
+        label.enableAutoSizing = false;
+        label.textWrappingMode = TextWrappingModes.Normal;
+        label.raycastTarget = false;
+        if (TMP_Settings.defaultFontAsset != null)
+            label.font = TMP_Settings.defaultFontAsset;
+        if (label.renderer != null)
+            label.renderer.sortingOrder = 80;
+
+        note.AddComponent<ReactionLightTutorialNoteBillboard>();
+        tutorialNotes.Add(note);
+    }
+
+    void ClearTutorialNotes()
+    {
+        for (int i = 0; i < tutorialNotes.Count; i++)
+        {
+            if (tutorialNotes[i] != null)
+                Destroy(tutorialNotes[i]);
+        }
+        tutorialNotes.Clear();
     }
 
     Target PickTutorialBall(ReactionLightGuidedBeat beat)
@@ -383,16 +469,156 @@ public class ReactionLightRound : MonoBehaviour
     public bool GuidedLastTutorialSuccess => guidedLastTutorialSuccess;
     public bool GuidedLastWasMiss => guidedLastWasMiss;
     public bool GuidedLastWasDistraction => guidedLastWasDistraction;
+    public bool GuidedAwaitingStartButton => guidedAwaitingStartButton;
+    public bool GuidedAwaitingGesture => guidedAwaitingGesture;
 
-    public void EndGuidedLessonAndStartPractice()
+    public void GuidedBeginAwaitGesture(ReactionLightInputNeed need)
+    {
+        if (!guidedLessonShell)
+            BeginGuidedLessonShell();
+
+        guidedAwaitingGesture = true;
+        guidedGestureNeed = need;
+        guidedGestureHeldFor = 0f;
+        ClearLiveTargets();
+        PaintAll(LightKind.Red);
+        flashOpen = false;
+        inputFlash = ReactionLightPhaseConfig.InputHint(need);
+        inputFlashUntil = float.PositiveInfinity;
+        ShowGestureNote(need);
+        RefreshHud();
+    }
+
+    void PollGuidedGesture()
+    {
+        if (!guidedAwaitingGesture)
+            return;
+        if (grip == null || trigger == null)
+            BindHand();
+
+        if (GestureMatches(guidedGestureNeed))
+        {
+            guidedGestureHeldFor += Time.deltaTime;
+            if (guidedGestureHeldFor >= GuidedGestureHoldSeconds)
+            {
+                guidedAwaitingGesture = false;
+                guidedGestureHeldFor = 0f;
+                ClearTutorialNotes();
+                inputFlash = null;
+                inputFlashUntil = 0f;
+                ShowWord("Great");
+                BallDropSounds.PlayCatch();
+                RefreshHud();
+            }
+        }
+        else
+        {
+            guidedGestureHeldFor = 0f;
+        }
+    }
+
+    bool GestureMatches(ReactionLightInputNeed need)
+    {
+        float g = grip != null ? grip.ReadValue<float>() : 0f;
+        float t = trigger != null ? trigger.ReadValue<float>() : 0f;
+        switch (need)
+        {
+            case ReactionLightInputNeed.Trigger:
+                return t >= Pressed && g < Pressed;
+            case ReactionLightInputNeed.Grip:
+                return g >= Pressed && t < Pressed;
+            default:
+                return g >= Pressed || t >= Pressed;
+        }
+    }
+
+    void ShowGestureNote(ReactionLightInputNeed need)
+    {
+        ClearTutorialNotes();
+        Transform hand = PlayerHands.WritingController(useRightHand);
+        if (hand == null)
+            return;
+        AttachTutorialNote(
+            hand,
+            ReactionLightGuidedDialogue.GestureNote(need),
+            new Color(0.35f, 0.85f, 1f));
+    }
+
+    public void GuidedBeginAwaitStartButton(string note)
+    {
+        if (!guidedLessonShell)
+            BeginGuidedLessonShell();
+
+        guidedAwaitingStartButton = true;
+        ClearLiveTargets();
+        PaintAll(LightKind.Red);
+        flashOpen = false;
+        inputFlash = "START";
+        inputFlashUntil = float.PositiveInfinity;
+        ShowStartButtonNote(note);
+        RefreshHud();
+    }
+
+    public bool GuidedConsumeStartButtonPress()
+    {
+        if (!guidedAwaitingStartButton)
+            return false;
+
+        guidedAwaitingStartButton = false;
+        ClearTutorialNotes();
+        inputFlash = null;
+        inputFlashUntil = 0f;
+        ShowWord("Great");
+        BallDropSounds.PlayCatch();
+        RefreshHud();
+        return true;
+    }
+
+    void ShowStartButtonNote(string note)
+    {
+        ClearTutorialNotes();
+        Transform start = FindStartButtonTransform();
+        if (start == null)
+            return;
+        AttachTutorialNote(start, string.IsNullOrEmpty(note)
+            ? ReactionLightGuidedDialogue.StartButtonNote
+            : note, new Color(0.25f, 1f, 0.45f));
+    }
+
+    static Transform FindStartButtonTransform()
+    {
+        GameObject go = GameObject.Find("Btn_Start_World");
+        return go != null ? go.transform : null;
+    }
+
+    /// <summary>Guided tutorial finished — results + Proceed Simulation. No timed practice.</summary>
+    public void EndGuidedLessonShowResults()
     {
         guidedLessonShell = false;
         guidedAwaitingTutorial = false;
+        guidedAwaitingStartButton = false;
+        guidedAwaitingGesture = false;
+        guidedGestureHeldFor = 0f;
         ClearLiveTargets();
+        ClearTutorialNotes();
         PaintAll(LightKind.Red);
         running = false;
         setOpen = false;
-        StartFromWorldAfterCheck();
+        flashOpen = false;
+        countingDown = false;
+        SetBallsVisible(false);
+        HideGameplayHud();
+        HideWristHud();
+        HideWord();
+        inputFlash = null;
+        inputFlashUntil = 0f;
+        ShowResults();
+    }
+
+    /// <summary>Obsolete path — Guided must not start Simulation play.</summary>
+    public void EndGuidedLessonAndStartPractice()
+    {
+        EndGuidedLessonShowResults();
     }
 
     public void ChooseLeftHand()
@@ -602,8 +828,11 @@ public class ReactionLightRound : MonoBehaviour
             guidedLastWasDistraction = false;
             ShowWord("Oops");
             BallDropSounds.PlayMiss();
+            ClearTutorialNotes();
             ClearLiveTargets();
             PaintAll(LightKind.Red);
+            inputFlash = null;
+            inputFlashUntil = 0f;
             return;
         }
 
@@ -668,6 +897,7 @@ public class ReactionLightRound : MonoBehaviour
 
     void ClearLiveTargets()
     {
+        ClearTutorialNotes();
         for (int i = 0; i < liveTargets.Count; i++)
         {
             if (liveTargets[i] != null)
@@ -734,6 +964,27 @@ public class ReactionLightRound : MonoBehaviour
             return;
 
         GameObject screen = FindNamed("ResultsScreen");
+        if (screen == null)
+        {
+            // ResultsScreen is usually inactive until end — GameObject.Find misses it.
+            ReactionLightResults existing = Object.FindFirstObjectByType<ReactionLightResults>(FindObjectsInactive.Include);
+            if (existing != null)
+                screen = existing.gameObject;
+        }
+
+        if (screen == null)
+        {
+            Transform[] named = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < named.Length; i++)
+            {
+                if (named[i] != null && named[i].name == "ResultsScreen")
+                {
+                    screen = named[i].gameObject;
+                    break;
+                }
+            }
+        }
+
         if (screen == null)
             return;
 
@@ -826,6 +1077,8 @@ public class ReactionLightRound : MonoBehaviour
                 flashOpen = false;
                 ClearLiveTargets();
                 PaintAll(LightKind.Red);
+                inputFlash = null;
+                inputFlashUntil = 0f;
                 return;
             }
 
@@ -855,6 +1108,8 @@ public class ReactionLightRound : MonoBehaviour
                     flashOpen = false;
                     ClearLiveTargets();
                     PaintAll(LightKind.Red);
+                    inputFlash = null;
+                    inputFlashUntil = 0f;
                     return;
                 }
 
@@ -883,6 +1138,8 @@ public class ReactionLightRound : MonoBehaviour
                 flashEndsAt = float.PositiveInfinity;
                 ClearLiveTargets();
                 PaintAll(LightKind.Red);
+                inputFlash = null;
+                inputFlashUntil = 0f;
                 return;
             }
 
@@ -898,9 +1155,24 @@ public class ReactionLightRound : MonoBehaviour
             return;
         }
 
-        // Red (idle / non-target) = error.
+        // Red (idle / non-target) = error. Guided: count as miss so the step retries.
         if (guidedLessonShell)
+        {
+            if (!flashOpen || !guidedAwaitingTutorial)
+                return;
+            guidedAwaitingTutorial = false;
+            guidedLastTutorialSuccess = false;
+            guidedLastWasMiss = true;
+            guidedLastWasDistraction = false;
+            ShowWord("Wrong");
+            BallDropSounds.PlayMiss();
+            flashOpen = false;
+            ClearLiveTargets();
+            PaintAll(LightKind.Red);
+            inputFlash = null;
+            inputFlashUntil = 0f;
             return;
+        }
 
         redHits++;
         ShowWord("Wrong");
@@ -1165,19 +1437,8 @@ public class ReactionLightRound : MonoBehaviour
 
     static GameObject FindNamed(string objectName)
     {
-        // Prefer cheap lookup; fall back to one scan only when needed.
-        GameObject direct = GameObject.Find(objectName);
-        if (direct != null)
-            return direct;
-
-        Transform[] transforms = FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-        for (int i = 0; i < transforms.Length; i++)
-        {
-            if (transforms[i].name == objectName)
-                return transforms[i].gameObject;
-        }
-
-        return null;
+        // Active-only cheap lookup. Do not scan every Transform (Editor freeze risk).
+        return GameObject.Find(objectName);
     }
 
     void ShowGameplayHud()
@@ -1194,14 +1455,20 @@ public class ReactionLightRound : MonoBehaviour
             hud.HideGameplay();
     }
 
+    void RefreshHudIfChanged()
+    {
+        string level = !string.IsNullOrEmpty(inputFlash)
+            ? inputFlash
+            : ReactionLightPhaseConfig.PhaseLabel(ActivePhase) + " · Tutorial";
+        if (level == lastHudLevel)
+            return;
+        lastHudLevel = level;
+        RefreshHud();
+    }
+
     void RefreshHud()
     {
-        if (levelValues.Count == 0)
-            FindTexts("Level Value", levelValues);
-        if (timerValues.Count == 0)
-            FindTexts("Timer Value", timerValues);
-        if (setValues.Count == 0)
-            FindTexts("Sets Value", setValues);
+        EnsureHudTexts();
 
         int seconds = Mathf.Max(0, Mathf.CeilToInt(timeRemaining));
         int shownSet = setIndex + 1;
@@ -1213,13 +1480,25 @@ public class ReactionLightRound : MonoBehaviour
         string level = !string.IsNullOrEmpty(inputFlash)
             ? inputFlash
             : ReactionLightPhaseConfig.PhaseLabel(ActivePhase) + " · Set " + shownSet;
+        lastHudLevel = level;
         SetTexts(levelValues, level);
         SetTexts(timerValues, seconds.ToString());
         SetTexts(setValues, shownSet + "/" + setTotal);
 
-        ReactionLightBoard boardHud = FindFirstObjectByType<ReactionLightBoard>();
-        if (boardHud != null)
-            boardHud.SetTimeSeconds(timeRemaining);
+        if (boardUi == null)
+            boardUi = FindFirstObjectByType<ReactionLightBoard>();
+        if (boardUi != null)
+            boardUi.SetTimeSeconds(timeRemaining);
+    }
+
+    void EnsureHudTexts()
+    {
+        if (hudTextsResolved)
+            return;
+        hudTextsResolved = true;
+        FindTexts("Level Value", levelValues);
+        FindTexts("Timer Value", timerValues);
+        FindTexts("Sets Value", setValues);
     }
 
     void HideWristHud()
@@ -1242,21 +1521,19 @@ public class ReactionLightRound : MonoBehaviour
 
     void ResolveWristHuds()
     {
-        if (leftWristHud != null && rightWristHud != null)
+        if (wristHudsResolved)
             return;
+        wristHudsResolved = true;
 
-        Transform[] transforms = FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-        for (int i = 0; i < transforms.Length; i++)
-        {
-            string canvasName = transforms[i].name;
-            if (canvasName != "Hand Canvas" && canvasName != "Left Hand Canvas" && canvasName != "Right Hand Canvas")
-                continue;
-
-            if (canvasName == "Left Hand Canvas" || IsUnder(transforms[i], "Left Controller") || IsUnder(transforms[i], "Left Hand Model"))
-                leftWristHud = transforms[i].gameObject;
-            else if (canvasName == "Right Hand Canvas" || IsUnder(transforms[i], "Right Controller") || IsUnder(transforms[i], "Right Hand Model"))
-                rightWristHud = transforms[i].gameObject;
-        }
+        // Cheap named lookups only — never scan every Transform in the scene.
+        GameObject left = GameObject.Find("Left Hand Canvas");
+        if (left == null)
+            left = GameObject.Find("Hand Canvas");
+        GameObject right = GameObject.Find("Right Hand Canvas");
+        if (left != null)
+            leftWristHud = left;
+        if (right != null)
+            rightWristHud = right;
     }
 
     static bool IsUnder(Transform child, string ancestorName)
@@ -1493,4 +1770,19 @@ public class ReactionLightRound : MonoBehaviour
         }
     }
 
+}
+
+/// <summary>Keeps Guided tutorial ball notes facing the HMD / main camera.</summary>
+public class ReactionLightTutorialNoteBillboard : MonoBehaviour
+{
+    void LateUpdate()
+    {
+        Camera cam = Camera.main;
+        if (cam == null)
+            return;
+        Vector3 toCam = cam.transform.position - transform.position;
+        if (toCam.sqrMagnitude < 0.0001f)
+            return;
+        transform.rotation = Quaternion.LookRotation(-toCam.normalized, Vector3.up);
+    }
 }

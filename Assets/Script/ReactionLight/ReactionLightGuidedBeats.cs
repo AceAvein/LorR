@@ -1,11 +1,14 @@
 /// <summary>
-/// Flow + Dialogue Reaction Light Guided beats.
-/// Phase IV practice uses bible color+position mapping plus Flow distraction lights.
+/// Super-Guided Reaction Light beats.
+/// 1 Welcome → 2 Teach controller poke gesture (gated) → 3 Start → 4 Demo → 5 Board poke → end.
 /// </summary>
 public enum ReactionLightGuidedBeatKind
 {
     Talk = 0,
-    PlayerFlash = 1
+    PlayerFlash = 1,
+    HandDemo = 2,
+    WaitStartButton = 3,
+    WaitGesture = 4
 }
 
 public struct ReactionLightGuidedBeat
@@ -37,10 +40,19 @@ public static class ReactionLightGuidedBeats
         return new[]
         {
             Talk(ReactionLightGuidedDialogue.Welcome(1)),
-            Talk(ReactionLightGuidedDialogue.NonDominant),
-            Talk(ReactionLightGuidedDialogue.DemoBasic),
-            Talk(ReactionLightGuidedDialogue.Phase1IntroPractice),
-            Flash(ReactionLightGuidedDialogue.YourTurnBasic, ReactionLightInputNeed.Any),
+            // Step 2: teach poke on hand/controller, then player must do the gesture.
+            Talk(ReactionLightGuidedDialogue.TeachPoke(1)),
+            Talk(ReactionLightGuidedDialogue.TryPokeGestureNow(1)),
+            Gesture(ReactionLightGuidedDialogue.GestureGripOrTrigger, ReactionLightInputNeed.Any),
+            // Step 3: green Start.
+            Talk(ReactionLightGuidedDialogue.TeachStartButton),
+            Talk(ReactionLightGuidedDialogue.PressStartNow),
+            WaitStart(),
+            // Step 4: cutscene-style demo (Dr. Talk only).
+            HandDemo(),
+            // Step 5: poke green on the board.
+            Talk(ReactionLightGuidedDialogue.YourTurnPoke(1)),
+            Flash(ReactionLightGuidedDialogue.PokeHerePrompt, ReactionLightInputNeed.Any),
             Talk(ReactionLightGuidedDialogue.Completion(1))
         };
     }
@@ -50,9 +62,17 @@ public static class ReactionLightGuidedBeats
         return new[]
         {
             Talk(ReactionLightGuidedDialogue.Welcome(2)),
-            Talk(ReactionLightGuidedDialogue.DemoTwoColor),
-            Flash(ReactionLightGuidedDialogue.Phase2Practice, ReactionLightInputNeed.Grip),
-            Flash(ReactionLightGuidedDialogue.Phase2Practice, ReactionLightInputNeed.Trigger),
+            Talk(ReactionLightGuidedDialogue.TeachPoke(2)),
+            Talk(ReactionLightGuidedDialogue.TryPokeGestureNow(2)),
+            Gesture(ReactionLightGuidedDialogue.GestureGripOnly, ReactionLightInputNeed.Grip),
+            Gesture(ReactionLightGuidedDialogue.GestureTriggerOnly, ReactionLightInputNeed.Trigger),
+            Talk(ReactionLightGuidedDialogue.TeachStartButton),
+            Talk(ReactionLightGuidedDialogue.PressStartNow),
+            WaitStart(),
+            HandDemo(),
+            Talk(ReactionLightGuidedDialogue.YourTurnPoke(2)),
+            Flash(ReactionLightGuidedDialogue.PokeGripPrompt, ReactionLightInputNeed.Grip),
+            Flash(ReactionLightGuidedDialogue.PokeTriggerPrompt, ReactionLightInputNeed.Trigger),
             Talk(ReactionLightGuidedDialogue.Completion(2))
         };
     }
@@ -62,9 +82,17 @@ public static class ReactionLightGuidedBeats
         return new[]
         {
             Talk(ReactionLightGuidedDialogue.Welcome(3)),
-            Talk(ReactionLightGuidedDialogue.DemoMulti),
-            Flash(ReactionLightGuidedDialogue.Phase3Practice, ReactionLightInputNeed.Grip),
-            Flash(ReactionLightGuidedDialogue.Phase3Practice, ReactionLightInputNeed.Trigger),
+            Talk(ReactionLightGuidedDialogue.TeachPoke(3)),
+            Talk(ReactionLightGuidedDialogue.TryPokeGestureNow(3)),
+            Gesture(ReactionLightGuidedDialogue.GestureGripOnly, ReactionLightInputNeed.Grip),
+            Gesture(ReactionLightGuidedDialogue.GestureTriggerOnly, ReactionLightInputNeed.Trigger),
+            Talk(ReactionLightGuidedDialogue.TeachStartButton),
+            Talk(ReactionLightGuidedDialogue.PressStartNow),
+            WaitStart(),
+            HandDemo(),
+            Talk(ReactionLightGuidedDialogue.YourTurnPoke(3)),
+            Flash(ReactionLightGuidedDialogue.PokeGripPrompt, ReactionLightInputNeed.Grip),
+            Flash(ReactionLightGuidedDialogue.PokeTriggerPrompt, ReactionLightInputNeed.Trigger),
             Talk(ReactionLightGuidedDialogue.Completion(3))
         };
     }
@@ -74,22 +102,57 @@ public static class ReactionLightGuidedBeats
         return new[]
         {
             Talk(ReactionLightGuidedDialogue.Welcome(4)),
-            Talk(ReactionLightGuidedDialogue.DemoColorPosition),
-            Flash(ReactionLightGuidedDialogue.Phase4Practice, ReactionLightInputNeed.Trigger, left: true, triggerFamily: true),
-            Flash(ReactionLightGuidedDialogue.Phase4Practice, ReactionLightInputNeed.Grip, right: true, triggerFamily: true),
-            Flash(ReactionLightGuidedDialogue.Phase4Practice, ReactionLightInputNeed.Grip, left: true, triggerFamily: false),
-            Flash(ReactionLightGuidedDialogue.Phase4Practice, ReactionLightInputNeed.Trigger, right: true, triggerFamily: false),
+            Talk(ReactionLightGuidedDialogue.TeachPoke(4)),
+            Talk(ReactionLightGuidedDialogue.TryPokeGestureNow(4)),
+            Gesture(ReactionLightGuidedDialogue.GestureGripOnly, ReactionLightInputNeed.Grip),
+            Gesture(ReactionLightGuidedDialogue.GestureTriggerOnly, ReactionLightInputNeed.Trigger),
+            Talk(ReactionLightGuidedDialogue.TeachStartButton),
+            Talk(ReactionLightGuidedDialogue.PressStartNow),
+            WaitStart(),
+            HandDemo(),
+            Talk(ReactionLightGuidedDialogue.YourTurnPoke(4)),
+            Flash(ReactionLightGuidedDialogue.PokeMappedPrompt, ReactionLightInputNeed.Trigger, left: true, triggerFamily: true),
+            Flash(ReactionLightGuidedDialogue.PokeMappedPrompt, ReactionLightInputNeed.Grip, right: true, triggerFamily: true),
             Talk(ReactionLightGuidedDialogue.Completion(4))
         };
     }
 
-    static ReactionLightGuidedBeat Talk(string line, float waitAfter = 0.4f)
+    static ReactionLightGuidedBeat Talk(string line, float waitAfter = 0.35f)
     {
         return new ReactionLightGuidedBeat
         {
             kind = ReactionLightGuidedBeatKind.Talk,
             line = line,
             waitAfter = waitAfter
+        };
+    }
+
+    static ReactionLightGuidedBeat HandDemo()
+    {
+        return new ReactionLightGuidedBeat
+        {
+            kind = ReactionLightGuidedBeatKind.HandDemo,
+            waitAfter = 0.3f
+        };
+    }
+
+    static ReactionLightGuidedBeat WaitStart()
+    {
+        return new ReactionLightGuidedBeat
+        {
+            kind = ReactionLightGuidedBeatKind.WaitStartButton,
+            waitAfter = 0.25f
+        };
+    }
+
+    static ReactionLightGuidedBeat Gesture(string line, ReactionLightInputNeed need)
+    {
+        return new ReactionLightGuidedBeat
+        {
+            kind = ReactionLightGuidedBeatKind.WaitGesture,
+            line = line,
+            need = need,
+            waitAfter = 0.3f
         };
     }
 
@@ -108,7 +171,7 @@ public static class ReactionLightGuidedBeats
             preferLeftColumn = left,
             preferRightColumn = right,
             useTriggerFamilyPaint = triggerFamily,
-            waitAfter = 0.45f
+            waitAfter = 0.35f
         };
     }
 }

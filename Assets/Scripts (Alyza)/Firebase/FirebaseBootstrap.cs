@@ -93,6 +93,13 @@ public class FirebaseBootstrap : MonoBehaviour
             Instance.mainThreadActions.Enqueue(action);
     }
 
+    /// <summary>Drop queued callbacks before domain reload / Play exit (avoids Editor hangs).</summary>
+    public void ClearMainThreadQueue()
+    {
+        lock (mainThreadLock)
+            mainThreadActions.Clear();
+    }
+
     public static void StartProfilePoll()
     {
         if (Instance == null)

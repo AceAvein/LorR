@@ -14,6 +14,9 @@ public class CountdownManager : MonoBehaviour
 
     IEnumerator StartCountdown()
     {
+        if (countdownText == null)
+            yield break;
+
         countdownText.text = "3";
         yield return new WaitForSeconds(1f);
 

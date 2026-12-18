@@ -38,7 +38,10 @@ public class ReactionLightStartButton : MonoBehaviour
     {
         if (pressing || button == null || round == null || !round.enabled)
             return;
-        if (!ReactionLightIntroDirector.IsTrainingUnlocked)
+
+        // Guided gated Start step, or unlocked Unguided intro.
+        bool guidedStart = ReactionLightGuidedMode.IsActive && round.GuidedAwaitingStartButton;
+        if (!guidedStart && !ReactionLightIntroDirector.IsTrainingUnlocked)
             return;
 
         tipWasInsideRight = CheckTipEdge(FindIndexTip(true), tipWasInsideRight);
@@ -136,7 +139,9 @@ public class ReactionLightStartButton : MonoBehaviour
     {
         if (pressing || round == null || !round.enabled)
             return;
-        if (!ReactionLightIntroDirector.IsTrainingUnlocked)
+
+        bool guidedStart = ReactionLightGuidedMode.IsActive && round.GuidedAwaitingStartButton;
+        if (!guidedStart && !ReactionLightIntroDirector.IsTrainingUnlocked)
             return;
 
         if (pressRoutine != null)

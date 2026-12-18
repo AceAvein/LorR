@@ -5,7 +5,8 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Super-Guided Reaction Light: Dr. Rivera Talk + gated flashes before free practice.
+/// Super-Guided Reaction Light: welcome → teach → demo → gated Start → gated poke → end UI.
+/// Never starts formal Simulation play.
 /// </summary>
 public class ReactionLightGuidedLesson : MonoBehaviour
 {
@@ -57,13 +58,21 @@ public class ReactionLightGuidedLesson : MonoBehaviour
         ResolveRiveraAndTalk();
         SetTalkVisible(false);
         ReactionLightWalk.MovementLocked = false;
-        StartCoroutine(PlaceAtPracticeStand());
+        StartCoroutine(BootLesson());
     }
 
     void OnDestroy()
     {
         if (Instance == this)
             Instance = null;
+    }
+
+    IEnumerator BootLesson()
+    {
+        yield return PlaceAtPracticeStand();
+        yield return new WaitForSeconds(0.4f);
+        if (!IsRunning && !IsComplete)
+            BeginLesson();
     }
 
     IEnumerator PlaceAtPracticeStand()
@@ -126,7 +135,15 @@ public class ReactionLightGuidedLesson : MonoBehaviour
             circle.SetActive(false);
     }
 
+    /// <summary>Legacy entry from world Start before lesson began — now also used if boot was skipped.</summary>
     public void BeginFromStartButton()
+    {
+        if (IsRunning)
+            return;
+        BeginLesson();
+    }
+
+    void BeginLesson()
     {
         if (IsRunning)
             return;
@@ -148,6 +165,10 @@ public class ReactionLightGuidedLesson : MonoBehaviour
         if (round != null)
             round.BeginGuidedLessonShell();
 
+        GameObject objective = GameObject.Find("ObjectiveScreen");
+        if (objective != null)
+            objective.SetActive(false);
+
         if (rivera != null)
         {
             rivera.PlayWelcome();
@@ -167,10 +188,53 @@ public class ReactionLightGuidedLesson : MonoBehaviour
                 continue;
             }
 
+            if (beat.kind == ReactionLightGuidedBeatKind.HandDemo)
+            {
+                yield return Speak(ReactionLightGuidedDialogue.HandDemoWatch);
+                if (rivera != null)
+                {
+                    rivera.Point();
+                    yield return new WaitForSeconds(0.35f);
+                }
+
+                yield return ReactionLightIntroDirector.PlayGuidedHandDemo(this, Speak);
+                if (rivera != null)
+                {
+                    rivera.Agree();
+                    rivera.SetTalking(true);
+                }
+
+                yield return Speak(ReactionLightGuidedDialogue.HandDemoDone);
+                yield return new WaitForSeconds(beat.waitAfter);
+                continue;
+            }
+
+            if (beat.kind == ReactionLightGuidedBeatKind.WaitStartButton)
+            {
+                yield return WaitForStartButtonPress();
+                if (rivera != null)
+                    rivera.Agree();
+                yield return new WaitForSeconds(beat.waitAfter);
+                continue;
+            }
+
+            if (beat.kind == ReactionLightGuidedBeatKind.WaitGesture)
+            {
+                yield return Speak(beat.line);
+                yield return WaitForControllerGesture(beat);
+                if (rivera != null)
+                    rivera.Agree();
+                yield return new WaitForSeconds(beat.waitAfter);
+                if (rivera != null)
+                    rivera.SetTalking(true);
+                continue;
+            }
+
+            // PlayerFlash — gated board poke; no advance until success.
             if (rivera != null)
             {
                 rivera.Point();
-                yield return new WaitForSeconds(0.4f);
+                yield return new WaitForSeconds(0.35f);
                 rivera.SetTalking(true);
             }
 
@@ -191,8 +255,29 @@ public class ReactionLightGuidedLesson : MonoBehaviour
         IsRunning = false;
         lessonRoutine = null;
 
+        GuidedFlowAssist.SaveGuidedCompletion(ProgressionConfig.ReactionLight, phase);
         if (round != null)
-            round.EndGuidedLessonAndStartPractice();
+            round.EndGuidedLessonShowResults();
+    }
+
+    IEnumerator WaitForStartButtonPress()
+    {
+        if (round == null)
+            yield break;
+
+        round.GuidedBeginAwaitStartButton(ReactionLightGuidedDialogue.StartButtonNote);
+        while (round.GuidedAwaitingStartButton)
+            yield return null;
+    }
+
+    IEnumerator WaitForControllerGesture(ReactionLightGuidedBeat beat)
+    {
+        if (round == null)
+            yield break;
+
+        round.GuidedBeginAwaitGesture(beat.need);
+        while (round.GuidedAwaitingGesture)
+            yield return null;
     }
 
     IEnumerator WaitForSuccessfulFlash(ReactionLightGuidedBeat beat)
@@ -234,7 +319,7 @@ public class ReactionLightGuidedLesson : MonoBehaviour
         }
     }
 
-    IEnumerator Speak(string line)
+    public IEnumerator Speak(string line)
     {
         if (string.IsNullOrEmpty(line))
             yield break;

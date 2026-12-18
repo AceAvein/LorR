@@ -25,6 +25,11 @@ public class ReactionLightIntroDirector : MonoBehaviour
 
     static ReactionLightIntroDirector instance;
 
+    /// <summary>Set before AddComponent so Awake boots a Guided-only hand demo (no intro takeover).</summary>
+    public static bool GuidedDemoBootstrap;
+
+    bool guidedDemoOnly;
+
     [Header("Timing")]
     [SerializeField] float typeCharsPerSecond = 42f;
     [SerializeField] float pauseBetweenLines = 0.55f;
@@ -148,6 +153,21 @@ public class ReactionLightIntroDirector : MonoBehaviour
 
     void Awake()
     {
+        if (GuidedDemoBootstrap)
+        {
+            GuidedDemoBootstrap = false;
+            guidedDemoOnly = true;
+            sceneSetup = Object.FindAnyObjectByType<ReactionLightIntroSceneSetup>();
+            round = Object.FindFirstObjectByType<ReactionLightRound>(FindObjectsInactive.Include);
+            xrOrigin = Object.FindFirstObjectByType<XROrigin>();
+            hmdCamera = xrOrigin != null && xrOrigin.Camera != null ? xrOrigin.Camera : Camera.main;
+            ResolveRivera();
+            ResolveHandPrefabs();
+            EnsureEffectsUi();
+            SetTalkVisible(false);
+            return;
+        }
+
         instance = this;
         HasCompleted = false;
         ReactionLightWalk.MovementLocked = true;
@@ -172,9 +192,202 @@ public class ReactionLightIntroDirector : MonoBehaviour
     {
         if (instance == this)
             instance = null;
-        RestoreRivera();
+        if (!guidedDemoOnly)
+            RestoreRivera();
         RestorePoseDrivers();
         ClearDemoProps();
+        SetGuideVisible(false);
+    }
+
+    /// <summary>
+    /// Guided lesson: inline NDH hand-pose demo at the board (no cinema / objective flow).
+    /// Reuses the same Grip/Trigger poke explanations as Unguided intro.
+    /// </summary>
+    /// <summary>
+    /// Guided hand demo: same pokes as intro cutscene, but Dr. Talk only (no screen guide overlay).
+    /// </summary>
+    public static IEnumerator PlayGuidedHandDemo(
+        MonoBehaviour runner,
+        System.Func<string, IEnumerator> speakDr)
+    {
+        if (runner == null)
+            yield break;
+
+        GameObject host = null;
+        try
+        {
+            GuidedDemoBootstrap = true;
+            host = new GameObject("ReactionLightGuidedHandDemo");
+            Scene scene = runner.gameObject.scene;
+            if (scene.IsValid())
+                SceneManager.MoveGameObjectToScene(host, scene);
+
+            ReactionLightIntroDirector demo = host.AddComponent<ReactionLightIntroDirector>();
+            GuidedDemoBootstrap = false;
+            yield return demo.RunGuidedInlineDemo(speakDr);
+        }
+        finally
+        {
+            GuidedDemoBootstrap = false;
+            if (host != null)
+                Object.Destroy(host);
+        }
+    }
+
+    IEnumerator RunGuidedInlineDemo(System.Func<string, IEnumerator> speakDr)
+    {
+        for (int i = 0; i < 45 && !ResolveRound(); i++)
+            yield return null;
+
+        if (round == null)
+        {
+            Debug.LogError("ReactionLightIntroDirector: Guided hand demo skipped — ReactionLightRound missing.");
+            yield break;
+        }
+
+        ResolveHandPrefabs();
+        ResolveConsole();
+        // Keep Dr. where the scene/user placed him — do not move for Guided demo.
+        round.PrepareBoardForIntro();
+        SpawnDemoHands();
+        SetGuideVisible(false);
+
+        if (rivera != null)
+        {
+            rivera.ReturnToIdle();
+            rivera.SetTalking(true);
+        }
+
+        int demoPhase = ReactionLightPhaseConfig.ActivePhase;
+        if (demoPhase >= 2)
+            yield return DemoPhaseInputGuided(demoPhase, speakDr);
+        else
+            yield return DemoPhase1Guided(speakDr);
+
+        if (round != null)
+        {
+            round.PrepareBoardForIntro();
+            round.ResetResultLabelReady();
+        }
+
+        SetGuideVisible(false);
+        ClearDemoProps();
+        if (rivera != null)
+            rivera.SetTalking(false);
+    }
+
+    IEnumerator DemoPhase1Guided(System.Func<string, IEnumerator> speakDr)
+    {
+        bool leftHand = true;
+        if (ProfileManager.TryGetNonDominantLeft(out bool ndhLeft))
+            leftHand = ndhLeft;
+
+        if (speakDr != null)
+            yield return speakDr(ReactionLightGuidedDialogue.HandDemoGreen);
+        if (rivera != null)
+            rivera.PlayObserve();
+
+        yield return DemoPokeSilent(leftHand, true);
+        yield return new WaitForSeconds(betweenPokePause);
+
+        if (speakDr != null)
+            yield return speakDr(ReactionLightGuidedDialogue.HandDemoRedWrong);
+        yield return DemoPokeSilent(leftHand, false);
+        yield return new WaitForSeconds(betweenPokePause);
+
+        if (speakDr != null)
+            yield return speakDr(ReactionLightGuidedDialogue.HandDemoGreen);
+        yield return DemoPokeSilent(leftHand, true);
+
+        if (demoLeftHand != null)
+            demoLeftHand.gameObject.SetActive(false);
+        if (demoRightHand != null)
+            demoRightHand.gameObject.SetActive(false);
+    }
+
+    IEnumerator DemoPhaseInputGuided(int phase, System.Func<string, IEnumerator> speakDr)
+    {
+        phase = ProgressionConfig.ClampPhase(phase);
+        bool leftHand = true;
+        if (ProfileManager.TryGetNonDominantLeft(out bool ndhLeft))
+            leftHand = ndhLeft;
+
+        if (demoLeftHand != null)
+            demoLeftHand.gameObject.SetActive(leftHand);
+        if (demoRightHand != null)
+            demoRightHand.gameObject.SetActive(!leftHand);
+        SetInputPose(leftHand, ReactionLightInputNeed.Grip);
+        yield return null;
+        yield return null;
+
+        if (phase >= 4)
+        {
+            if (speakDr != null)
+                yield return speakDr(ReactionLightGuidedDialogue.HandDemoMapped);
+            int leftIdx = round.FindIntroLightIndexBySide(true, demoGreenLightIndex);
+            int rightIdx = round.FindIntroLightIndexBySide(false, demoBlueLightIndex);
+
+            yield return DemoInputPokeSilent(leftHand, leftIdx, true, ReactionLightInputNeed.Trigger, true);
+            yield return new WaitForSeconds(betweenPokePause);
+            yield return DemoInputPokeSilent(leftHand, rightIdx, true, ReactionLightInputNeed.Grip, true);
+            yield return new WaitForSeconds(betweenPokePause);
+            yield return DemoInputPokeSilent(leftHand, leftIdx, false, ReactionLightInputNeed.Grip, true);
+            yield return new WaitForSeconds(betweenPokePause);
+            yield return DemoInputPokeSilent(leftHand, rightIdx, false, ReactionLightInputNeed.Trigger, true);
+        }
+        else
+        {
+            if (speakDr != null)
+                yield return speakDr(ReactionLightGuidedDialogue.HandDemoGrip);
+            yield return DemoInputPokeSilent(
+                leftHand, demoGreenLightIndex, false, ReactionLightInputNeed.Grip, true);
+            yield return new WaitForSeconds(betweenPokePause);
+
+            if (speakDr != null)
+                yield return speakDr(ReactionLightGuidedDialogue.HandDemoTrigger);
+            yield return DemoInputPokeSilent(
+                leftHand, demoBlueLightIndex, true, ReactionLightInputNeed.Trigger, true);
+            yield return new WaitForSeconds(betweenPokePause);
+
+            if (speakDr != null)
+                yield return speakDr(ReactionLightGuidedDialogue.HandDemoRedWrong);
+            yield return DemoInputPokeSilent(
+                leftHand, demoGreenLightIndex, false, ReactionLightInputNeed.Trigger, false);
+        }
+
+        if (demoLeftHand != null)
+            demoLeftHand.gameObject.SetActive(false);
+        if (demoRightHand != null)
+            demoRightHand.gameObject.SetActive(false);
+    }
+
+    IEnumerator DemoPokeSilent(bool leftHand, bool greenTarget)
+    {
+        if (greenTarget)
+        {
+            yield return DemoInputPokeSilent(
+                leftHand, demoGreenLightIndex, false, ReactionLightInputNeed.Grip, true);
+        }
+        else
+        {
+            yield return DemoInputPokeSilent(
+                leftHand, demoRedLightIndex, false, ReactionLightInputNeed.Grip, false,
+                paintCueOnPokeTarget: false, paintExtraGreenTarget: true);
+        }
+    }
+
+    IEnumerator DemoInputPokeSilent(
+        bool leftHand,
+        int lightIndex,
+        bool blueCue,
+        ReactionLightInputNeed poseNeed,
+        bool success,
+        bool paintCueOnPokeTarget = true,
+        bool paintExtraGreenTarget = false)
+    {
+        // Same motion as ExplainedInputPoke, without screen guide overlay.
+        yield return DemoInputPoke(
+            leftHand, lightIndex, blueCue, poseNeed, success, paintCueOnPokeTarget, paintExtraGreenTarget);
     }
 
     bool HandleStartPressed()
