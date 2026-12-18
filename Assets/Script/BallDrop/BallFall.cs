@@ -38,6 +38,10 @@ public class BallFall : MonoBehaviour
 
     bool OutOfReach()
     {
+        // Guided tutorial: only miss when the ball hits the floor so the player can see and catch it.
+        if (BallDropGuidedMode.IsActive)
+            return transform.position.y <= 0.08f;
+
         if (transform.position.y <= 0.05f)
             return true;
 

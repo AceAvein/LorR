@@ -1,4 +1,4 @@
-/// <summary>Canon Ball Drop Guided lines (Flow + Dialogue, new section).</summary>
+/// <summary>Ball Drop Guided Dr. lines. Phase I Super Guided + legacy Phase II–IV lines.</summary>
 public static class BallDropGuidedDialogue
 {
     public static string Welcome(int phase)
@@ -9,10 +9,63 @@ public static class BallDropGuidedDialogue
                 return "You're making great progress! Now the balls will fall from different heights, and each type of ball needs a different response. You must identify the ball before choosing the correct action.";
             case 4:
                 return "You have reached the advanced interception exercise! This time, you will perform two tasks at once. While you intercept the falling balls, a button prompt will appear in front of you. Press it before it disappears, but keep watching the balls.";
+            case 2:
+                return "Welcome back to Ball Drop. Drops are a bit faster now. I will teach you step by step before Simulation.";
             default:
-                return "Welcome to the Ball Drop station! In this activity, balls will be released at unpredictable times, and your task is to react and catch them using your non-dominant hand. Pay close attention to the ball and get ready to respond as soon as it begins to fall.";
+                return "Welcome to the Ball Drop station. I will teach you how to catch falling balls with your non-dominant controller. Take your time — this is a tutorial, not the full simulation.";
         }
     }
+
+    public static string TeachCatch(int phase)
+    {
+        switch (ProgressionConfig.ClampPhase(phase))
+        {
+            default:
+                return "When a ball falls, move your non-dominant controller into its path. Press and hold Grip to catch it. Do not use your dominant hand.";
+        }
+    }
+
+    public static string TryCatchGestureNow(int phase) =>
+        "First, practice the catch gesture on your non-dominant controller. Squeeze and hold Grip. We will not continue until you complete this gesture.";
+
+    public static string GestureHoldGrip =>
+        "Squeeze and hold Grip on your non-dominant controller now. Keep Trigger released.";
+
+    public static string GestureNote(ReactionLightInputNeed need)
+    {
+        switch (need)
+        {
+            case ReactionLightInputNeed.Trigger:
+                return "HOLD\nTRIGGER";
+            case ReactionLightInputNeed.Grip:
+                return "HOLD\nGRIP";
+            default:
+                return "HOLD\nGRIP";
+        }
+    }
+
+    public static string TeachStartButton =>
+        "Good. Next, poke the green Start button. A Press Here note will mark it.";
+
+    public static string PressStartNow =>
+        "Now poke the Start button to continue.";
+
+    public static string HandDemoWatch =>
+        "Watch this demonstration. Keep your eyes on the hand and the falling ball.";
+
+    public static string HandDemoCatch =>
+        "Watch the Grip catch. The hand meets the ball and holds Grip.";
+
+    public static string HandDemoMiss =>
+        "If you miss, the ball falls past. Stay ready for the next drop.";
+
+    public static string HandDemoDone =>
+        "That was the demonstration. Next you will try a catch yourself.";
+
+    public static string YourTurnCatch(int phase) =>
+        "Your turn. Catch the ball with Grip using your non-dominant hand. We stay on this step until you succeed.";
+
+    public static string CatchHerePrompt => "Catch with Grip.";
 
     public static string NonDominant =>
         "Before we begin, make sure you are using your highlighted non-dominant-hand controller. You will use this hand to catch the falling balls.";
@@ -40,7 +93,7 @@ public static class BallDropGuidedDialogue
     public static string TypePractice =>
         "Look closely at each ball before you respond. Identify its type, then use the matching action. Remember, not every ball needs the same response.";
 
-    public static string CorrectType => "Correct! That was the right action for that ball.";
+    public static string CorrectType => "Correct! That was the right action for this ball.";
 
     public static string WrongAction =>
         "That's not the correct action for this ball. Check the ball type and use its assigned action.";
@@ -71,13 +124,13 @@ public static class BallDropGuidedDialogue
         switch (ProgressionConfig.ClampPhase(phase))
         {
             case 2:
-                return "Great job! You have completed the guided Phase II Ball Drop activity. Your interception success rate and missed balls have been recorded. Let's review your results.";
+                return "Great job! You have completed the guided Phase II Ball Drop activity. You can proceed to the Simulation when you are ready.";
             case 3:
-                return "Well done! You have completed the guided Phase III Ball Drop activity. Your interception accuracy, correct actions, and missed balls have been recorded. Let's review your results.";
+                return "Well done! You have completed the guided Phase III Ball Drop activity. You can proceed to the Simulation when you are ready.";
             case 4:
-                return "Excellent work! You have completed the guided Phase IV Ball Drop activity. Your interception accuracy, missed balls, and prompt responses have been recorded. Let's review your results.";
+                return "Excellent work! You have completed the guided Phase IV Ball Drop activity. You can proceed to the Simulation when you are ready.";
             default:
-                return "Great job! You have completed the guided Phase I Ball Drop activity. Your interception success rate and missed balls have been recorded. Let's review your results.";
+                return "Great job. You finished the guided Ball Drop tutorial for this phase. You can proceed to the Simulation when you are ready.";
         }
     }
 

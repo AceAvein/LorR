@@ -4,7 +4,8 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Super-Guided Ball Drop lesson: Dr. Rivera Talk + gated catches before free practice.
+/// Super-Guided Ball Drop: welcome → Grip gesture → Start → demo → catch → scene Results.
+/// Never starts formal Simulation play.
 /// </summary>
 public class BallDropGuidedLesson : MonoBehaviour
 {
@@ -60,7 +61,7 @@ public class BallDropGuidedLesson : MonoBehaviour
         ResolveRiveraAndTalk();
         SetTalkVisible(false);
         BallDropWalk.MovementLocked = false;
-        StartCoroutine(SnapToCourtStance());
+        StartCoroutine(BootLesson());
     }
 
     void OnDestroy()
@@ -69,18 +70,49 @@ public class BallDropGuidedLesson : MonoBehaviour
             Instance = null;
     }
 
-    IEnumerator SnapToCourtStance()
+    IEnumerator BootLesson()
     {
+        // Scene spawn / PlayerSpawnMarker is start — do not teleport.
         yield return null;
+        GameObject circle = GameObject.Find("Dialogue circle");
+        if (circle != null)
+            circle.SetActive(false);
+        round?.SetPressHereVisible(false);
+
+        if (assign != null)
+        {
+            if (assign.objectiveScreen != null)
+                assign.objectiveScreen.SetActive(false);
+            if (assign.assignCanvas != null)
+                assign.assignCanvas.SetActive(false);
+            if (assign.handCanvas != null)
+                assign.handCanvas.SetActive(false);
+            if (assign.gameCanvas != null)
+                assign.gameCanvas.SetActive(false);
+        }
+
+        ScreenHudFit hud = Object.FindFirstObjectByType<ScreenHudFit>(FindObjectsInactive.Include);
+        if (hud != null)
+            hud.HideGameplay();
+        round?.HideWristHud();
+
         BallDropWalk walk = BallDropWalk.FindActive();
         if (walk != null)
-        {
-            walk.SnapToStanceAndLock();
             walk.SetWalkLocked(false);
-        }
+
+        yield return new WaitForSeconds(0.4f);
+        if (!IsRunning && !IsComplete)
+            BeginLesson();
     }
 
     public void BeginFromStartButton()
+    {
+        if (IsRunning)
+            return;
+        BeginLesson();
+    }
+
+    void BeginLesson()
     {
         if (IsRunning)
             return;
@@ -90,7 +122,6 @@ public class BallDropGuidedLesson : MonoBehaviour
             round = Object.FindAnyObjectByType<BallDropRound>();
         if (dropSystem == null)
             dropSystem = Object.FindAnyObjectByType<BallDropSystem>();
-
         if (lessonRoutine != null)
             StopCoroutine(lessonRoutine);
         lessonRoutine = StartCoroutine(RunLesson());
@@ -112,6 +143,8 @@ public class BallDropGuidedLesson : MonoBehaviour
                 assign.assignCanvas.SetActive(false);
             if (assign.handCanvas != null)
                 assign.handCanvas.SetActive(false);
+            if (assign.gameCanvas != null)
+                assign.gameCanvas.SetActive(false);
         }
 
         if (round != null)
@@ -136,19 +169,57 @@ public class BallDropGuidedLesson : MonoBehaviour
                 continue;
             }
 
+            if (beat.kind == BallDropGuidedBeatKind.WaitGesture)
+            {
+                yield return Speak(beat.line);
+                yield return WaitForControllerGesture(beat);
+                if (rivera != null)
+                    rivera.Agree();
+                yield return new WaitForSeconds(beat.waitAfter);
+                continue;
+            }
+
+            if (beat.kind == BallDropGuidedBeatKind.WaitStartButton)
+            {
+                yield return WaitForStartButtonPress();
+                if (rivera != null)
+                    rivera.Agree();
+                yield return new WaitForSeconds(beat.waitAfter);
+                continue;
+            }
+
+            if (beat.kind == BallDropGuidedBeatKind.HandDemo)
+            {
+                yield return Speak(BallDropGuidedDialogue.HandDemoWatch);
+                if (rivera != null)
+                {
+                    rivera.Point();
+                    yield return new WaitForSeconds(0.35f);
+                }
+
+                yield return BallDropIntroDirector.PlayGuidedCatchDemo(this, Speak);
+                if (rivera != null)
+                {
+                    rivera.Agree();
+                    rivera.SetTalking(true);
+                }
+
+                yield return Speak(BallDropGuidedDialogue.HandDemoDone);
+                yield return new WaitForSeconds(beat.waitAfter);
+                continue;
+            }
+
+            // PlayerCatch
             if (rivera != null)
             {
                 rivera.Point();
-                yield return new WaitForSeconds(0.45f);
+                yield return new WaitForSeconds(0.4f);
                 rivera.SetTalking(true);
             }
 
             yield return Speak(beat.line);
             yield return WaitForSuccessfulCatch(beat);
-            if (BallDropGuidedMode.ActivePhase >= 3)
-                yield return Speak(BallDropGuidedDialogue.CorrectType);
-            else
-                yield return Speak(BallDropGuidedDialogue.NiceCatch);
+            yield return Speak(BallDropGuidedDialogue.NiceCatch);
             if (rivera != null)
                 rivera.Agree();
             yield return new WaitForSeconds(beat.waitAfter);
@@ -164,17 +235,49 @@ public class BallDropGuidedLesson : MonoBehaviour
         IsRunning = false;
         lessonRoutine = null;
 
-        if (assign != null)
-            assign.StartGuidedPracticeAfterLesson();
+        GuidedFlowAssist.SaveGuidedCompletion(ProgressionConfig.BallDrop, phase);
+        if (round != null)
+            round.EndGuidedLessonShowResults();
+    }
+
+    IEnumerator WaitForStartButtonPress()
+    {
+        if (round == null)
+            yield break;
+        round.GuidedBeginAwaitStartButton();
+        while (round.GuidedAwaitingStartButton)
+            yield return null;
+    }
+
+    IEnumerator WaitForControllerGesture(BallDropGuidedBeat beat)
+    {
+        if (round == null)
+            yield break;
+        round.GuidedBeginAwaitGesture(beat.gestureNeed);
+        while (round.GuidedAwaitingGesture)
+            yield return null;
     }
 
     IEnumerator WaitForSuccessfulCatch(BallDropGuidedBeat beat)
     {
-        const float retryDelay = 1.1f;
+        const float retryDelay = 1.15f;
         while (true)
         {
+            if (round == null)
+                round = Object.FindFirstObjectByType<BallDropRound>(FindObjectsInactive.Include);
+            if (dropSystem == null)
+                dropSystem = Object.FindFirstObjectByType<BallDropSystem>(FindObjectsInactive.Include);
+            if (assign == null)
+                assign = Object.FindFirstObjectByType<BallAssignController>(FindObjectsInactive.Include);
+
             if (round == null || dropSystem == null)
-                yield break;
+            {
+                yield return Speak("Ball Drop system is missing in this scene. Stay here — retrying.");
+                yield return new WaitForSeconds(retryDelay);
+                continue;
+            }
+
+            ClearLiveTutorialBalls();
 
             bool dual = BallDropGuidedMode.ActivePhase >= 4;
             BallDropDistractorPrompt prompt = dual ? BallDropDistractorPrompt.Ensure() : null;
@@ -185,8 +288,10 @@ public class BallDropGuidedLesson : MonoBehaviour
             GameObject spawned = dropSystem.SpawnTutorial(beat.ballKind, beat.action, beat.fallSpeed);
             if (spawned == null)
             {
-                yield return Speak("I could not find a matching ball template. Check scene ball names.");
-                yield break;
+                GuidedFlowAssist.NoteRetry();
+                yield return Speak("I could not drop a ball yet. Check that Basketball or Volleyball is in the scene.");
+                yield return new WaitForSeconds(retryDelay);
+                continue; // Never proceed without a real catch.
             }
 
             while (round.GuidedAwaitingTutorialResult)
@@ -210,6 +315,8 @@ public class BallDropGuidedLesson : MonoBehaviour
 
             GuidedFlowAssist.NoteCorrection();
             GuidedFlowAssist.NoteRetry();
+            ClearLiveTutorialBalls();
+
             string fail;
             if (dual && catchOk && !promptOk)
                 fail = BallDropGuidedDialogue.MissedPrompt;
@@ -220,11 +327,22 @@ public class BallDropGuidedLesson : MonoBehaviour
             else
                 fail = BallDropGuidedDialogue.MissNoGrip;
             yield return Speak(fail);
+            yield return Speak(BallDropGuidedDialogue.CatchHerePrompt);
             yield return new WaitForSeconds(retryDelay);
         }
     }
 
-    IEnumerator Speak(string line)
+    static void ClearLiveTutorialBalls()
+    {
+        DropBall[] balls = Object.FindObjectsByType<DropBall>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        for (int i = 0; i < balls.Length; i++)
+        {
+            if (balls[i] != null)
+                Object.Destroy(balls[i].gameObject);
+        }
+    }
+
+    public IEnumerator Speak(string line)
     {
         if (string.IsNullOrEmpty(line))
             yield break;

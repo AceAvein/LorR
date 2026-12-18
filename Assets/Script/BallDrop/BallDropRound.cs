@@ -62,6 +62,13 @@ public class BallDropRound : MonoBehaviour
     bool guidedLessonShell;
     bool guidedAwaitingTutorial;
     bool guidedLastTutorialSuccess;
+    bool guidedAwaitingStartButton;
+    bool guidedAwaitingGesture;
+    ReactionLightInputNeed guidedGestureNeed = ReactionLightInputNeed.Grip;
+    float guidedGestureHeldFor;
+    const float GuidedGestureHoldSeconds = 0.35f;
+    const float GuidedGesturePressed = 0.4f;
+    readonly List<GameObject> tutorialNotes = new List<GameObject>();
 
     void Awake()
     {
@@ -244,7 +251,8 @@ public class BallDropRound : MonoBehaviour
 
         if (guidedLessonShell)
         {
-            RefreshHud();
+            if (guidedAwaitingGesture)
+                PollGuidedGesture();
             return;
         }
 
@@ -267,6 +275,9 @@ public class BallDropRound : MonoBehaviour
         dropSystem = system;
         guidedLessonShell = true;
         guidedAwaitingTutorial = false;
+        guidedAwaitingStartButton = false;
+        guidedAwaitingGesture = false;
+        guidedGestureHeldFor = 0f;
         guidedLastTutorialSuccess = false;
         ActivePhase = BallDropPhaseConfig.ActivePhase;
         phaseSettings = BallDropPhaseConfig.Get(ActivePhase);
@@ -274,16 +285,17 @@ public class BallDropRound : MonoBehaviour
         wrongGrabs = 0;
         wrongActions = 0;
         elapsed = 0f;
-        timeRemaining = 9999f;
+        timeRemaining = 0f;
         spawnedCount = 0;
         ended = false;
         running = true;
-        actionFlash = "GUIDED";
+        actionFlash = null;
         HideFeedback();
-        ShowWristHud();
+        HideWristHud();
+        HideGameplayHud();
+        SetPressHereVisible(false);
         if (system != null)
             system.StopSpawning();
-        RefreshHud();
         if (phaseSettings.useDistractor)
             BallDropDistractorPrompt.Ensure();
     }
@@ -298,16 +310,215 @@ public class BallDropRound : MonoBehaviour
     }
 
     public bool GuidedAwaitingTutorialResult => guidedAwaitingTutorial;
-
     public bool GuidedLastTutorialSuccess => guidedLastTutorialSuccess;
+    public bool GuidedAwaitingStartButton => guidedAwaitingStartButton;
+    public bool GuidedAwaitingGesture => guidedAwaitingGesture;
+
+    public void GuidedBeginAwaitGesture(ReactionLightInputNeed need)
+    {
+        if (!guidedLessonShell)
+            BeginGuidedLessonShell(dropSystem);
+
+        guidedAwaitingGesture = true;
+        guidedGestureNeed = need;
+        guidedGestureHeldFor = 0f;
+        ShowGestureNote(need);
+    }
+
+    void PollGuidedGesture()
+    {
+        if (!guidedAwaitingGesture)
+            return;
+
+        // Match CatchGrip rules: Grip pressed is enough (Trigger may also be down).
+        // Accept either controller so a wrong-hand squeeze still unlocks the teach step.
+        if (GestureMatches(guidedGestureNeed, true) || GestureMatches(guidedGestureNeed, false))
+        {
+            guidedGestureHeldFor += Time.deltaTime;
+            if (guidedGestureHeldFor >= GuidedGestureHoldSeconds)
+            {
+                guidedAwaitingGesture = false;
+                guidedGestureHeldFor = 0f;
+                ClearTutorialNotes();
+                // Guided: sound only — no Caught / Great on screen.
+                BallDropSounds.PlayCatch();
+            }
+        }
+        else
+        {
+            guidedGestureHeldFor = 0f;
+        }
+    }
+
+    static bool GestureMatches(ReactionLightInputNeed need, bool leftHand)
+    {
+        float g = BallDropControllerInput.ReadGrip(leftHand);
+        float t = BallDropControllerInput.ReadTrigger(leftHand);
+        switch (need)
+        {
+            case ReactionLightInputNeed.Trigger:
+                // Pinch teach: Trigger pressed is enough (same as CatchTrigger).
+                return t >= GuidedGesturePressed;
+            case ReactionLightInputNeed.Grip:
+                // Catch teach: Grip pressed is enough (Trigger often rides along).
+                return g >= GuidedGesturePressed;
+            default:
+                return g >= GuidedGesturePressed || t >= GuidedGesturePressed;
+        }
+    }
+
+    void ShowGestureNote(ReactionLightInputNeed need)
+    {
+        ClearTutorialNotes();
+        bool ndhLeft = nonDominantIsLeft;
+        if (ProfileManager.TryGetNonDominantLeft(out bool leftHand))
+            ndhLeft = leftHand;
+        // WritingController(rightHand) — NDH left → false.
+        Transform hand = PlayerHands.WritingController(!ndhLeft);
+        if (hand == null)
+            return;
+        AttachTutorialNote(hand, BallDropGuidedDialogue.GestureNote(need), new Color(0.35f, 0.85f, 1f));
+    }
+
+    void AttachTutorialNote(Transform anchor, string text, Color color)
+    {
+        if (anchor == null || string.IsNullOrEmpty(text))
+            return;
+
+        GameObject note = new GameObject("TutorialBallNote");
+        note.transform.SetParent(anchor, false);
+        note.transform.localPosition = new Vector3(0f, 0.12f, 0f);
+        note.transform.localRotation = Quaternion.identity;
+        note.transform.localScale = Vector3.one * 0.012f;
+
+        TextMeshPro label = note.AddComponent<TextMeshPro>();
+        label.text = text;
+        label.fontSize = 8f;
+        label.alignment = TextAlignmentOptions.Center;
+        label.color = color;
+        label.fontStyle = FontStyles.Bold;
+        label.enableAutoSizing = false;
+        label.textWrappingMode = TextWrappingModes.Normal;
+        label.raycastTarget = false;
+        if (TMP_Settings.defaultFontAsset != null)
+            label.font = TMP_Settings.defaultFontAsset;
+        if (label.renderer != null)
+            label.renderer.sortingOrder = 80;
+
+        tutorialNotes.Add(note);
+    }
+
+    void ClearTutorialNotes()
+    {
+        for (int i = 0; i < tutorialNotes.Count; i++)
+        {
+            if (tutorialNotes[i] != null)
+                Destroy(tutorialNotes[i]);
+        }
+        tutorialNotes.Clear();
+    }
+
+    public void GuidedBeginAwaitStartButton()
+    {
+        if (!guidedLessonShell)
+            BeginGuidedLessonShell(dropSystem);
+
+        guidedAwaitingStartButton = true;
+        SetPressHereVisible(true);
+    }
+
+    public bool GuidedConsumeStartButtonPress()
+    {
+        if (!guidedAwaitingStartButton)
+            return false;
+
+        guidedAwaitingStartButton = false;
+        SetPressHereVisible(false);
+        ClearTutorialNotes();
+        // Guided: sound only — no Caught / Great on screen.
+        BallDropSounds.PlayCatch();
+        return true;
+    }
+
+    /// <summary>Scene "Press Here!" near StartButton (Guided Start step).</summary>
+    public void SetPressHereVisible(bool visible)
+    {
+        Transform pressHere = FindPressHereTransform();
+        if (pressHere != null)
+            pressHere.gameObject.SetActive(visible);
+    }
+
+    static Transform FindPressHereTransform()
+    {
+        Transform[] all = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        Transform underStart = null;
+        Transform any = null;
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (all[i] == null || all[i].name != "Press Here!")
+                continue;
+            any = all[i];
+            if (all[i].parent != null &&
+                (all[i].parent.name == "StartButton" || all[i].parent.name.Contains("Start")))
+                underStart = all[i];
+        }
+        return underStart != null ? underStart : any;
+    }
+
+    /// <summary>Guided tutorial finished — results + Proceed Simulation. No timed practice.</summary>
+    public void EndGuidedLessonShowResults()
+    {
+        guidedLessonShell = false;
+        guidedAwaitingTutorial = false;
+        guidedAwaitingStartButton = false;
+        guidedAwaitingGesture = false;
+        guidedGestureHeldFor = 0f;
+        ClearTutorialNotes();
+        SetPressHereVisible(false);
+        running = false;
+        ended = true;
+        if (dropSystem != null)
+            dropSystem.StopSpawning();
+        HideWristHud();
+        HideGameplayHud();
+        actionFlash = null;
+
+        if (resultsScreen == null)
+            resultsScreen = FindNamedObject("ResultsScreen");
+        if (resultsScreen == null)
+            return;
+
+        resultsScreen.SetActive(true);
+        BallDropResults results = resultsScreen.GetComponent<BallDropResults>();
+        if (results == null)
+            results = resultsScreen.AddComponent<BallDropResults>();
+        results.Show(BuildReport());
+    }
+
+    /// <summary>Obsolete path — Guided must not start Simulation play.</summary>
+    public void EndGuidedLessonAndStartPractice()
+    {
+        EndGuidedLessonShowResults();
+    }
 
     public void EndGuidedLessonShell()
     {
         guidedLessonShell = false;
         guidedAwaitingTutorial = false;
+        guidedAwaitingStartButton = false;
+        guidedAwaitingGesture = false;
+        ClearTutorialNotes();
+        SetPressHereVisible(false);
         running = false;
         if (dropSystem != null)
             dropSystem.StopSpawning();
+    }
+
+    void HideGameplayHud()
+    {
+        ScreenHudFit hud = FindFirstObjectByType<ScreenHudFit>(FindObjectsInactive.Include);
+        if (hud != null)
+            hud.HideGameplay();
     }
 
     public void WrongGrab(DropBall ball)
@@ -331,9 +542,8 @@ public class BallDropRound : MonoBehaviour
         {
             guidedAwaitingTutorial = false;
             guidedLastTutorialSuccess = true;
+            // Guided: sound only — no Caught / Great on screen.
             BallDropSounds.PlayCatch();
-            ShowFeedback(true);
-            RefreshHud();
             return;
         }
 

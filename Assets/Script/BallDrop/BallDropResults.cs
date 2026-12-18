@@ -1,14 +1,8 @@
-using TMPro;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class BallDropResults : MonoBehaviour
 {
-    TMP_Text interceptionRate;
-    TMP_Text successCount;
-    TMP_Text failCount;
-    TMP_Text averageReaction;
-    bool built;
-
     public void Show(BallDropReport report)
     {
         ProgressionSessionRecorder.Record(
@@ -26,76 +20,33 @@ public class BallDropResults : MonoBehaviour
                     : ProgressionConfig.ModeUnguided }
             });
 
-        EnsureVisuals();
+        // Legacy Guided-only scenes may skip UI when mode flag is off.
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !BallDropGuidedMode.IsActive)
+            return;
 
-        interceptionRate.text = report.interceptionRate.ToString("0") + "%";
-        successCount.text = report.success.ToString();
-        failCount.text = report.fail.ToString();
-        averageReaction.text = report.averageReaction.ToString("0.0") + "s";
-
+        // Guided: show scene-authored ResultsScreen as-is (Simulation + Exit). Do not rebuild / inject.
         if (BallDropGuidedMode.IsActive)
-            AppendGuidanceSummary(report);
-    }
-
-    void AppendGuidanceSummary(BallDropReport report)
-    {
-        Transform panel = transform.Find("ResultsPanel");
-        if (panel == null)
-            return;
-
-        string summary = BallDropGuidedDialogue.GuidanceSummary(
-            BallDropPhaseConfig.ActivePhase, report.interceptionRate);
-
-        GameObject go = new GameObject("Value_GuidanceSummary");
-        go.transform.SetParent(panel, false);
-        RectTransform rect = go.AddComponent<RectTransform>();
-        rect.anchorMin = new Vector2(0.08f, 0.02f);
-        rect.anchorMax = new Vector2(0.92f, 0.12f);
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
-
-        TextMeshProUGUI text = go.AddComponent<TextMeshProUGUI>();
-        text.font = TMP_Settings.defaultFontAsset;
-        if (text.font == null)
-            text.font = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
-        text.fontSize = 2.2f;
-        text.fontStyle = FontStyles.Bold;
-        text.alignment = TextAlignmentOptions.Center;
-        text.color = new Color(0.1f, 0.25f, 0.35f, 1f);
-        text.enableWordWrapping = true;
-        text.raycastTarget = false;
-        text.text = summary;
-    }
-
-    void EnsureVisuals()
-    {
-        if (built)
-            return;
-
-        built = true;
-        HideOldLabel();
-
-        Transform panel = transform.Find("ResultsPanel");
-        if (panel == null)
-            panel = CreatePanel();
-        panel.gameObject.SetActive(true);
-        ResultsPanelStyle.FitPanel(panel, "BallDrop/ResultsPanel");
-        ResultsPanelStyle.ClearValues(panel);
-
-        interceptionRate = ResultsPanelStyle.AddValue(panel, "Value_Interception", 0);
-        successCount = ResultsPanelStyle.AddValue(panel, "Value_Success", 1);
-        failCount = ResultsPanelStyle.AddValue(panel, "Value_Fail", 2);
-        averageReaction = ResultsPanelStyle.AddValue(panel, "Value_AvgReaction", 3);
-    }
-
-    void HideOldLabel()
-    {
-        TMP_Text[] labels = GetComponentsInChildren<TMP_Text>(true);
-        for (int i = 0; i < labels.Length; i++)
         {
-            if (labels[i].gameObject.name == "Text_Results")
-                labels[i].gameObject.SetActive(false);
+            gameObject.SetActive(true);
+            Transform panel = transform.Find("ResultsPanel");
+            if (panel != null)
+                panel.gameObject.SetActive(true);
+            return;
         }
+
+        Transform resultsPanel = transform.Find("ResultsPanel");
+        if (resultsPanel == null)
+            resultsPanel = CreatePanel();
+        resultsPanel.gameObject.SetActive(true);
+        ResultsPanelStyle.FitPanel(resultsPanel, "BallDrop/ResultsPanel");
+        ResultsPanelStyle.ClearValues(resultsPanel);
+
+        ResultsPanelStyle.AddValue(resultsPanel, "Value_Interception", 0).text =
+            report.interceptionRate.ToString("0") + "%";
+        ResultsPanelStyle.AddValue(resultsPanel, "Value_Success", 1).text = report.success.ToString();
+        ResultsPanelStyle.AddValue(resultsPanel, "Value_Fail", 2).text = report.fail.ToString();
+        ResultsPanelStyle.AddValue(resultsPanel, "Value_AvgReaction", 3).text =
+            report.averageReaction.ToString("0.0") + "s";
     }
 
     Transform CreatePanel()

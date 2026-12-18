@@ -239,14 +239,22 @@ public class BallDropSystem : MonoBehaviour
     public GameObject SpawnTutorial(BallDropKind wantKind, BallDropAction action, float fallSpeed)
     {
         StopSpawning();
+        if (assign == null)
+            assign = Object.FindFirstObjectByType<BallAssignController>(FindObjectsInactive.Include);
         EnsureTemplatesFromScene();
+        CacheSpawnPoints();
+        if (transformAbove == null)
+            ResolveTransformAbove();
         CacheSpawnPoints();
 
         GameObject template = FindTemplateForKind(wantKind);
         if (template == null && ballTemplates.Count > 0)
             template = ballTemplates[0];
         if (template == null)
+        {
+            Debug.LogWarning("[BallDrop] SpawnTutorial: no ball templates in scene.");
             return null;
+        }
 
         bool forNdhLeft = ProfileManager.IsNonDominantLeft();
         if (BallDropRound.Instance != null)
@@ -259,24 +267,110 @@ public class BallDropSystem : MonoBehaviour
         if (wantKind != BallDropKind.AnyCatch)
             kind = wantKind;
 
-        Vector3 position = PickSpawnPosition();
-        GameObject go = SpawnWrapped(template, forNdhLeft, 0, position, fallSpeed, action, kind);
+        // Guided: drop near the player so the ball is visible and reachable.
+        Vector3 position = PickTutorialSpawnPosition();
+        float speed = Mathf.Clamp(fallSpeed, 0.45f, 1.35f);
+        GameObject go = SpawnWrapped(template, forNdhLeft, 0, position, speed, action, kind);
         if (BallDropRound.Instance != null)
             BallDropRound.Instance.BallSpawned(1, 0, action);
         return go;
+    }
+
+    void ResolveTransformAbove()
+    {
+        if (transformAbove != null)
+            return;
+        GameObject arc = GameObject.Find("BallDropOverheadArc");
+        if (arc != null)
+            transformAbove = arc.transform;
+    }
+
+    Vector3 PickTutorialSpawnPosition()
+    {
+        CacheSpawnPoints();
+        Camera view = Camera.main;
+        Vector3 player = view != null ? view.transform.position : Vector3.zero;
+
+        if (spawnPoints != null && spawnPoints.Length > 0)
+        {
+            // Prefer a hanger roughly in front of the player.
+            int best = 0;
+            float bestScore = float.MaxValue;
+            for (int i = 0; i < spawnPoints.Length; i++)
+            {
+                if (spawnPoints[i] == null)
+                    continue;
+                Vector3 p = spawnPoints[i].position;
+                float flat = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(player.x, player.z));
+                if (flat < bestScore)
+                {
+                    bestScore = flat;
+                    best = i;
+                }
+            }
+
+            Vector3 fromHanger = spawnPoints[best].position;
+            // Keep hanger height; nudge XZ toward player if far.
+            if (bestScore > 1.6f && view != null)
+            {
+                Vector3 ahead = player + view.transform.forward * 0.55f;
+                ahead.y = fromHanger.y;
+                return ahead;
+            }
+
+            return fromHanger;
+        }
+
+        if (view != null)
+        {
+            Vector3 ahead = player + view.transform.forward * 0.55f;
+            ahead.y = player.y + 1.15f;
+            return ahead;
+        }
+
+        return new Vector3(0f, 2.1f, 1.2f);
     }
 
     void EnsureTemplatesFromScene()
     {
         if (ballTemplates.Count > 0)
             return;
-        if (assign != null)
+
+        if (assign == null)
+            assign = Object.FindFirstObjectByType<BallAssignController>(FindObjectsInactive.Include);
+
+        if (assign != null && assign.sportsBalls != null)
         {
-            // Templates filled on Begin; for lesson before Begin, pull from assign.
             for (int i = 0; i < assign.sportsBalls.Length; i++)
             {
                 if (assign.sportsBalls[i] != null && assign.sportsBalls[i].template != null)
                     ballTemplates.Add(assign.sportsBalls[i].template);
+            }
+        }
+
+        if (ballTemplates.Count > 0)
+            return;
+
+        // Guided never calls Begin() — scan inactive root templates by name.
+        string[] names =
+        {
+            "Basketball", "Volleyball", "Baseball", "Football",
+            "American Football", "AmericanFootball", "Soccer", "Beach Ball"
+        };
+        Transform[] transforms = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int n = 0; n < names.Length; n++)
+        {
+            for (int i = 0; i < transforms.Length; i++)
+            {
+                Transform t = transforms[i];
+                if (t == null || t.parent != null || t.name != names[n])
+                    continue;
+                if (!ballTemplates.Contains(t.gameObject))
+                {
+                    t.gameObject.SetActive(false);
+                    ballTemplates.Add(t.gameObject);
+                }
+                break;
             }
         }
     }

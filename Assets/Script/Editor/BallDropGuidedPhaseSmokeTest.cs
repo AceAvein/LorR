@@ -30,16 +30,32 @@ public static class BallDropGuidedPhaseSmokeTest
                 BallDropGuidedBeat[] beats = BallDropGuidedBeats.ForPhase(phase);
                 Check(log, ref fails, beats != null && beats.Length >= 3, "Beats Phase " + phase);
                 bool hasCatch = false;
+                bool hasWaitStart = false;
+                bool hasGesture = false;
+                bool hasHandDemo = false;
                 if (beats != null)
                 {
                     for (int i = 0; i < beats.Length; i++)
                     {
                         if (beats[i].kind == BallDropGuidedBeatKind.PlayerCatch)
                             hasCatch = true;
+                        if (beats[i].kind == BallDropGuidedBeatKind.WaitStartButton)
+                            hasWaitStart = true;
+                        if (beats[i].kind == BallDropGuidedBeatKind.WaitGesture)
+                            hasGesture = true;
+                        if (beats[i].kind == BallDropGuidedBeatKind.HandDemo)
+                            hasHandDemo = true;
                     }
                 }
 
                 Check(log, ref fails, hasCatch, "Phase " + phase + " has gated PlayerCatch");
+                if (phase == 1)
+                {
+                    Check(log, ref fails, hasWaitStart, "Phase I has WaitStartButton");
+                    Check(log, ref fails, hasGesture, "Phase I has WaitGesture");
+                    Check(log, ref fails, hasHandDemo, "Phase I has HandDemo");
+                }
+
                 Check(log, ref fails,
                     BallDropGuidedDialogue.Welcome(phase).Contains("Ball Drop") ||
                     BallDropGuidedDialogue.Welcome(phase).Contains("interception") ||
@@ -53,6 +69,14 @@ public static class BallDropGuidedPhaseSmokeTest
             Check(log, ref fails,
                 File.Exists(Path.GetFullPath(Path.Combine(Application.dataPath, "Script", "BallDrop", "BallDropGuidedLesson.cs"))),
                 "GuidedLesson exists");
+
+            string lesson = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "Script",
+                "BallDrop", "BallDropGuidedLesson.cs")));
+            Check(log, ref fails, lesson.Contains("EndGuidedLessonShowResults"),
+                "Guided ends with results (no practice round)");
+            Check(log, ref fails, !lesson.Contains("StartGuidedPracticeAfterLesson"),
+                "Guided does not call StartPractice");
+
             string modeSelect = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "..",
                 "Assets", "Scripts (Alyza)", "ModeSelectUI.cs")));
             Check(log, ref fails, modeSelect.Contains("GuidedSceneFromPending"), "ModeSelect loads Guided Ball Drop scene");

@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// Index-finger poke on pole StartButton → press anim → Ball Drop starts.
-/// Mirrors Object Placement world-button poke (tip distance, not XR grab).
+/// Guided: only while awaiting Start step. Object name: StartButton.
 /// </summary>
 [DisallowMultipleComponent]
 public class BallDropStartButton : MonoBehaviour
@@ -14,6 +14,7 @@ public class BallDropStartButton : MonoBehaviour
     public float buttonReleaseSeconds = 0.14f;
 
     BallAssignController assign;
+    BallDropRound round;
     Transform button;
     Vector3 buttonRestLocal;
     bool pressing;
@@ -24,6 +25,7 @@ public class BallDropStartButton : MonoBehaviour
     public void Bind(BallAssignController controller)
     {
         assign = controller;
+        round = controller != null ? controller.GetComponent<BallDropRound>() : null;
         ResolveButton();
     }
 
@@ -31,6 +33,8 @@ public class BallDropStartButton : MonoBehaviour
     {
         if (assign == null)
             assign = FindFirstObjectByType<BallAssignController>(FindObjectsInactive.Include);
+        if (round == null)
+            round = FindFirstObjectByType<BallDropRound>(FindObjectsInactive.Include);
         ResolveButton();
     }
 
@@ -38,11 +42,23 @@ public class BallDropStartButton : MonoBehaviour
     {
         if (pressing || button == null || assign == null || !assign.enabled)
             return;
-        if (!BallDropIntroDirector.IsTrainingUnlocked)
+        if (!CanAcceptPoke())
             return;
 
         tipWasInsideRight = CheckTipEdge(FindIndexTip(true), tipWasInsideRight);
         tipWasInsideLeft = CheckTipEdge(FindIndexTip(false), tipWasInsideLeft);
+    }
+
+    bool CanAcceptPoke()
+    {
+        if (BallDropGuidedMode.IsActive)
+        {
+            if (round == null)
+                round = FindFirstObjectByType<BallDropRound>(FindObjectsInactive.Include);
+            return round != null && round.GuidedAwaitingStartButton;
+        }
+
+        return BallDropIntroDirector.IsTrainingUnlocked;
     }
 
     void ResolveButton()
@@ -136,7 +152,7 @@ public class BallDropStartButton : MonoBehaviour
     {
         if (pressing || assign == null || !assign.enabled)
             return;
-        if (!BallDropIntroDirector.IsTrainingUnlocked)
+        if (!CanAcceptPoke())
             return;
 
         if (pressRoutine != null)

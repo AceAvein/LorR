@@ -25,6 +25,11 @@ public class BallDropIntroDirector : MonoBehaviour
 
     static BallDropIntroDirector instance;
 
+    /// <summary>Set before AddComponent so Awake boots a Guided-only catch demo (no intro takeover).</summary>
+    public static bool GuidedDemoBootstrap;
+
+    bool guidedDemoOnly;
+
     [Header("Timing")]
     [SerializeField] float typeCharsPerSecond = 42f;
     [SerializeField] float pauseBetweenLines = 0.55f;
@@ -174,6 +179,20 @@ public class BallDropIntroDirector : MonoBehaviour
 
     void Awake()
     {
+        if (GuidedDemoBootstrap)
+        {
+            GuidedDemoBootstrap = false;
+            guidedDemoOnly = true;
+            sceneSetup = Object.FindAnyObjectByType<BallDropIntroSceneSetup>();
+            xrOrigin = Object.FindFirstObjectByType<XROrigin>();
+            hmdCamera = xrOrigin != null && xrOrigin.Camera != null ? xrOrigin.Camera : Camera.main;
+            ResolveRivera();
+            ResolveDemoAssets();
+            EnsureDemoAnchors();
+            SetTalkVisible(false);
+            return;
+        }
+
         instance = this;
         HasCompleted = false;
         BallDropWalk.MovementLocked = true;
@@ -199,8 +218,137 @@ public class BallDropIntroDirector : MonoBehaviour
         if (instance == this)
             instance = null;
         RestorePoseDrivers();
-        RestoreRivera();
+        if (!guidedDemoOnly)
+            RestoreRivera();
         ClearDemoProps();
+    }
+
+    /// <summary>
+    /// Guided catch demo: Dr. Talk only (no screen guide overlay, no Rivera relocate, no cinema).
+    /// </summary>
+    public static IEnumerator PlayGuidedCatchDemo(
+        MonoBehaviour runner,
+        System.Func<string, IEnumerator> speakDr)
+    {
+        if (runner == null)
+            yield break;
+
+        GameObject host = null;
+        try
+        {
+            GuidedDemoBootstrap = true;
+            host = new GameObject("BallDropGuidedCatchDemo");
+            Scene scene = runner.gameObject.scene;
+            if (scene.IsValid())
+                SceneManager.MoveGameObjectToScene(host, scene);
+
+            BallDropIntroDirector demo = host.AddComponent<BallDropIntroDirector>();
+            GuidedDemoBootstrap = false;
+            yield return demo.RunGuidedInlineDemo(speakDr);
+        }
+        finally
+        {
+            GuidedDemoBootstrap = false;
+            if (host != null)
+                Object.Destroy(host);
+        }
+    }
+
+    IEnumerator RunGuidedInlineDemo(System.Func<string, IEnumerator> speakDr)
+    {
+        EnsureDemoAnchors();
+        ResolveDemoAssets();
+        SpawnDemoHands();
+        activeDemoFallSpeed = 0f; // use serialized demoFallSpeed
+
+        // Keep Dr. where the scene placed him — do not move for Guided demo.
+        if (rivera != null)
+        {
+            rivera.ReturnToIdle();
+            rivera.SetTalking(true);
+        }
+
+        bool leftHand = true;
+        if (ProfileManager.TryGetNonDominantLeft(out bool ndhLeft))
+            leftHand = ndhLeft;
+
+        if (demoLeftHand != null)
+            demoLeftHand.gameObject.SetActive(leftHand);
+        if (demoRightHand != null)
+            demoRightHand.gameObject.SetActive(!leftHand);
+
+        if (speakDr != null)
+            yield return speakDr(BallDropGuidedDialogue.HandDemoCatch);
+        if (rivera != null)
+            rivera.PlayObserve();
+
+        yield return ScriptedCatchGuidedSilent(leftHand);
+        yield return new WaitForSeconds(0.45f);
+
+        if (speakDr != null)
+            yield return speakDr(BallDropGuidedDialogue.HandDemoMiss);
+        if (rivera != null)
+            rivera.SetTalking(true);
+
+        yield return ScriptedMissGuidedSilent(leftHand);
+
+        ClearDemoProps();
+        if (rivera != null)
+            rivera.SetTalking(false);
+    }
+
+    /// <summary>Guided demo catch — no ShowGuide overlay.</summary>
+    IEnumerator ScriptedCatchGuidedSilent(bool useLeftHand)
+    {
+        bool ballForLeft = useLeftHand;
+        GameObject ball = SpawnDemoBall(ballForLeft);
+        Transform hand = useLeftHand ? demoLeftHand : demoRightHand;
+        Transform spawn = ballForLeft ? spawnLeft : spawnRight;
+        Vector3 catchAt = CatchPoint(spawn);
+        if (ball == null || hand == null || spawn == null)
+            yield break;
+
+        ball.transform.position = spawn.position;
+        SetHandActionPose(useLeftHand, BallDropAction.CatchGrip, pressed: false);
+        Vector3 handRest = HandRestPose(spawn, useLeftHand);
+        hand.position = handRest;
+        FaceHandUp(hand, catchAt);
+
+        yield return FallAndMeet(ball.transform, hand, catchAt, handRest, true);
+
+        if (!BallDropDemoCatchLogic.TryCatch(ball, hand, ballForLeft, useLeftHand))
+            yield break;
+
+        SetHandActionPose(useLeftHand, BallDropAction.CatchGrip, pressed: true);
+        yield return SettleCaughtHand(hand, catchAt);
+        yield return new WaitForSeconds(catchHoldSeconds);
+        DestroyDemo(ball);
+        hand.position = handRest;
+        SetHandActionPose(useLeftHand, BallDropAction.CatchGrip, pressed: false);
+    }
+
+    /// <summary>Guided demo miss — no ShowGuide overlay.</summary>
+    IEnumerator ScriptedMissGuidedSilent(bool useLeftHand)
+    {
+        bool ballForLeft = useLeftHand;
+        GameObject ball = SpawnDemoBall(ballForLeft);
+        Transform hand = useLeftHand ? demoLeftHand : demoRightHand;
+        Transform spawn = ballForLeft ? spawnLeft : spawnRight;
+        if (ball == null || hand == null || spawn == null)
+            yield break;
+
+        Vector3 catchAt = CatchPoint(spawn);
+        Vector3 handRest = HandRestPose(spawn, ballForLeft);
+        hand.position = handRest;
+        ball.transform.position = spawn.position;
+        SetHandActionPose(ballForLeft, BallDropAction.CatchGrip, pressed: false);
+
+        yield return FallToHeight(ball.transform, catchAt.y + 0.05f);
+        yield return new WaitForSeconds(0.35f);
+        yield return FallToHeight(ball.transform, missFloorY);
+        yield return new WaitForSeconds(catchHoldSeconds);
+        DestroyDemo(ball);
+        hand.position = handRest;
     }
 
     bool HandleStartPressed()

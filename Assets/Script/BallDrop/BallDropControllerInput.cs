@@ -33,6 +33,40 @@ public static class BallDropControllerInput
         return action;
     }
 
+    public static float ReadGrip(bool leftHand)
+    {
+        EnsureBound();
+        float v = Read(leftHand ? leftGrip : rightGrip);
+        // Some runtimes report 0 on Input System but still expose XR CommonUsages.
+        if (v < 0.05f)
+            v = Mathf.Max(v, ReadDeviceAxis(leftHand, UnityEngine.XR.CommonUsages.grip));
+        return v;
+    }
+
+    public static float ReadTrigger(bool leftHand)
+    {
+        EnsureBound();
+        float v = Read(leftHand ? leftTrigger : rightTrigger);
+        if (v < 0.05f)
+            v = Mathf.Max(v, ReadDeviceAxis(leftHand, UnityEngine.XR.CommonUsages.trigger));
+        return v;
+    }
+
+    static float ReadDeviceAxis(bool leftHand, UnityEngine.XR.InputFeatureUsage<float> usage)
+    {
+        DeviceBuffer.Clear();
+        UnityEngine.XR.InputDevices.GetDevicesAtXRNode(
+            leftHand ? UnityEngine.XR.XRNode.LeftHand : UnityEngine.XR.XRNode.RightHand,
+            DeviceBuffer);
+        float best = 0f;
+        for (int i = 0; i < DeviceBuffer.Count; i++)
+        {
+            if (DeviceBuffer[i].TryGetFeatureValue(usage, out float value) && value > best)
+                best = value;
+        }
+        return best;
+    }
+
     public static bool TryValidate(
         BallDropAction action,
         IXRSelectInteractor interactor,

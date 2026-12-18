@@ -131,7 +131,9 @@ public class BallAssignController : MonoBehaviour
     {
         if (BallDropGuidedMode.IsActive)
         {
-            BeginGuidedOrPractice();
+            // Lesson auto-boots; ignore Objective Start during Guided.
+            if (objectiveScreen != null)
+                objectiveScreen.SetActive(false);
             return;
         }
 
@@ -142,36 +144,38 @@ public class BallAssignController : MonoBehaviour
         StartFromObjective();
     }
 
-    void BeginGuidedOrPractice()
-    {
-        BallDropGuidedLesson lesson = BallDropGuidedLesson.Instance;
-        if (lesson == null)
-            lesson = FindFirstObjectByType<BallDropGuidedLesson>();
-
-        if (lesson != null && !lesson.IsComplete && !lesson.IsRunning)
-        {
-            if (objectiveScreen != null)
-                objectiveScreen.SetActive(false);
-            lesson.BeginFromStartButton();
-            return;
-        }
-
-        if (lesson != null && lesson.IsRunning)
-            return;
-
-        StartFromPoleButtonAfterCheck();
-    }
-
-    /// <summary>Called by BallDropGuidedLesson after teaching beats.</summary>
+    /// <summary>Obsolete — Guided ends at Results, never starts Simulation play.</summary>
     public void StartGuidedPracticeAfterLesson()
     {
         if (round != null)
-            round.EndGuidedLessonShell();
-        StartFromPoleButtonAfterCheck();
+            round.EndGuidedLessonShowResults();
     }
 
     public void ShowObjective()
     {
+        // Guided: lesson owns the flow — keep Objective / Press Here off.
+        if (BallDropGuidedMode.IsActive)
+        {
+            if (objectiveScreen != null)
+                objectiveScreen.SetActive(false);
+            if (handCanvas != null)
+                handCanvas.SetActive(false);
+            if (assignCanvas != null)
+                assignCanvas.SetActive(false);
+            if (gameCanvas != null)
+                gameCanvas.SetActive(false);
+            if (round != null)
+            {
+                round.HideResults();
+                round.HideWristHud();
+                round.SetPressHereVisible(false);
+            }
+            ScreenHudFit guidedHud = FindFirstObjectByType<ScreenHudFit>(FindObjectsInactive.Include);
+            if (guidedHud != null)
+                guidedHud.HideGameplay();
+            return;
+        }
+
         if (objectiveScreen != null)
             objectiveScreen.SetActive(true);
         if (handCanvas != null)
@@ -181,7 +185,10 @@ public class BallAssignController : MonoBehaviour
         if (gameCanvas != null)
             gameCanvas.SetActive(false);
         if (round != null)
+        {
             round.HideResults();
+            round.SetPressHereVisible(false);
+        }
 
         ScreenHudFit hud = FindFirstObjectByType<ScreenHudFit>(FindObjectsInactive.Include);
         if (hud != null)
@@ -246,7 +253,7 @@ public class BallAssignController : MonoBehaviour
     }
 
     /// <summary>
-    /// World StartButton poke: apply profile hand, preview next ball, then countdown + drop.
+    /// World StartButton poke: Guided = gated lesson step; Unguided = countdown + drop.
     /// </summary>
     public void StartFromPoleButton()
     {
@@ -255,7 +262,18 @@ public class BallAssignController : MonoBehaviour
 
         if (BallDropGuidedMode.IsActive)
         {
-            BeginGuidedOrPractice();
+            if (round == null)
+                round = GetComponent<BallDropRound>();
+            if (round != null && round.GuidedConsumeStartButtonPress())
+                return;
+
+            BallDropGuidedLesson lesson = BallDropGuidedLesson.Instance;
+            if (lesson == null)
+                lesson = FindFirstObjectByType<BallDropGuidedLesson>();
+
+            // Lesson auto-boots; ignore stray Start presses while teaching / after Results.
+            if (lesson != null && (lesson.IsRunning || !lesson.IsComplete))
+                return;
             return;
         }
 
