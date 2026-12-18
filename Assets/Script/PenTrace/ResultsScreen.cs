@@ -41,7 +41,8 @@ public class ResultsScreen : MonoBehaviour
             return;
         }
 
-        EnsureVisuals();
+        if (!PenTraceGuidedMode.IsActive)
+            EnsureVisuals();
         gameObject.SetActive(false);
     }
 
@@ -49,6 +50,42 @@ public class ResultsScreen : MonoBehaviour
     {
         if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
             return;
+
+        // Guided: show scene-authored ResultsScreen as-is (Simulation + Exit). Do not rebuild / inject.
+        if (PenTraceGuidedMode.IsActive)
+        {
+            gameObject.SetActive(true);
+            Transform panel = transform.Find("ResultsPanel");
+            if (panel != null)
+                panel.gameObject.SetActive(true);
+
+            float completionPct = report.patternTotal <= 0
+                ? 100f
+                : (100f * report.patternsCompleted / Mathf.Max(1, report.patternTotal));
+            try
+            {
+                ProgressionSessionRecorder.Record(
+                    ProgressionConfig.PenTrace,
+                    completionPct,
+                    new System.Collections.Generic.Dictionary<string, object>
+                    {
+                        { "avgDeviationMm", report.avgDeviationMm },
+                        { "maxDeviationMm", report.maxDeviationMm },
+                        { "patternsCompleted", report.patternsCompleted },
+                        { "patternTotal", report.patternTotal },
+                        { "timeUsed", report.timeUsed },
+                        { "completionPct", completionPct },
+                        { "phase", PenTracePhaseConfig.ActivePhase },
+                        { "mode", ProgressionConfig.ModeGuided }
+                    });
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogWarning("ResultsScreen: progression record failed: " + ex.Message);
+            }
+
+            return;
+        }
 
         gameObject.SetActive(true);
         EnsureVisuals();
@@ -62,10 +99,7 @@ public class ResultsScreen : MonoBehaviour
         if (timeUsed != null)
             timeUsed.text = report.timeUsed + "s";
 
-        if (PenTraceGuidedMode.IsActive)
-            AppendGuidanceSummary(report);
-
-        float completionPct = report.patternTotal <= 0
+        float unguidedPct = report.patternTotal <= 0
             ? 0f
             : (100f * report.patternsCompleted / report.patternTotal);
 
@@ -73,7 +107,7 @@ public class ResultsScreen : MonoBehaviour
         {
             ProgressionSessionRecorder.Record(
                 ProgressionConfig.PenTrace,
-                completionPct,
+                unguidedPct,
                 new System.Collections.Generic.Dictionary<string, object>
                 {
                     { "avgDeviationMm", report.avgDeviationMm },
@@ -81,50 +115,15 @@ public class ResultsScreen : MonoBehaviour
                     { "patternsCompleted", report.patternsCompleted },
                     { "patternTotal", report.patternTotal },
                     { "timeUsed", report.timeUsed },
-                    { "completionPct", completionPct },
+                    { "completionPct", unguidedPct },
                     { "phase", PenTracePhaseConfig.ActivePhase },
-                    { "mode", PenTraceGuidedMode.IsActive
-                        ? ProgressionConfig.ModeGuided
-                        : ProgressionConfig.ModeUnguided }
+                    { "mode", ProgressionConfig.ModeUnguided }
                 });
         }
         catch (System.Exception ex)
         {
             Debug.LogWarning("ResultsScreen: progression record failed: " + ex.Message);
         }
-    }
-
-    void AppendGuidanceSummary(RoundReport report)
-    {
-        if (valueRoot == null)
-            return;
-
-        Transform existing = valueRoot.Find("Value_GuidanceSummary");
-        if (existing != null)
-            Destroy(existing.gameObject);
-
-        string summary = PenTraceGuidedDialogue.GuidanceSummary(
-            PenTracePhaseConfig.ActivePhase, report.avgDeviationMm);
-
-        GameObject go = new GameObject("Value_GuidanceSummary");
-        go.transform.SetParent(valueRoot, false);
-        RectTransform rect = go.AddComponent<RectTransform>();
-        rect.anchorMin = new Vector2(0.08f, 0.02f);
-        rect.anchorMax = new Vector2(0.92f, 0.12f);
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
-
-        TextMeshProUGUI text = go.AddComponent<TextMeshProUGUI>();
-        text.font = TMP_Settings.defaultFontAsset;
-        if (text.font == null)
-            text.font = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
-        text.fontSize = 2.2f;
-        text.fontStyle = FontStyles.Bold;
-        text.alignment = TextAlignmentOptions.Center;
-        text.color = new Color(0.1f, 0.25f, 0.35f, 1f);
-        text.enableWordWrapping = true;
-        text.raycastTarget = false;
-        text.text = summary;
     }
 
     void EnsureVisuals()

@@ -20,6 +20,8 @@ public class PenSelect : MonoBehaviour
     bool hasPen;
     PenGrabKind equippedKind;
     PenGrabChoice[] grabs;
+    /// <summary>Guided: player may grab a pen only after Dr. says to pick one.</summary>
+    bool guidedPlayerPickupAllowed;
 
     public bool WritingWithRightHand
     {
@@ -60,14 +62,11 @@ public class PenSelect : MonoBehaviour
 
     public void Open()
     {
-        // Same-scene Guided: Start begins the lesson (skip Unguided intro).
+        // Same-scene Guided: lesson auto-boots — ignore Objective Start (no Start-button step).
         if (PenTraceGuidedMode.IsActive)
         {
-            PenTraceGuidedLesson lesson = PenTraceGuidedLesson.Instance;
-            if (lesson == null)
-                lesson = FindFirstObjectByType<PenTraceGuidedLesson>();
-            if (lesson != null)
-                lesson.BeginFromStartButton();
+            if (countdown != null && countdown.objectiveScreen != null)
+                countdown.objectiveScreen.SetActive(false);
             return;
         }
 
@@ -86,6 +85,7 @@ public class PenSelect : MonoBehaviour
     public void PrepareGuidedPickup()
     {
         hasPen = false;
+        guidedPlayerPickupAllowed = false;
         ShowOnly(null);
         ResolveGrabs();
         for (int i = 0; i < grabs.Length; i++)
@@ -93,6 +93,23 @@ public class PenSelect : MonoBehaviour
             if (grabs[i] != null)
                 grabs[i].ReturnHome();
         }
+        SetGrabInteractablesEnabled(false);
+    }
+
+    /// <summary>Guided: unlock table pens for the player only when Dr. asks them to pick one.</summary>
+    public void AllowGuidedPlayerPickup()
+    {
+        guidedPlayerPickupAllowed = true;
+        ShowStationPensForIntro();
+        SetGrabInteractablesEnabled(true);
+    }
+
+    /// <summary>Guided: keep pens visible for demos but not grabbable by the player.</summary>
+    public void ShowStationPensLockedForDemo()
+    {
+        guidedPlayerPickupAllowed = false;
+        ShowStationPensForIntro();
+        SetGrabInteractablesEnabled(false);
     }
 
     public void EquipGuidedPencil(bool rightHand)
@@ -159,6 +176,8 @@ public class PenSelect : MonoBehaviour
     {
         if (PenTraceGuidedMode.IsActive)
         {
+            if (!guidedPlayerPickupAllowed)
+                return false;
             bool guidedLeft = !rightHand;
             if (!ProfileManager.MatchesNonDominantHand(guidedLeft))
                 return false;
@@ -338,6 +357,20 @@ public class PenSelect : MonoBehaviour
                 grabs[i].ReturnHome();
             else
                 grabs[i].HideOnTable();
+        }
+    }
+
+    void SetGrabInteractablesEnabled(bool enabled)
+    {
+        ResolveGrabs();
+        for (int i = 0; i < grabs.Length; i++)
+        {
+            if (grabs[i] == null)
+                continue;
+
+            var grab = grabs[i].GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>();
+            if (grab != null)
+                grab.enabled = enabled;
         }
     }
 

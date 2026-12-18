@@ -6,7 +6,9 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Super-Guided Pen Trace: Dr. Rivera Talk + Trigger demo + gated paths before free practice.
+/// Super-Guided Pen Trace Phase I: welcome → pen demo → approach Table 1 → draw demo →
+/// pick any pen → gated perfect trace → Results. No Start button. Never starts Simulation play.
+/// Dr. Rivera stays at scene pose.
 /// </summary>
 public class PenTraceGuidedLesson : MonoBehaviour
 {
@@ -14,6 +16,8 @@ public class PenTraceGuidedLesson : MonoBehaviour
 
     public bool IsRunning { get; private set; }
     public bool IsComplete { get; private set; }
+
+    const float TableApproachRadius = 1.35f;
 
     PatternManager patterns;
     PathManager pathManager;
@@ -70,7 +74,7 @@ public class PenTraceGuidedLesson : MonoBehaviour
         SetTalkVisible(false);
         PenTraceWalk.MovementLocked = false;
         BindTriggers();
-        StartCoroutine(PlaceAtDesk());
+        StartCoroutine(BootLesson());
     }
 
     void OnEnable()
@@ -91,75 +95,37 @@ public class PenTraceGuidedLesson : MonoBehaviour
         UnbindTriggers();
     }
 
-    IEnumerator PlaceAtDesk()
+    IEnumerator BootLesson()
     {
+        // Scene spawn is start — do not teleport to the desk. Player walks to Table 1.
         yield return null;
-
-        Transform board = PenTraceBoards.FindSet(0);
         GameObject circle = GameObject.Find("Dialogue circle");
-        Vector3 feet;
-        Vector3 lookAt;
-
-        if (board != null)
-        {
-            Vector3 center = PenTraceBoards.BoardCenter(board);
-            Vector3 facing = PenTraceBoards.BoardFacing(board);
-            feet = center - facing * 0.55f;
-            feet.y = board.position.y;
-            lookAt = center;
-        }
-        else if (circle != null)
-        {
-            feet = circle.transform.position;
-            lookAt = feet + Vector3.forward;
-        }
-        else
-        {
-            yield break;
-        }
-
-        XROrigin xr = Object.FindFirstObjectByType<XROrigin>();
-        if (xr == null)
-            yield break;
-
-        Transform origin = xr.Origin != null ? xr.Origin.transform : xr.transform;
-        Transform head = xr.Camera != null ? xr.Camera.transform : null;
-        CharacterController character = origin.GetComponent<CharacterController>();
-        if (character == null)
-            character = origin.GetComponentInChildren<CharacterController>();
-
-        bool had = character != null && character.enabled;
-        if (had)
-            character.enabled = false;
-
-        Vector3 camOffset = Vector3.zero;
-        if (head != null)
-        {
-            camOffset = head.position - origin.position;
-            camOffset.y = 0f;
-        }
-
-        Vector3 target = feet - camOffset;
-        target.y = feet.y;
-        origin.position = target;
-
-        Vector3 flat = lookAt - feet;
-        flat.y = 0f;
-        if (flat.sqrMagnitude > 0.01f && head != null)
-        {
-            float yaw = Quaternion.LookRotation(flat.normalized, Vector3.up).eulerAngles.y;
-            float delta = Mathf.DeltaAngle(head.eulerAngles.y, yaw);
-            origin.Rotate(0f, delta, 0f, Space.World);
-        }
-
-        if (had)
-            character.enabled = true;
-
         if (circle != null)
             circle.SetActive(false);
+
+        if (countdown != null && countdown.objectiveScreen != null)
+            countdown.objectiveScreen.SetActive(false);
+
+        HideResultsScreen();
+
+        ScreenHudFit hud = Object.FindFirstObjectByType<ScreenHudFit>(FindObjectsInactive.Include);
+        if (hud != null)
+            hud.HideGameplay();
+
+        PenTraceWalk.MovementLocked = false;
+        yield return new WaitForSeconds(0.4f);
+        if (!IsRunning && !IsComplete)
+            BeginLesson();
     }
 
     public void BeginFromStartButton()
+    {
+        if (IsRunning)
+            return;
+        BeginLesson();
+    }
+
+    void BeginLesson()
     {
         if (IsRunning)
             return;
@@ -189,13 +155,20 @@ public class PenTraceGuidedLesson : MonoBehaviour
         if (countdown != null && countdown.objectiveScreen != null)
             countdown.objectiveScreen.SetActive(false);
 
+        HideResultsScreen();
+
         if (patterns != null)
             patterns.BeginGuidedLessonShell();
 
         bool ndhRight = !ProfileManager.IsNonDominantLeft();
         if (penSelect != null)
+        {
+            // Pens visible for demos, but not grabbable until Dr. says to pick one.
             penSelect.PrepareGuidedPickup();
+            penSelect.ShowStationPensLockedForDemo();
+        }
 
+        // Keep Dr. at scene pose — do not relocate.
         if (rivera != null)
         {
             rivera.PlayWelcome();
@@ -215,10 +188,67 @@ public class PenTraceGuidedLesson : MonoBehaviour
                 continue;
             }
 
+            if (beat.kind == PenTraceGuidedBeatKind.PenSelectDemo)
+            {
+                yield return Speak(PenTraceGuidedDialogue.PenSelectDemoWatch);
+                yield return PenTraceIntroDirector.PlayGuidedPenSelectDemo(this, Speak);
+                if (rivera != null)
+                {
+                    rivera.Agree();
+                    rivera.SetTalking(true);
+                }
+
+                yield return Speak(PenTraceGuidedDialogue.PenSelectDemoDone);
+                yield return new WaitForSeconds(beat.waitAfter);
+                continue;
+            }
+
+            if (beat.kind == PenTraceGuidedBeatKind.WaitNearTable)
+            {
+                while (!IsNearTable1())
+                    yield return null;
+                if (rivera != null)
+                    rivera.Agree();
+                yield return new WaitForSeconds(beat.waitAfter);
+                continue;
+            }
+
+            if (beat.kind == PenTraceGuidedBeatKind.DrawDemo)
+            {
+                yield return Speak(PenTraceGuidedDialogue.DrawDemoWatch);
+                yield return PenTraceIntroDirector.PlayGuidedDrawDemo(this, Speak);
+                if (rivera != null)
+                {
+                    rivera.Agree();
+                    rivera.SetTalking(true);
+                }
+
+                yield return Speak(PenTraceGuidedDialogue.DrawDemoDone);
+                yield return new WaitForSeconds(beat.waitAfter);
+                continue;
+            }
+
+            if (beat.kind == PenTraceGuidedBeatKind.WaitPenPickup)
+            {
+                if (penSelect != null)
+                    penSelect.AllowGuidedPlayerPickup();
+
+                yield return WaitForPenPickupForever();
+                if (rivera != null)
+                    rivera.Agree();
+                yield return new WaitForSeconds(beat.waitAfter);
+                if (rivera != null)
+                    rivera.SetTalking(true);
+                continue;
+            }
+
             if (beat.kind == PenTraceGuidedBeatKind.TriggerDemo)
             {
+                // Legacy Phase II–IV path.
                 yield return Speak(beat.line);
-                yield return WaitForPenPickup();
+                if (penSelect != null)
+                    penSelect.AllowGuidedPlayerPickup();
+                yield return WaitForPenPickupForever();
                 yield return WaitForTriggerSqueeze(ndhRight);
                 if (rivera != null)
                     rivera.Agree();
@@ -228,15 +258,17 @@ public class PenTraceGuidedLesson : MonoBehaviour
                 continue;
             }
 
+            // PlayerTrace
             if (rivera != null)
             {
                 rivera.Point();
-                yield return new WaitForSeconds(0.4f);
+                yield return new WaitForSeconds(0.35f);
                 rivera.SetTalking(true);
             }
 
             yield return Speak(beat.line);
             yield return WaitForSuccessfulTrace(beat);
+            yield return Speak(PenTraceGuidedDialogue.NiceTrace);
             if (rivera != null)
                 rivera.Agree();
             yield return new WaitForSeconds(beat.waitAfter);
@@ -255,25 +287,65 @@ public class PenTraceGuidedLesson : MonoBehaviour
         IsRunning = false;
         lessonRoutine = null;
 
+        GuidedFlowAssist.SaveGuidedCompletion(ProgressionConfig.PenTrace, phase);
         if (patterns != null)
-            patterns.EndGuidedLessonAndStartPractice();
-        else if (countdown != null)
-            countdown.StartCountdown();
+            patterns.EndGuidedLessonShowResults();
     }
 
-    IEnumerator WaitForPenPickup()
+    static void HideResultsScreen()
+    {
+        Transform[] transforms = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < transforms.Length; i++)
+        {
+            if (transforms[i] != null && transforms[i].name == "ResultsScreen")
+                transforms[i].gameObject.SetActive(false);
+        }
+    }
+
+    static bool IsNearTable1()
+    {
+        Transform board = PenTraceBoards.FindSet(0);
+        if (board == null)
+            return true;
+
+        Vector3 center = PenTraceBoards.BoardCenter(board);
+        Vector3 player = GetPlayerFeet();
+        Vector3 a = center;
+        a.y = 0f;
+        Vector3 b = player;
+        b.y = 0f;
+        return Vector3.Distance(a, b) <= TableApproachRadius;
+    }
+
+    static Vector3 GetPlayerFeet()
+    {
+        XROrigin xr = Object.FindFirstObjectByType<XROrigin>();
+        if (xr != null)
+        {
+            Transform origin = xr.Origin != null ? xr.Origin.transform : xr.transform;
+            if (xr.Camera != null)
+            {
+                Vector3 p = xr.Camera.transform.position;
+                p.y = origin.position.y;
+                return p;
+            }
+
+            return origin.position;
+        }
+
+        Camera cam = Camera.main;
+        return cam != null ? cam.transform.position : Vector3.zero;
+    }
+
+    IEnumerator WaitForPenPickupForever()
     {
         if (penSelect == null)
             penSelect = Object.FindFirstObjectByType<PenSelect>(FindObjectsInactive.Include);
         if (penSelect == null)
             yield break;
 
-        float until = Time.time + 20f;
-        while (!penSelect.HasPen && Time.time < until)
+        while (!penSelect.HasPen)
             yield return null;
-
-        if (!penSelect.HasPen)
-            penSelect.EquipGuidedPencil(!ProfileManager.IsNonDominantLeft());
     }
 
     IEnumerator WaitForTriggerSqueeze(bool rightHand)
@@ -283,13 +355,9 @@ public class PenTraceGuidedLesson : MonoBehaviour
         {
             bool down = ReadTrigger(rightHand);
             if (!down)
-            {
                 armed = true;
-            }
             else if (armed)
-            {
                 yield break;
-            }
 
             yield return null;
         }
@@ -297,13 +365,21 @@ public class PenTraceGuidedLesson : MonoBehaviour
 
     IEnumerator WaitForSuccessfulTrace(PenTraceGuidedBeat beat)
     {
-        const float retryDelay = 1.0f;
+        const float retryDelay = 1.15f;
         float guideWidth = PenTracePhaseConfig.GuideWidth(PenTraceGuidedMode.ActivePhase);
 
         while (true)
         {
             if (patterns == null)
-                yield break;
+            {
+                patterns = Object.FindFirstObjectByType<PatternManager>(FindObjectsInactive.Include);
+                if (patterns == null)
+                {
+                    yield return Speak("Tracing system is missing. Stay here — retrying.");
+                    yield return new WaitForSeconds(retryDelay);
+                    continue;
+                }
+            }
 
             PenTraceRecipe recipe = new PenTraceRecipe
             {
@@ -316,6 +392,7 @@ public class PenTraceGuidedLesson : MonoBehaviour
             };
 
             lastTraceSuccess = false;
+            lastTraceScore = 0f;
             awaitingTrace = true;
             patterns.ShowTutorialRecipe(recipe, guideWidth);
 
@@ -331,6 +408,7 @@ public class PenTraceGuidedLesson : MonoBehaviour
                 ? PenTraceGuidedDialogue.OutsidePath
                 : PenTraceGuidedDialogue.OutsideCurve;
             yield return Speak(fail);
+            yield return Speak(PenTraceGuidedDialogue.TraceHerePrompt);
             yield return new WaitForSeconds(retryDelay);
         }
     }
@@ -344,13 +422,11 @@ public class PenTraceGuidedLesson : MonoBehaviour
         lastTraceScore = pathManager != null ? pathManager.ScoreCurrentPattern() : 0f;
         lastTraceSuccess = true;
 
-        TracingTimer timer = Object.FindFirstObjectByType<TracingTimer>(FindObjectsInactive.Include);
+        // Guided: sound only — no on-screen rating / Great.
         PenSounds.PlayRating(lastTraceScore);
-        if (timer != null)
-            timer.ShowPatternRating(lastTraceScore);
     }
 
-    IEnumerator Speak(string line)
+    public IEnumerator Speak(string line)
     {
         if (string.IsNullOrEmpty(line))
             yield break;

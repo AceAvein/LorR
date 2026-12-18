@@ -26,6 +26,10 @@ public static class PenTraceGuidedPhaseSmokeTest
                 Check(log, ref fails, beats != null && beats.Length >= 3, "Beats Phase " + phase);
                 bool hasTrace = false;
                 bool hasTrigger = false;
+                bool hasPenDemo = false;
+                bool hasWaitTable = false;
+                bool hasDrawDemo = false;
+                bool hasWaitPen = false;
                 if (beats != null)
                 {
                     for (int i = 0; i < beats.Length; i++)
@@ -34,11 +38,30 @@ public static class PenTraceGuidedPhaseSmokeTest
                             hasTrace = true;
                         if (beats[i].kind == PenTraceGuidedBeatKind.TriggerDemo)
                             hasTrigger = true;
+                        if (beats[i].kind == PenTraceGuidedBeatKind.PenSelectDemo)
+                            hasPenDemo = true;
+                        if (beats[i].kind == PenTraceGuidedBeatKind.WaitNearTable)
+                            hasWaitTable = true;
+                        if (beats[i].kind == PenTraceGuidedBeatKind.DrawDemo)
+                            hasDrawDemo = true;
+                        if (beats[i].kind == PenTraceGuidedBeatKind.WaitPenPickup)
+                            hasWaitPen = true;
                     }
                 }
 
                 Check(log, ref fails, hasTrace, "Phase " + phase + " has gated PlayerTrace");
-                Check(log, ref fails, hasTrigger, "Phase " + phase + " has TriggerDemo");
+                if (phase == 1)
+                {
+                    Check(log, ref fails, hasPenDemo, "Phase I has PenSelectDemo");
+                    Check(log, ref fails, hasWaitTable, "Phase I has WaitNearTable");
+                    Check(log, ref fails, hasDrawDemo, "Phase I has DrawDemo");
+                    Check(log, ref fails, hasWaitPen, "Phase I has WaitPenPickup");
+                }
+                else
+                {
+                    Check(log, ref fails, hasTrigger, "Phase " + phase + " has TriggerDemo");
+                }
+
                 Check(log, ref fails,
                     PenTraceGuidedDialogue.GuidanceSummary(phase, 2.5f).Contains("Guidance Summary"),
                     "GuidanceSummary Phase " + phase);
@@ -51,6 +74,16 @@ public static class PenTraceGuidedPhaseSmokeTest
                 File.Exists(Path.GetFullPath(Path.Combine(Application.dataPath, "Script", "PenTrace",
                     "PenTraceGuidedLesson.cs"))),
                 "GuidedLesson exists");
+
+            string lesson = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "Script",
+                "PenTrace", "PenTraceGuidedLesson.cs")));
+            Check(log, ref fails, lesson.Contains("EndGuidedLessonShowResults"),
+                "Guided ends with results (no practice round)");
+            Check(log, ref fails, !lesson.Contains("EndGuidedLessonAndStartPractice"),
+                "Guided does not call StartPractice");
+            Check(log, ref fails, !lesson.Contains("PlaceAtDesk"),
+                "Guided does not teleport to desk (player walks to Table 1)");
+
             string modeSelect = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "..",
                 "Assets", "Scripts (Alyza)", "ModeSelectUI.cs")));
             Check(log, ref fails, modeSelect.Contains("GuidedSceneFromPending"), "ModeSelect loads Guided Pen Trace scene");

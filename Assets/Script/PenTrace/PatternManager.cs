@@ -128,6 +128,10 @@ public class PatternManager : MonoBehaviour
         HideGuidedPath();
         if (pathManager != null)
             pathManager.ClearRound();
+
+        GameObject results = FindNamedResultsScreen();
+        if (results != null)
+            results.SetActive(false);
     }
 
     /// <summary>
@@ -175,16 +179,51 @@ public class PatternManager : MonoBehaviour
         }
     }
 
-    public void EndGuidedLessonAndStartPractice()
+    /// <summary>Guided tutorial finished — Results + Proceed Simulation. No timed practice.</summary>
+    public void EndGuidedLessonShowResults()
     {
         guidedLessonShell = false;
         HideGuidedPath();
 
-        Countdown countdown = FindFirstObjectByType<Countdown>(FindObjectsInactive.Include);
-        if (countdown != null)
-            countdown.StartCountdown();
-        else
-            BeginTrainingPaths();
+        GameObject screen = FindNamedResultsScreen();
+        if (screen == null)
+            return;
+
+        Transform t = screen.transform;
+        while (t != null)
+        {
+            if (!t.gameObject.activeSelf)
+                t.gameObject.SetActive(true);
+            t = t.parent;
+        }
+
+        screen.SetActive(true);
+        ResultsScreen results = screen.GetComponent<ResultsScreen>();
+        if (results == null)
+            results = screen.AddComponent<ResultsScreen>();
+
+        RoundReport report = new RoundReport();
+        if (pathManager != null)
+            report = pathManager.BuildReport(0f, 0f, true);
+        results.Show(report);
+    }
+
+    /// <summary>Obsolete path — Guided must not start Simulation play.</summary>
+    public void EndGuidedLessonAndStartPractice()
+    {
+        EndGuidedLessonShowResults();
+    }
+
+    static GameObject FindNamedResultsScreen()
+    {
+        Transform[] transforms = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < transforms.Length; i++)
+        {
+            if (transforms[i] != null && transforms[i].name == "ResultsScreen")
+                return transforms[i].gameObject;
+        }
+
+        return null;
     }
 
     /// <summary>

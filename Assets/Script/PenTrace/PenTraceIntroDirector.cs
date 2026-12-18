@@ -37,6 +37,11 @@ public class PenTraceIntroDirector : MonoBehaviour
 
     static PenTraceIntroDirector instance;
 
+    /// <summary>Set before AddComponent so Awake boots a Guided-only demo (no intro takeover).</summary>
+    public static bool GuidedDemoBootstrap;
+
+    bool guidedDemoOnly;
+
     [Header("Timing")]
     [SerializeField] float typeCharsPerSecond = 42f;
     [SerializeField] float pauseBetweenLines = 0.55f;
@@ -163,6 +168,23 @@ public class PenTraceIntroDirector : MonoBehaviour
 
     void Awake()
     {
+        if (GuidedDemoBootstrap)
+        {
+            GuidedDemoBootstrap = false;
+            guidedDemoOnly = true;
+            sceneSetup = Object.FindAnyObjectByType<PenTraceIntroSceneSetup>();
+            patternManager = Object.FindFirstObjectByType<PatternManager>(FindObjectsInactive.Include);
+            pathManager = Object.FindFirstObjectByType<PathManager>(FindObjectsInactive.Include);
+            penSelect = Object.FindFirstObjectByType<PenSelect>(FindObjectsInactive.Include);
+            xrOrigin = Object.FindFirstObjectByType<XROrigin>();
+            hmdCamera = xrOrigin != null && xrOrigin.Camera != null ? xrOrigin.Camera : Camera.main;
+            if (penSelect != null)
+                demoTipLocal = penSelect.pencilTip;
+            ResolveRivera();
+            SetTalkVisible(false);
+            return;
+        }
+
         instance = this;
         HasCompleted = false;
         PenTraceWalk.MovementLocked = true;
@@ -192,15 +214,242 @@ public class PenTraceIntroDirector : MonoBehaviour
         if (instance == this)
             instance = null;
         RestorePoseDrivers();
-        RestorePathManager();
-        RestoreRivera();
+        if (!guidedDemoOnly)
+        {
+            RestorePathManager();
+            RestoreRivera();
+            if (penSelect != null && !HasCompleted)
+                penSelect.HideStationPensAfterIntro();
+            PenTraceWalk.MovementLocked = false;
+        }
+
         ClearDemoProps();
         if (patternManager != null)
             patternManager.HideIntroDemoPath();
-        // Only hide if intro aborted mid-cutscene; after success pens must stay for selection.
-        if (penSelect != null && !HasCompleted)
-            penSelect.HideStationPensAfterIntro();
-        PenTraceWalk.MovementLocked = false;
+    }
+
+    /// <summary>
+    /// Guided pen-select demo: Dr. Talk only. No cinema, no Rivera relocate, no screen guide.
+    /// </summary>
+    public static IEnumerator PlayGuidedPenSelectDemo(
+        MonoBehaviour runner,
+        System.Func<string, IEnumerator> speakDr)
+    {
+        if (runner == null)
+            yield break;
+
+        GameObject host = null;
+        try
+        {
+            GuidedDemoBootstrap = true;
+            host = new GameObject("PenTraceGuidedPenSelectDemo");
+            Scene scene = runner.gameObject.scene;
+            if (scene.IsValid())
+                SceneManager.MoveGameObjectToScene(host, scene);
+
+            PenTraceIntroDirector demo = host.AddComponent<PenTraceIntroDirector>();
+            GuidedDemoBootstrap = false;
+            yield return demo.RunGuidedPenSelectDemo(speakDr);
+        }
+        finally
+        {
+            GuidedDemoBootstrap = false;
+            if (host != null)
+                Object.Destroy(host);
+        }
+    }
+
+    /// <summary>
+    /// Guided draw demo on Table 1: Dr. Talk only. No cinema, no Rivera relocate, no screen guide.
+    /// </summary>
+    public static IEnumerator PlayGuidedDrawDemo(
+        MonoBehaviour runner,
+        System.Func<string, IEnumerator> speakDr)
+    {
+        if (runner == null)
+            yield break;
+
+        GameObject host = null;
+        try
+        {
+            GuidedDemoBootstrap = true;
+            host = new GameObject("PenTraceGuidedDrawDemo");
+            Scene scene = runner.gameObject.scene;
+            if (scene.IsValid())
+                SceneManager.MoveGameObjectToScene(host, scene);
+
+            PenTraceIntroDirector demo = host.AddComponent<PenTraceIntroDirector>();
+            GuidedDemoBootstrap = false;
+            yield return demo.RunGuidedDrawDemo(speakDr);
+        }
+        finally
+        {
+            GuidedDemoBootstrap = false;
+            if (host != null)
+                Object.Destroy(host);
+        }
+    }
+
+    IEnumerator RunGuidedPenSelectDemo(System.Func<string, IEnumerator> speakDr)
+    {
+        // Keep Dr. where the scene placed him.
+        if (rivera != null)
+        {
+            rivera.ReturnToIdle();
+            rivera.SetTalking(true);
+        }
+
+        if (penSelect != null)
+            penSelect.ShowStationPensLockedForDemo();
+
+        yield return DemonstratePencilPickupSilent();
+        yield return new WaitForSeconds(0.45f);
+
+        // Restore station pencil after clone demo — still locked until Dr. says pick.
+        ClearDemoProps();
+        if (penSelect != null)
+            penSelect.ShowStationPensLockedForDemo();
+
+        if (rivera != null)
+            rivera.SetTalking(false);
+    }
+
+    IEnumerator RunGuidedDrawDemo(System.Func<string, IEnumerator> speakDr)
+    {
+        if (rivera != null)
+        {
+            rivera.ReturnToIdle();
+            rivera.SetTalking(true);
+        }
+
+        SuspendPathManager();
+        if (patternManager != null)
+            patternManager.HideIntroDemoPath();
+
+        // Spawn a demo pencil for the tip-follow without moving Rivera.
+        yield return DemonstratePencilPickupSilent();
+        if (rivera != null)
+            rivera.PlayObserve();
+
+        yield return DemonstrateSet1PathSilent(0);
+        yield return new WaitForSeconds(0.35f);
+
+        ClearDemoProps();
+        if (patternManager != null)
+            patternManager.HideIntroDemoPath();
+        RestorePathManager();
+
+        if (penSelect != null)
+            penSelect.ShowStationPensLockedForDemo();
+
+        if (rivera != null)
+            rivera.SetTalking(false);
+    }
+
+    /// <summary>Guided: pencil lift demo without ShowGuide overlay.</summary>
+    IEnumerator DemonstratePencilPickupSilent()
+    {
+        GameObject source = ResolvePencilSource();
+        if (source == null)
+        {
+            Debug.LogError("PenTraceIntroDirector: Pencil not found for Guided demo.");
+            yield break;
+        }
+
+        source.SetActive(true);
+        Vector3 home = source.transform.position;
+        Quaternion homeRot = source.transform.rotation;
+
+        Vector3 pulseUp = home + Vector3.up * 0.04f;
+        float pulseT = 0f;
+        while (pulseT < 0.45f)
+        {
+            pulseT += Time.deltaTime;
+            float u = Mathf.PingPong(pulseT * 2f, 1f);
+            source.transform.position = Vector3.Lerp(home, pulseUp, u);
+            yield return null;
+        }
+        source.transform.SetPositionAndRotation(home, homeRot);
+
+        GameObject clone = Object.Instantiate(source);
+        clone.name = "Demo_Pencil";
+        StripGameplay(clone);
+        demoPencil = clone.transform;
+        demoPencil.SetPositionAndRotation(home, homeRot);
+        demoProps.Add(clone);
+        source.SetActive(false);
+
+        Vector3 lift = home + Vector3.up * 0.22f;
+        float t = 0f;
+        float d = Mathf.Max(0.35f, pencilPickSeconds);
+        while (t < d)
+        {
+            t += Time.deltaTime;
+            float u = Mathf.SmoothStep(0f, 1f, t / d);
+            demoPencil.position = Vector3.Lerp(home, lift, u);
+            yield return null;
+        }
+
+        EnsureDemoInk();
+        // Restore source so station pens remain after demo clone is cleared.
+        source.SetActive(true);
+        source.transform.SetPositionAndRotation(home, homeRot);
+    }
+
+    /// <summary>Guided: correct Set1 path ink without ShowGuide overlay.</summary>
+    IEnumerator DemonstrateSet1PathSilent(int variant)
+    {
+        if (patternManager == null || demoPencil == null)
+            yield break;
+
+        if (!patternManager.TryPrepareIntroDemoPath(variant, demoPathWorld) || demoPathWorld.Count < 2)
+        {
+            Debug.LogError("PenTraceIntroDirector: Failed Guided draw demo path on TracingBoard_Set1.");
+            yield break;
+        }
+
+        yield return TraceDemoInkAlongPathSilent(true);
+    }
+
+    IEnumerator TraceDemoInkAlongPathSilent(bool correct)
+    {
+        EnsureDemoInk();
+        SetDemoInkColor(new Color(0.08f, 0.08f, 0.1f, 1f));
+        demoInk.positionCount = 0;
+
+        PlacePencilTipAt(demoPathWorld[0]);
+        yield return new WaitForSeconds(0.3f);
+
+        float duration = Mathf.Max(1.5f, patternTraceSeconds);
+        float traveled = 0f;
+        float total = PathLength(demoPathWorld);
+        if (total < 0.001f)
+            yield break;
+
+        List<Vector3> inkPts = new List<Vector3>();
+        inkPts.Add(demoPathWorld[0]);
+        demoInk.positionCount = 1;
+        demoInk.SetPosition(0, demoPathWorld[0]);
+
+        while (traveled < total)
+        {
+            traveled += Time.deltaTime * (total / duration);
+            float clamped = Mathf.Min(traveled, total);
+            Vector3 tip = PointAlong(demoPathWorld, clamped);
+            PlacePencilTipAt(tip);
+
+            if (inkPts.Count == 0 || Vector3.Distance(inkPts[inkPts.Count - 1], tip) >= 0.004f)
+            {
+                inkPts.Add(tip);
+                demoInk.positionCount = inkPts.Count;
+                demoInk.SetPositions(inkPts.ToArray());
+            }
+
+            yield return null;
+        }
+
+        PlacePencilTipAt(demoPathWorld[demoPathWorld.Count - 1]);
+        yield return new WaitForSeconds(0.55f);
     }
 
     bool HandleStartPressed()

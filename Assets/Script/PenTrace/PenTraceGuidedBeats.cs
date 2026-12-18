@@ -1,12 +1,17 @@
 /// <summary>
-/// Flow + Dialogue Pen Trace Guided: intro → controller → pen demo → practice → completion.
-/// Phase II–IV use harder curved paths.
+/// Super-Guided Pen Trace beats.
+/// Phase I: welcome → pen-select demo → approach Table 1 → draw demo → pick pen → gated perfect trace → results.
+/// No Start button. Guided never starts Simulation practice.
 /// </summary>
 public enum PenTraceGuidedBeatKind
 {
     Talk = 0,
-    TriggerDemo = 1,
-    PlayerTrace = 2
+    TriggerDemo = 1, // legacy Phase II–IV
+    PlayerTrace = 2,
+    PenSelectDemo = 3,
+    WaitNearTable = 4,
+    DrawDemo = 5,
+    WaitPenPickup = 6
 }
 
 public struct PenTraceGuidedBeat
@@ -36,19 +41,27 @@ public static class PenTraceGuidedBeats
         }
     }
 
+    /// <summary>Phase I Super Guided — no Start; walk to Table 1 before draw demo.</summary>
     static PenTraceGuidedBeat[] Phase1()
     {
         return new[]
         {
             Talk(PenTraceGuidedDialogue.Welcome(1)),
-            Talk(PenTraceGuidedDialogue.NonDominant),
-            Trigger(PenTraceGuidedDialogue.DemoTrigger),
-            Trace(PenTraceGuidedDialogue.StraightPractice, kind: 6, count: 0, amp: 0f, span: 0.22f, passes: 1, minScore: 65f),
-            Trace(PenTraceGuidedDialogue.CurvePractice, kind: 0, count: 1, amp: 0.08f, span: 0.22f, passes: 1, minScore: 65f),
+            PenSelectDemo(),
+            Talk(PenTraceGuidedDialogue.ApproachTable1),
+            WaitTable(),
+            Talk(PenTraceGuidedDialogue.AtTableReady),
+            DrawDemo(),
+            Talk(PenTraceGuidedDialogue.PickAnyPen),
+            WaitPen(),
+            Talk(PenTraceGuidedDialogue.YourTurnDraw),
+            // Straight path — high accuracy required ("perfect").
+            Trace(PenTraceGuidedDialogue.TraceHerePrompt, kind: 6, count: 0, amp: 0f, span: 0.22f, passes: 1, minScore: 85f),
             Talk(PenTraceGuidedDialogue.Completion(1))
         };
     }
 
+    // Phase II–IV keep prior teaching beats until Super Guided is ported per phase.
     static PenTraceGuidedBeat[] CurvePhase(int phase, int kind, int count, float amp, float span, int passes, float minScore)
     {
         return new[]
@@ -61,13 +74,49 @@ public static class PenTraceGuidedBeats
         };
     }
 
-    static PenTraceGuidedBeat Talk(string line, float waitAfter = 0.4f)
+    static PenTraceGuidedBeat Talk(string line, float waitAfter = 0.35f)
     {
         return new PenTraceGuidedBeat
         {
             kind = PenTraceGuidedBeatKind.Talk,
             line = line,
             waitAfter = waitAfter
+        };
+    }
+
+    static PenTraceGuidedBeat PenSelectDemo()
+    {
+        return new PenTraceGuidedBeat
+        {
+            kind = PenTraceGuidedBeatKind.PenSelectDemo,
+            waitAfter = 0.3f
+        };
+    }
+
+    static PenTraceGuidedBeat WaitTable()
+    {
+        return new PenTraceGuidedBeat
+        {
+            kind = PenTraceGuidedBeatKind.WaitNearTable,
+            waitAfter = 0.25f
+        };
+    }
+
+    static PenTraceGuidedBeat DrawDemo()
+    {
+        return new PenTraceGuidedBeat
+        {
+            kind = PenTraceGuidedBeatKind.DrawDemo,
+            waitAfter = 0.3f
+        };
+    }
+
+    static PenTraceGuidedBeat WaitPen()
+    {
+        return new PenTraceGuidedBeat
+        {
+            kind = PenTraceGuidedBeatKind.WaitPenPickup,
+            waitAfter = 0.25f
         };
     }
 
@@ -101,7 +150,7 @@ public static class PenTraceGuidedBeats
             passes = passes,
             stars = 0,
             minScore = minScore,
-            waitAfter = 0.45f
+            waitAfter = 0.4f
         };
     }
 }
