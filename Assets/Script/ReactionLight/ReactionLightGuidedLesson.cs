@@ -276,16 +276,34 @@ public class ReactionLightGuidedLesson : MonoBehaviour
         if (rivera != null)
             rivera.SetTalking(true);
 
+        AudioClip voice = ReactionLightGuidedVoices.ClipForLine(line);
+        float voiceStart = Time.time;
+        if (voice != null)
+            ReactionLightGuidedVoices.Play(voice);
+
         if (talkText == null)
         {
             Debug.Log("[ReactionLightGuidedLesson] " + line);
-            yield return new WaitForSeconds(Mathf.Clamp(line.Length * 0.035f, 1.4f, 4.5f));
+            if (voice != null)
+                yield return new WaitForSeconds(Mathf.Max(0.2f, voice.length));
+            else
+                yield return new WaitForSeconds(Mathf.Clamp(line.Length * 0.035f, 1.4f, 4.5f));
             yield break;
         }
 
         float fontSize = talkText.fontSize > 0.05f ? talkText.fontSize : 0.55f;
         yield return RiveraDialoguePager.TypePaged(talkText, line, fontSize, 42f, 1.35f);
-        yield return new WaitForSeconds(Mathf.Clamp(line.Length * 0.018f, 0.7f, 2.2f));
+
+        if (voice != null)
+        {
+            float remain = voice.length - (Time.time - voiceStart);
+            if (remain > 0.05f)
+                yield return new WaitForSeconds(remain);
+        }
+        else
+        {
+            yield return new WaitForSeconds(Mathf.Clamp(line.Length * 0.018f, 0.7f, 2.2f));
+        }
     }
 
     void ResolveRiveraAndTalk()
