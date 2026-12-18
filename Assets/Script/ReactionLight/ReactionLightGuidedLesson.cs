@@ -1,6 +1,5 @@
 using System.Collections;
 using TMPro;
-using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -69,70 +68,19 @@ public class ReactionLightGuidedLesson : MonoBehaviour
 
     IEnumerator BootLesson()
     {
-        yield return PlaceAtPracticeStand();
+        // Scene authored spawn (PlayerSpawnMarker / XR Origin) is the Guided start — do not teleport.
+        yield return null;
+        if (round == null)
+            round = Object.FindAnyObjectByType<ReactionLightRound>();
+        GameObject circle = GameObject.Find("Dialogue circle");
+        if (circle != null)
+            circle.SetActive(false);
+        // Press Here! starts hidden; only shown on gated Start step.
+        round?.SetPressHereVisible(false);
+
         yield return new WaitForSeconds(0.4f);
         if (!IsRunning && !IsComplete)
             BeginLesson();
-    }
-
-    IEnumerator PlaceAtPracticeStand()
-    {
-        yield return null;
-        GameObject circle = GameObject.Find("Dialogue circle");
-        Vector3 feet;
-        Vector3 lookAt;
-        if (circle != null)
-        {
-            feet = circle.transform.position;
-            lookAt = feet + Vector3.forward;
-            ReactionLightBoard board = Object.FindFirstObjectByType<ReactionLightBoard>();
-            if (board != null)
-                lookAt = board.transform.position;
-        }
-        else
-        {
-            yield break;
-        }
-
-        XROrigin xr = Object.FindFirstObjectByType<XROrigin>();
-        if (xr == null)
-            yield break;
-
-        Transform origin = xr.Origin != null ? xr.Origin.transform : xr.transform;
-        Transform head = xr.Camera != null ? xr.Camera.transform : null;
-        CharacterController character = origin.GetComponent<CharacterController>();
-        if (character == null)
-            character = origin.GetComponentInChildren<CharacterController>();
-
-        bool had = character != null && character.enabled;
-        if (had)
-            character.enabled = false;
-
-        Vector3 camOffset = Vector3.zero;
-        if (head != null)
-        {
-            camOffset = head.position - origin.position;
-            camOffset.y = 0f;
-        }
-
-        Vector3 target = feet - camOffset;
-        target.y = feet.y;
-        origin.position = target;
-
-        Vector3 flat = lookAt - feet;
-        flat.y = 0f;
-        if (flat.sqrMagnitude > 0.01f && head != null)
-        {
-            float yaw = Quaternion.LookRotation(flat.normalized, Vector3.up).eulerAngles.y;
-            float delta = Mathf.DeltaAngle(head.eulerAngles.y, yaw);
-            origin.Rotate(0f, delta, 0f, Space.World);
-        }
-
-        if (had)
-            character.enabled = true;
-
-        if (circle != null)
-            circle.SetActive(false);
     }
 
     /// <summary>Legacy entry from world Start before lesson began — now also used if boot was skipped.</summary>

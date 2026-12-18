@@ -58,7 +58,7 @@ public class ResultsNav : MonoBehaviour
 
             if (IsExitKey(key))
             {
-                SetButtonLabel(btn, "Exit");
+                // Keep scene label (e.g. "Exit") — only wire action.
                 btn.onClick.AddListener(Exit);
                 continue;
             }
@@ -67,13 +67,11 @@ public class ResultsNav : MonoBehaviour
             {
                 if (IsRetryGuidedKey(key))
                 {
-                    SetButtonLabel(btn, "Retry Guided");
                     btn.onClick.AddListener(RetryGuided);
                 }
                 else if (IsProceedKey(key) || IsTryAgainKey(key) || key == "resume")
                 {
-                    // Primary Guided CTA: same module + same phase, Unguided Simulation.
-                    SetButtonLabel(btn, "Proceed Simulation");
+                    // Scene may already say "Simulation" — do not overwrite label.
                     btn.onClick.AddListener(ProceedSimulation);
                 }
             }

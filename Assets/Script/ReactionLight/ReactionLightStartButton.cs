@@ -8,7 +8,7 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public class ReactionLightStartButton : MonoBehaviour
 {
-    public float pokeRadius = 0.06f;
+    public float pokeRadius = 0.12f;
     public float buttonPressDepth = 0.012f;
     public float buttonPressSeconds = 0.07f;
     public float buttonReleaseSeconds = 0.14f;
@@ -50,24 +50,22 @@ public class ReactionLightStartButton : MonoBehaviour
 
     void ResolveButton()
     {
+        Transform found = ReactionLightRound.FindStartButtonTransform();
+        if (found == null)
+            return;
+
+        // Rebind if we previously latched onto the wrong object (e.g. StartConveyorButton cue).
+        if (button != null && button != found)
+            button = null;
         if (button != null)
             return;
 
-        Transform[] all = FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-        for (int i = 0; i < all.Length; i++)
-        {
-            if (all[i].name != "Btn_Start_World")
-                continue;
-            button = all[i];
-            break;
-        }
-
-        if (button == null)
-            return;
-
+        button = found;
         buttonRestLocal = button.localPosition;
 
         Collider col = button.GetComponent<Collider>();
+        if (col == null)
+            col = button.GetComponentInChildren<Collider>();
         if (col == null)
         {
             CapsuleCollider capsule = button.gameObject.AddComponent<CapsuleCollider>();
@@ -75,6 +73,10 @@ public class ReactionLightStartButton : MonoBehaviour
             capsule.height = 1.1f;
             capsule.direction = 1;
             capsule.isTrigger = true;
+        }
+        else
+        {
+            col.enabled = true;
         }
 
         var simple = button.GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRSimpleInteractable>();

@@ -185,8 +185,7 @@ public class ReactionLightRound : MonoBehaviour
         if (guidedLessonShell)
         {
             // Tutorial: no flash timeout — wait until the player succeeds or errs.
-            // Avoid full HUD rescans every frame (Editor OnBeforeAssemblyReload hang risk).
-            RefreshHudIfChanged();
+            // Do not push timer/HUD (avoids TIME: 9999 / ME 9999 on console).
             if (guidedAwaitingGesture)
                 PollGuidedGesture();
             else if (!guidedAwaitingStartButton)
@@ -316,7 +315,7 @@ public class ReactionLightRound : MonoBehaviour
         greenHits = 0;
         redHits = 0;
         flashMisses = 0;
-        timeRemaining = 9999f;
+        timeRemaining = 0f;
         setOpen = true;
         flashOpen = false;
         running = true;
@@ -325,11 +324,16 @@ public class ReactionLightRound : MonoBehaviour
         PlaceBalls();
         AssignColumns();
         PaintAll(LightKind.Red);
-        ShowGameplayHud();
-        ShowWristHud();
+        // Guided tutorial: no gameplay timer HUD (was showing TIME: 9999).
+        HideGameplayHud();
+        HideWristHud();
+        SetPressHereVisible(false);
         if (objectiveScreen != null)
             objectiveScreen.SetActive(false);
-        RefreshHud();
+        if (boardUi == null)
+            boardUi = Object.FindFirstObjectByType<ReactionLightBoard>(FindObjectsInactive.Include);
+        if (boardUi != null)
+            boardUi.ShowReady();
     }
 
     public void GuidedSpawnTutorialFlash(ReactionLightGuidedBeat beat)
@@ -555,7 +559,8 @@ public class ReactionLightRound : MonoBehaviour
         flashOpen = false;
         inputFlash = "START";
         inputFlashUntil = float.PositiveInfinity;
-        ShowStartButtonNote(note);
+        // Scene-authored "Press Here!" under StartConveyorButton — no runtime note spam.
+        SetPressHereVisible(true);
         RefreshHud();
     }
 
@@ -565,6 +570,7 @@ public class ReactionLightRound : MonoBehaviour
             return false;
 
         guidedAwaitingStartButton = false;
+        SetPressHereVisible(false);
         ClearTutorialNotes();
         inputFlash = null;
         inputFlashUntil = 0f;
@@ -574,21 +580,57 @@ public class ReactionLightRound : MonoBehaviour
         return true;
     }
 
-    void ShowStartButtonNote(string note)
+    /// <summary>Scene canvas "Press Here!" under StartConveyorButton (Guided Start step).</summary>
+    public void SetPressHereVisible(bool visible)
     {
-        ClearTutorialNotes();
-        Transform start = FindStartButtonTransform();
-        if (start == null)
-            return;
-        AttachTutorialNote(start, string.IsNullOrEmpty(note)
-            ? ReactionLightGuidedDialogue.StartButtonNote
-            : note, new Color(0.25f, 1f, 0.45f));
+        Transform pressHere = FindPressHereTransform();
+        if (pressHere != null)
+            pressHere.gameObject.SetActive(visible);
     }
 
-    static Transform FindStartButtonTransform()
+    static Transform FindPressHereTransform()
     {
-        GameObject go = GameObject.Find("Btn_Start_World");
-        return go != null ? go.transform : null;
+        // Prefer under StartConveyorButton (scene hierarchy), then any "Press Here!".
+        Transform[] all = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        Transform underConveyor = null;
+        Transform any = null;
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (all[i] == null || all[i].name != "Press Here!")
+                continue;
+            any = all[i];
+            if (all[i].parent != null && all[i].parent.name == "StartConveyorButton")
+                underConveyor = all[i];
+        }
+        return underConveyor != null ? underConveyor : any;
+    }
+
+    /// <summary>World poke target — prefer Btn_Start_World (Press Here! is only a cue canvas).</summary>
+    public static Transform FindStartButtonTransform()
+    {
+        string[] names = { "Btn_Start_World", "StartConveyorButton" };
+        for (int n = 0; n < names.Length; n++)
+        {
+            GameObject go = GameObject.Find(names[n]);
+            if (go != null)
+                return go.transform;
+        }
+
+        Transform[] all = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (all[i] == null)
+                continue;
+            if (all[i].name == "Btn_Start_World")
+                return all[i];
+        }
+
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (all[i] != null && all[i].name == "StartConveyorButton")
+                return all[i];
+        }
+        return null;
     }
 
     /// <summary>Guided tutorial finished — results + Proceed Simulation. No timed practice.</summary>
@@ -601,6 +643,7 @@ public class ReactionLightRound : MonoBehaviour
         guidedGestureHeldFor = 0f;
         ClearLiveTargets();
         ClearTutorialNotes();
+        SetPressHereVisible(false);
         PaintAll(LightKind.Red);
         running = false;
         setOpen = false;
@@ -1468,6 +1511,12 @@ public class ReactionLightRound : MonoBehaviour
 
     void RefreshHud()
     {
+        if (guidedLessonShell)
+        {
+            // Guided: keep console on Ready / Great / Wrong — never write TIME: ####.
+            return;
+        }
+
         EnsureHudTexts();
 
         int seconds = Mathf.Max(0, Mathf.CeilToInt(timeRemaining));
