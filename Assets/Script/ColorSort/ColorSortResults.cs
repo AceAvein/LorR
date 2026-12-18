@@ -28,6 +28,20 @@ public class ColorSortResults : MonoBehaviour
                     : ProgressionConfig.ModeUnguided }
             });
 
+        // Legacy Guided-only scenes may skip UI when mode flag is off.
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !ObjectPlacementGuidedMode.IsActive)
+            return;
+
+        // Guided: show scene-authored ResultsScreen as-is (Simulation + Exit). Do not rebuild / inject.
+        if (ObjectPlacementGuidedMode.IsActive)
+        {
+            gameObject.SetActive(true);
+            Transform guidedPanel = transform.Find("ResultsPanel");
+            if (guidedPanel != null)
+                guidedPanel.gameObject.SetActive(true);
+            return;
+        }
+
         Transform panel = transform.Find("ResultsPanel");
         if (panel == null)
             panel = transform;
@@ -39,8 +53,5 @@ public class ColorSortResults : MonoBehaviour
         ResultsPanelStyle.AddValue(panel, "Value_CompletionTime", 1).text = report.completionTime + "s";
         ResultsPanelStyle.AddValue(panel, "Value_Correct", 2).text = report.correct.ToString();
         ResultsPanelStyle.AddValue(panel, "Value_Incorrect", 3).text = report.incorrect.ToString();
-
-        if (ObjectPlacementGuidedMode.IsActive || ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
-            ObjectPlacementGuidedCoach.AppendGuidanceSummary(panel, report);
     }
 }

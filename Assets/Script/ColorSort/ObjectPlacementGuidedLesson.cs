@@ -4,8 +4,9 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Super-Guided Object Placement lesson: Dr. Rivera Talk UI + gated player turns
-/// before the free practice set. Separate from Unguided intro/cutscene.
+/// Super-Guided Object Placement Phase I: welcome → gestures → Start → visual demo
+/// (sort + box delivery) → yellow + red place → player box delivery → Results.
+/// Never starts Simulation practice. Dr stays put.
 /// </summary>
 public class ObjectPlacementGuidedLesson : MonoBehaviour
 {
@@ -61,6 +62,8 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
         phaseRound = Object.FindAnyObjectByType<ObjectPlacementPhaseIRound>();
         ResolveRiveraAndTalk();
         SetTalkVisible(false);
+        ColorSortWalk.MovementLocked = false;
+        StartCoroutine(BootLesson());
     }
 
     void OnDestroy()
@@ -69,8 +72,39 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
             Instance = null;
     }
 
-    /// <summary>Called from PhaseIRound Start button in Guided mode.</summary>
+    IEnumerator BootLesson()
+    {
+        yield return null;
+        GameObject circle = GameObject.Find("Dialogue circle");
+        if (circle != null)
+            circle.SetActive(false);
+
+        if (phaseRound != null)
+            phaseRound.HideResultsScreen();
+        phaseRound?.SetPressHereVisible(false);
+
+        GameObject objective = GameObject.Find("ObjectiveScreen");
+        if (objective != null)
+            objective.SetActive(false);
+
+        ScreenHudFit hud = Object.FindFirstObjectByType<ScreenHudFit>(FindObjectsInactive.Include);
+        if (hud != null)
+            hud.HideGameplay();
+
+        ColorSortWalk.MovementLocked = false;
+        yield return new WaitForSeconds(0.4f);
+        if (!IsRunning && !IsComplete)
+            BeginLesson();
+    }
+
     public void BeginFromStartButton()
+    {
+        if (IsRunning)
+            return;
+        BeginLesson();
+    }
+
+    void BeginLesson()
     {
         if (IsRunning)
             return;
@@ -94,18 +128,22 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
         ObjectPlacementGuidedBeat[] beats = ObjectPlacementGuidedBeats.ForPhase(phase);
 
         if (phaseRound != null)
+        {
+            phaseRound.HideResultsScreen();
             phaseRound.BeginGuidedLessonShell();
+        }
 
+        // Keep Dr. at scene pose.
         if (rivera != null)
         {
             rivera.PlayWelcome();
-            yield return new WaitForSeconds(0.7f);
+            yield return new WaitForSeconds(0.65f);
             rivera.SetTalking(true);
         }
 
         SetTalkVisible(true);
         if (station != null)
-            station.SetScreenText("GUIDED PHASE " + phase);
+            station.SetScreenText("GUIDED");
 
         for (int i = 0; i < beats.Length; i++)
         {
@@ -117,14 +155,79 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
                     yield return new WaitForSeconds(beat.waitAfter);
                     break;
 
-                case ObjectPlacementGuidedBeatKind.EnsureConveyor:
+                case ObjectPlacementGuidedBeatKind.WaitGesture:
                     yield return Speak(beat.line);
-                    if (station != null)
-                        station.SetScreenText("PRESS GREEN START");
-                    while (phaseRound != null && !phaseRound.BeltIsRunning)
-                        yield return null;
-                    if (station != null)
-                        station.SetScreenText("CONVEYOR ON");
+                    yield return WaitForControllerGesture(beat);
+                    if (rivera != null)
+                        rivera.Agree();
+                    yield return new WaitForSeconds(beat.waitAfter);
+                    break;
+
+                case ObjectPlacementGuidedBeatKind.WaitStartButton:
+                    yield return WaitForStartButtonPress();
+                    if (rivera != null)
+                        rivera.Agree();
+                    yield return new WaitForSeconds(beat.waitAfter);
+                    break;
+
+                case ObjectPlacementGuidedBeatKind.HandDemo:
+                    yield return Speak(ObjectPlacementGuidedDialogue.HandDemoWatch);
+                    if (rivera != null)
+                    {
+                        rivera.Point();
+                        yield return new WaitForSeconds(0.35f);
+                        rivera.SetTalking(true);
+                    }
+
+                    SetTalkVisible(false);
+                    {
+                        ObjectPlacementGuidedDemo demo = ObjectPlacementGuidedDemo.Ensure(this);
+                        if (demo != null)
+                            yield return demo.PlayPhase1Demo();
+                    }
+
+                    SetTalkVisible(true);
+                    if (rivera != null)
+                        rivera.SetTalking(true);
+                    yield return Speak(ObjectPlacementGuidedDialogue.HandDemoBoxes);
+                    yield return Speak(ObjectPlacementGuidedDialogue.HandDemoDone);
+                    if (rivera != null)
+                        rivera.Agree();
+                    yield return new WaitForSeconds(beat.waitAfter);
+                    break;
+
+                case ObjectPlacementGuidedBeatKind.PlayerBoxDelivery:
+                    if (rivera != null)
+                    {
+                        rivera.Point();
+                        yield return new WaitForSeconds(0.35f);
+                        rivera.SetTalking(true);
+                    }
+
+                    if (phaseRound != null)
+                    {
+                        phaseRound.GuidedBeginAwaitBoxDelivery();
+                        while (phaseRound.GuidedAwaitingBoxDelivery)
+                            yield return null;
+                    }
+
+                    if (rivera != null)
+                        rivera.Agree();
+                    yield return new WaitForSeconds(beat.waitAfter);
+                    if (rivera != null)
+                        rivera.SetTalking(true);
+                    break;
+
+                case ObjectPlacementGuidedBeatKind.EnsureConveyor:
+                    // Legacy Phase II–IV: wait for world Start if belt not running.
+                    yield return Speak(beat.line);
+                    if (phaseRound != null && !phaseRound.BeltIsRunning)
+                    {
+                        phaseRound.GuidedBeginAwaitStartButton();
+                        while (phaseRound.GuidedAwaitingStartButton)
+                            yield return null;
+                    }
+
                     yield return new WaitForSeconds(beat.waitAfter);
                     break;
 
@@ -132,16 +235,13 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
                     if (rivera != null)
                     {
                         rivera.Point();
-                        yield return new WaitForSeconds(0.55f);
+                        yield return new WaitForSeconds(0.35f);
                         rivera.SetTalking(true);
                     }
 
                     yield return Speak(beat.line);
-                    if (station != null)
-                        station.SetScreenText("YOUR TURN · " + ObjectPlacementPhaseConfig.InputHint(
-                            ObjectPlacementPhaseConfig.ResolveInputMode(phase, beat.placeKind)));
-
                     yield return WaitForCorrectPlacement(beat.placeKind);
+                    yield return Speak(ObjectPlacementGuidedDialogue.NicePlace);
                     if (rivera != null)
                         rivera.Agree();
                     yield return new WaitForSeconds(beat.waitAfter);
@@ -151,9 +251,6 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
             }
         }
 
-        if (beats.Length == 0 || beats[beats.Length - 1].line != ObjectPlacementGuidedDialogue.Completion(phase))
-            yield return Speak(ObjectPlacementGuidedDialogue.Completion(phase));
-
         SetTalkVisible(false);
         if (rivera != null)
             rivera.PlayObserve();
@@ -162,8 +259,27 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
         IsRunning = false;
         lessonRoutine = null;
 
+        GuidedFlowAssist.SaveGuidedCompletion(ProgressionConfig.ObjectPlacement, phase);
         if (phaseRound != null)
-            phaseRound.EndGuidedLessonAndStartPractice();
+            phaseRound.EndGuidedLessonShowResults();
+    }
+
+    IEnumerator WaitForStartButtonPress()
+    {
+        if (phaseRound == null)
+            yield break;
+        phaseRound.GuidedBeginAwaitStartButton();
+        while (phaseRound.GuidedAwaitingStartButton)
+            yield return null;
+    }
+
+    IEnumerator WaitForControllerGesture(ObjectPlacementGuidedBeat beat)
+    {
+        if (phaseRound == null)
+            yield break;
+        phaseRound.GuidedBeginAwaitGesture(beat.gestureNeed);
+        while (phaseRound.GuidedAwaitingGesture)
+            yield return null;
     }
 
     IEnumerator WaitForCorrectPlacement(ObjectPlacementGroceryKind kind)
@@ -172,16 +288,24 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
         while (true)
         {
             if (phaseRound == null)
-                yield break;
+            {
+                phaseRound = Object.FindAnyObjectByType<ObjectPlacementPhaseIRound>();
+                if (phaseRound == null)
+                {
+                    yield return Speak("Sorting system is missing. Stay here — retrying.");
+                    yield return new WaitForSeconds(respawnDelay);
+                    continue;
+                }
+            }
+
+            // Tutorial items need the front belt running.
+            if (!phaseRound.BeltIsRunning)
+                phaseRound.GuidedEnsureConveyorRunning();
 
             phaseRound.GuidedSpawnTutorialItem(kind);
 
-            // Wait until player resolves the live tutorial item.
             while (phaseRound.GuidedHasUnresolvedTutorialItem)
-            {
-                // Keep Talk line visible while they work.
                 yield return null;
-            }
 
             if (phaseRound.GuidedLastTutorialCorrect)
                 yield break;
@@ -190,13 +314,12 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
             GuidedFlowAssist.NoteRetry();
             yield return Speak(ObjectPlacementGuidedDialogue.WrongBox(
                 ObjectPlacementGuidedDialogue.BoxColorName(ObjectPlacementPhaseConfig.BoxForKind(kind))));
-            if (ObjectPlacementGuidedCoach.Instance != null)
-                ObjectPlacementGuidedCoach.Instance.OnWrongBox(kind);
+            yield return Speak(ObjectPlacementGuidedDialogue.PlaceHerePrompt);
             yield return new WaitForSeconds(respawnDelay);
         }
     }
 
-    IEnumerator Speak(string line)
+    public IEnumerator Speak(string line)
     {
         if (string.IsNullOrEmpty(line))
             yield break;
@@ -204,8 +327,7 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
         SetTalkVisible(true);
         if (rivera != null)
             rivera.SetTalking(true);
-        if (station != null)
-            station.SetScreenText(TrimScreen(line));
+        // Guided: Dr Talk only — do not mirror dialogue onto station ScreenCanvas.
 
         if (talkText == null)
         {
@@ -217,15 +339,6 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
         float fontSize = talkText.fontSize > 0.05f ? talkText.fontSize : 0.55f;
         yield return RiveraDialoguePager.TypePaged(talkText, line, fontSize, 42f, 1.35f);
         yield return new WaitForSeconds(Mathf.Clamp(line.Length * 0.018f, 0.7f, 2.2f));
-    }
-
-    static string TrimScreen(string line)
-    {
-        if (string.IsNullOrEmpty(line))
-            return string.Empty;
-        if (line.Length <= 48)
-            return line.ToUpperInvariant();
-        return line.Substring(0, 45).ToUpperInvariant() + "...";
     }
 
     void ResolveRiveraAndTalk()

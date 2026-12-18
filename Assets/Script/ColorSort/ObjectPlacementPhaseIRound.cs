@@ -74,9 +74,17 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
     int activePhase = 1;
 
     // Super-Guided lesson shell (one teaching item at a time).
+    const float GuidedGestureHoldSeconds = 0.35f;
+    const float GuidedGesturePressed = 0.4f;
     bool guidedLessonShell;
     bool guidedTutorialItemLive;
     bool guidedLastTutorialCorrect;
+    bool guidedAwaitingStartButton;
+    bool guidedAwaitingGesture;
+    bool guidedAwaitingBoxDelivery;
+    ReactionLightInputNeed guidedGestureNeed;
+    float guidedGestureHeldFor;
+    readonly List<GameObject> tutorialNotes = new List<GameObject>();
     bool countingDown;
     bool running;
     bool setOpen;
@@ -167,8 +175,19 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         EnsureCountdown();
         WireStart();
         ObjectPlacementFarGrabBlocker.Install();
-        ShowObjective();
-        station.SetScreenText("PHASE " + ToRoman(activePhase));
+        if (ObjectPlacementGuidedMode.IsActive)
+        {
+            if (objectiveScreen != null)
+                objectiveScreen.SetActive(false);
+            HideResultsScreen();
+            SetPressHereVisible(false);
+            station.SetScreenText("GUIDED");
+        }
+        else
+        {
+            ShowObjective();
+            station.SetScreenText("PHASE " + ToRoman(activePhase));
+        }
     }
 
     void Update()
@@ -177,6 +196,9 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
             return;
 
         TickScorePending();
+
+        if (guidedLessonShell && guidedAwaitingGesture)
+            PollGuidedGesture();
 
         if (!running || !setOpen)
             return;
@@ -506,31 +528,27 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
 
     void OnStartPressed()
     {
-        if (countingDown || running)
-            return;
-
-        // Guided: step-by-step Dr. Rivera lesson before free practice.
+        // Guided: UI Btn_Start never starts Simulation. World Start is Btn_Start_World.
         if (ObjectPlacementGuidedMode.IsActive)
         {
             if (objectiveScreen != null)
                 objectiveScreen.SetActive(false);
 
+            if (GuidedConsumeStartButtonPress())
+                return;
+
             ObjectPlacementGuidedLesson lesson = ObjectPlacementGuidedLesson.Instance;
             if (lesson == null)
                 lesson = Object.FindAnyObjectByType<ObjectPlacementGuidedLesson>();
 
-            if (lesson != null && !lesson.IsComplete && !lesson.IsRunning)
-            {
-                lesson.BeginFromStartButton();
+            // Lesson auto-boots; ignore stray UI Start while teaching / after Results.
+            if (lesson != null && (lesson.IsRunning || !lesson.IsComplete))
                 return;
-            }
-
-            if (lesson != null && lesson.IsRunning)
-                return;
-
-            StartCoroutine(CountdownThenStart());
             return;
         }
+
+        if (countingDown || running)
+            return;
 
         // Unguided: intro director owns the first Btn_Start (walk → dialogue → cutscene).
         if (!ObjectPlacementIntroDirector.HasCompleted)
@@ -551,6 +569,13 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         guidedLessonShell = true;
         guidedTutorialItemLive = false;
         guidedLastTutorialCorrect = false;
+        guidedAwaitingStartButton = false;
+        guidedAwaitingGesture = false;
+        guidedAwaitingBoxDelivery = false;
+        guidedGestureHeldFor = 0f;
+        ClearTutorialNotes();
+        SetPressHereVisible(false);
+        HideResultsScreen();
         activePhase = ObjectPlacementPhaseConfig.ActivePhase;
         settings = ObjectPlacementPhaseConfig.Get(activePhase);
         ApplyPhaseBoxVisibility();
@@ -570,12 +595,271 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         resolvedSinceSwap = 0;
         boxDeliveryPhase = false;
         timeExpired = false;
+        roundStartedAt = Time.time;
         running = true;
         setOpen = true;
         SetSortBoxesGrabEnabled(false);
         waitingForConveyorStart = !BeltIsRunning;
-        if (waitingForConveyorStart && station != null)
+        if (station != null)
+            station.SetScreenText("GUIDED");
+    }
+
+    public void HideResultsScreen()
+    {
+        if (resultsScreen == null)
+            resultsScreen = FindNamed("ResultsScreen");
+        if (resultsScreen != null)
+            resultsScreen.SetActive(false);
+    }
+
+    public bool GuidedAwaitingStartButton => guidedAwaitingStartButton;
+    public bool GuidedAwaitingGesture => guidedAwaitingGesture;
+    public bool GuidedAwaitingBoxDelivery => guidedAwaitingBoxDelivery;
+
+    /// <summary>Guided: enable two-hand crate grabs onto left conveyor (no EndRound).</summary>
+    public void GuidedBeginAwaitBoxDelivery()
+    {
+        if (!guidedLessonShell)
+            BeginGuidedLessonShell();
+
+        guidedAwaitingBoxDelivery = true;
+        boxesDelivered = 0;
+        boxDeliveryPhase = true;
+        ClearUnresolvedLive();
+        spawnQueue.Clear();
+        RebuildActiveSortBoxes();
+        for (int i = 0; i < activeSortBoxes.Count; i++)
+        {
+            if (activeSortBoxes[i] != null)
+                activeSortBoxes[i].ResetToHomeForGuided();
+        }
+
+        SetSortBoxesGrabEnabled(true);
+        if (conveyor != null)
+            conveyor.SetLeftBeltActive(false);
+        if (station != null)
+            station.SetScreenText("BOTH HANDS → LEFT CONVEYOR");
+    }
+
+    void GuidedFinishBoxDelivery()
+    {
+        guidedAwaitingBoxDelivery = false;
+        boxDeliveryPhase = false;
+        SetSortBoxesGrabEnabled(false);
+        if (conveyor != null)
+            conveyor.StopConveyors();
+        for (int i = 0; i < activeSortBoxes.Count; i++)
+        {
+            if (activeSortBoxes[i] != null)
+                activeSortBoxes[i].ResetToHomeForGuided();
+        }
+
+        RestoreBoxHomes();
+        if (station != null)
+            station.SetScreenText("GUIDED");
+    }
+
+    public void GuidedBeginAwaitGesture(ReactionLightInputNeed need)
+    {
+        if (!guidedLessonShell)
+            BeginGuidedLessonShell();
+
+        guidedAwaitingGesture = true;
+        guidedGestureNeed = need;
+        guidedGestureHeldFor = 0f;
+        ShowGestureNote(need);
+    }
+
+    void PollGuidedGesture()
+    {
+        if (!guidedAwaitingGesture)
+            return;
+
+        // Grip/Trigger pressed is enough; accept either hand (Trigger may ride with Grip).
+        if (GestureMatches(guidedGestureNeed, true) || GestureMatches(guidedGestureNeed, false))
+        {
+            guidedGestureHeldFor += Time.deltaTime;
+            if (guidedGestureHeldFor >= GuidedGestureHoldSeconds)
+            {
+                guidedAwaitingGesture = false;
+                guidedGestureHeldFor = 0f;
+                ClearTutorialNotes();
+                BallDropSounds.PlayCatch();
+            }
+        }
+        else
+        {
+            guidedGestureHeldFor = 0f;
+        }
+    }
+
+    static bool GestureMatches(ReactionLightInputNeed need, bool leftHand)
+    {
+        float g = ObjectPlacementControllerInput.ReadGrip(leftHand);
+        float t = ObjectPlacementControllerInput.ReadTrigger(leftHand);
+        switch (need)
+        {
+            case ReactionLightInputNeed.Trigger:
+                return t >= GuidedGesturePressed;
+            case ReactionLightInputNeed.Grip:
+                return g >= GuidedGesturePressed;
+            default:
+                return g >= GuidedGesturePressed || t >= GuidedGesturePressed;
+        }
+    }
+
+    void ShowGestureNote(ReactionLightInputNeed need)
+    {
+        ClearTutorialNotes();
+        bool ndhLeft = ProfileManager.IsNonDominantLeft();
+        Transform hand = PlayerHands.WritingController(!ndhLeft);
+        if (hand == null)
+            return;
+        AttachTutorialNote(hand, ObjectPlacementGuidedDialogue.GestureNote(need), new Color(0.35f, 0.85f, 1f));
+    }
+
+    void AttachTutorialNote(Transform anchor, string text, Color color)
+    {
+        if (anchor == null || string.IsNullOrEmpty(text))
+            return;
+
+        GameObject note = new GameObject("TutorialOpNote");
+        note.transform.SetParent(anchor, false);
+        note.transform.localPosition = new Vector3(0f, 0.12f, 0f);
+        note.transform.localRotation = Quaternion.identity;
+        note.transform.localScale = Vector3.one * 0.012f;
+
+        TextMeshPro label = note.AddComponent<TextMeshPro>();
+        label.text = text;
+        label.fontSize = 8f;
+        label.alignment = TextAlignmentOptions.Center;
+        label.color = color;
+        label.fontStyle = FontStyles.Bold;
+        label.enableAutoSizing = false;
+        label.textWrappingMode = TextWrappingModes.Normal;
+        label.raycastTarget = false;
+        if (TMP_Settings.defaultFontAsset != null)
+            label.font = TMP_Settings.defaultFontAsset;
+        if (label.renderer != null)
+            label.renderer.sortingOrder = 80;
+
+        tutorialNotes.Add(note);
+    }
+
+    void ClearTutorialNotes()
+    {
+        for (int i = 0; i < tutorialNotes.Count; i++)
+        {
+            if (tutorialNotes[i] != null)
+                Destroy(tutorialNotes[i]);
+        }
+        tutorialNotes.Clear();
+    }
+
+    public void GuidedBeginAwaitStartButton()
+    {
+        if (!guidedLessonShell)
+            BeginGuidedLessonShell();
+
+        guidedAwaitingStartButton = true;
+        SetPressHereVisible(true);
+        if (station != null)
             station.SetScreenText("PRESS START");
+    }
+
+    public bool GuidedConsumeStartButtonPress()
+    {
+        if (!guidedAwaitingStartButton)
+            return false;
+
+        guidedAwaitingStartButton = false;
+        SetPressHereVisible(false);
+        ClearTutorialNotes();
+        GuidedEnsureConveyorRunning();
+        BallDropSounds.PlayCatch();
+        if (station != null)
+            station.SetScreenText("GUIDED");
+        return true;
+    }
+
+    /// <summary>Scene "Press Here!" near Btn_Start_World (Guided Start step).</summary>
+    public void SetPressHereVisible(bool visible)
+    {
+        Transform pressHere = FindPressHereTransform();
+        if (pressHere != null)
+            pressHere.gameObject.SetActive(visible);
+    }
+
+    static Transform FindPressHereTransform()
+    {
+        Transform[] all = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        Transform underStart = null;
+        Transform any = null;
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (all[i] == null || all[i].name != "Press Here!")
+                continue;
+            any = all[i];
+            Transform parent = all[i].parent;
+            if (parent != null &&
+                (parent.name == "StartConveyorButton" ||
+                 parent.name.Contains("Start") ||
+                 parent.name.Contains("Btn_Start")))
+                underStart = all[i];
+        }
+        return underStart != null ? underStart : any;
+    }
+
+    /// <summary>Start front belt for Guided tutorial spawns (no countdown / practice).</summary>
+    public void GuidedEnsureConveyorRunning()
+    {
+        if (conveyor == null && station != null)
+            conveyor = station.GetComponent<ObjectPlacementConveyorController>();
+        if (conveyor != null && !conveyor.IsRunning)
+            conveyor.StartConveyors();
+        waitingForConveyorStart = false;
+    }
+
+    /// <summary>Guided tutorial finished — Results + Proceed Simulation. No timed practice.</summary>
+    public void EndGuidedLessonShowResults()
+    {
+        guidedLessonShell = false;
+        guidedTutorialItemLive = false;
+        guidedAwaitingStartButton = false;
+        guidedAwaitingGesture = false;
+        if (guidedAwaitingBoxDelivery)
+            GuidedFinishBoxDelivery();
+        guidedAwaitingBoxDelivery = false;
+        guidedGestureHeldFor = 0f;
+        ClearTutorialNotes();
+        SetPressHereVisible(false);
+        ClearUnresolvedLive();
+        spawnQueue.Clear();
+        running = false;
+        setOpen = false;
+        boxDeliveryPhase = false;
+        SetSortBoxesGrabEnabled(false);
+        if (conveyor != null)
+            conveyor.StopConveyors();
+        if (station != null)
+            station.SetScreenText("DONE");
+
+        if (resultsScreen == null)
+            resultsScreen = FindNamed("ResultsScreen");
+        if (resultsScreen == null)
+            return;
+
+        resultsScreen.SetActive(true);
+        ColorSortResults results = resultsScreen.GetComponent<ColorSortResults>();
+        if (results == null)
+            results = resultsScreen.AddComponent<ColorSortResults>();
+
+        ColorSortReport report = new ColorSortReport();
+        report.accuracy = placedTotal > 0 ? (100f * placedCorrect / placedTotal) : 100f;
+        report.completionTime = Mathf.Max(0, Mathf.RoundToInt(Time.time - roundStartedAt));
+        report.correct = Mathf.Max(placedCorrect, setCorrect);
+        report.incorrect = Mathf.Max(0, placedTotal - placedCorrect);
+        results.Show(report);
     }
 
     public void GuidedSpawnTutorialItem(ObjectPlacementGroceryKind kind)
@@ -611,14 +895,10 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
 
     public bool GuidedLastTutorialCorrect => guidedLastTutorialCorrect;
 
-    /// <summary>After teaching beats, run the normal phase practice set.</summary>
+    /// <summary>Obsolete path — Guided must not start Simulation play.</summary>
     public void EndGuidedLessonAndStartPractice()
     {
-        guidedLessonShell = false;
-        guidedTutorialItemLive = false;
-        ClearUnresolvedLive();
-        spawnQueue.Clear();
-        StartCoroutine(CountdownThenStart());
+        EndGuidedLessonShowResults();
     }
 
     /// <summary>Called after Rivera intro cutscene — arm training without another countdown.</summary>
@@ -1117,8 +1397,11 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         {
             guidedTutorialItemLive = false;
             guidedLastTutorialCorrect = correct;
+            placedTotal++;
             if (correct)
             {
+                placedCorrect++;
+                setCorrect++;
                 BallDropSounds.PlayCatch();
                 if (station != null)
                     station.SetScreenText("GOOD");
@@ -1247,6 +1530,8 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         if (!boxDeliveryPhase)
             return;
         station.SetScreenText("DROP ON LEFT CONVEYOR");
+        if (guidedAwaitingBoxDelivery)
+            GuidedFlowAssist.NoteCorrection();
     }
 
     public void OnSortBoxAccepted(ObjectPlacementSortBox box)
@@ -1274,6 +1559,13 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         if (remaining > 0)
         {
             station.SetScreenText("PUT NEXT BOX ON CONVEYOR");
+            return;
+        }
+
+        // Guided teach step — lesson continues to Results (no Simulation practice).
+        if (guidedAwaitingBoxDelivery)
+        {
+            GuidedFinishBoxDelivery();
             return;
         }
 

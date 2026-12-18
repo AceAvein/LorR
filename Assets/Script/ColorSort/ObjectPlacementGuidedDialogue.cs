@@ -1,4 +1,4 @@
-/// <summary>Canon Object Placement Guided lines (Flow + Dialogue, new section).</summary>
+/// <summary>Object Placement Guided Dr. lines. Phase I Super Guided + legacy Phase II–IV lines.</summary>
 public static class ObjectPlacementGuidedDialogue
 {
     public static string Welcome(int phase)
@@ -12,9 +12,73 @@ public static class ObjectPlacementGuidedDialogue
             case 4:
                 return "You have reached the advanced sorting exercise! You will now handle different types of grocery items in randomized order. Remember to check the category and controller instruction before picking up each item.";
             default:
-                return "Welcome to the Object Placement station! In this activity, you will pick up different grocery items and place them into their corresponding colored boxes. You will need to identify each item's category, use the correct controller input, and carefully place it in the correct location.";
+                return "Welcome to the Object Placement station. I will teach you how to sort grocery items into the correct colored boxes with your non-dominant hand. Take your time — this is a tutorial, not the full simulation.";
         }
     }
+
+    public static string TeachControls =>
+        "Grip uses your middle finger. Trigger uses your index finger. Yellow fruit items need Grip. Red vegetable items need Trigger. Place each item in the matching box, then release.";
+
+    public static string TryGestureGripNow =>
+        "First, practice Grip on your non-dominant controller. Squeeze and hold Grip. We will not continue until you complete this gesture.";
+
+    public static string GestureHoldGrip =>
+        "Squeeze and hold Grip now.";
+
+    public static string TryGestureTriggerNow =>
+        "Good. Now practice Trigger. Squeeze and hold Trigger on your non-dominant controller.";
+
+    public static string GestureHoldTrigger =>
+        "Squeeze and hold Trigger now.";
+
+    public static string GestureNote(ReactionLightInputNeed need)
+    {
+        switch (need)
+        {
+            case ReactionLightInputNeed.Trigger:
+                return "HOLD\nTRIGGER";
+            case ReactionLightInputNeed.Grip:
+                return "HOLD\nGRIP";
+            default:
+                return "HOLD";
+        }
+    }
+
+    public static string TeachStartButton =>
+        "Good. Next, poke the green Start button. A Press Here note will mark it.";
+
+    public static string PressStartNow =>
+        "Now poke the Start button to continue.";
+
+    public static string HandDemoWatch =>
+        "Watch this demonstration. Yellow fruits go to the yellow box with Grip. Red vegetables go to the red box with Trigger. After sorting, both boxes ride the left conveyor.";
+
+    public static string HandDemoYellow =>
+        "Yellow item — hold Grip, place it in the yellow box, then release Grip.";
+
+    public static string HandDemoRed =>
+        "Red item — hold Trigger, place it in the red box, then release Trigger.";
+
+    public static string HandDemoBoxes =>
+        "After the items are sorted, pick up each box with both hands and place it on the left conveyor so it rides out.";
+
+    public static string HandDemoDone =>
+        "That was the demonstration. Next you will try it yourself.";
+
+    public static string YourTurnYellow =>
+        "Your turn. Sort a yellow fruit with Grip into the yellow box. We stay on this step until you succeed.";
+
+    public static string YourTurnRed =>
+        "Now sort a red vegetable with Trigger into the red box. We stay on this step until you succeed.";
+
+    public static string YourTurnBoxes =>
+        "Last step. Use both hands to place the yellow box and the red box on the left conveyor. We stay here until both boxes ride out.";
+
+    public static string PlaceHerePrompt =>
+        "Use the correct input and place it in the matching box.";
+
+    public static string NicePlace =>
+        "Nice placement. Keep going.";
 
     public static string NonDominantReminder =>
         "Before starting, make sure you are using your non-dominant-hand controller. You will use this hand throughout the entire activity.";
@@ -41,7 +105,7 @@ public static class ObjectPlacementGuidedDialogue
         "Each item will appear in a different order. Identify its category, check the required controller input, and place it inside the corresponding box.";
 
     public static string Completion(int phase) =>
-        "Well done! You have completed the guided Object Placement activity. Your placement accuracy, completion time, and handling errors have been recorded. Let's review your performance.";
+        "Well done! You have completed the guided Object Placement activity. You can proceed to the Simulation when you are ready.";
 
     public static string PracticePrompt(int phase)
     {

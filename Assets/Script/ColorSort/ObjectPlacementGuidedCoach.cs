@@ -60,10 +60,11 @@ public class ObjectPlacementGuidedCoach : MonoBehaviour
         phase = ObjectPlacementGuidedMode.ActivePhase;
         station = Object.FindAnyObjectByType<ObjectPlacementStation>();
         ColorSortWalk.MovementLocked = false;
-        // Lesson owns welcome Talk UI; coach only assists after mistakes / free practice.
+        // Lesson owns welcome Talk UI; coach only assists after mistakes.
+        // Do not teleport the player — keep scene spawn pose.
         if (station != null)
-            station.SetScreenText("GUIDED · PRESS START");
-        StartCoroutine(PlacePlayerAtPracticeStand());
+            station.SetScreenText("GUIDED");
+        HideDialogueCircle();
         Debug.Log("[ObjectPlacementGuided] Phase " + phase + " coach ready (same scene).");
     }
 

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
@@ -17,6 +18,7 @@ public static class ObjectPlacementControllerInput
     static InputAction rightTrigger;
     static InputAction leftStick;
     static InputAction rightStick;
+    static readonly List<UnityEngine.XR.InputDevice> DeviceBuffer = new List<UnityEngine.XR.InputDevice>(4);
 
     public static void EnsureBound()
     {
@@ -38,6 +40,40 @@ public static class ObjectPlacementControllerInput
         return action;
     }
 
+    public static float ReadGrip(bool leftHand)
+    {
+        EnsureBound();
+        float v = Read(leftHand ? leftGrip : rightGrip);
+        // Some runtimes report 0 on Input System but still expose XR CommonUsages.
+        if (v < 0.05f)
+            v = Mathf.Max(v, ReadDeviceAxis(leftHand, UnityEngine.XR.CommonUsages.grip));
+        return v;
+    }
+
+    public static float ReadTrigger(bool leftHand)
+    {
+        EnsureBound();
+        float v = Read(leftHand ? leftTrigger : rightTrigger);
+        if (v < 0.05f)
+            v = Mathf.Max(v, ReadDeviceAxis(leftHand, UnityEngine.XR.CommonUsages.trigger));
+        return v;
+    }
+
+    static float ReadDeviceAxis(bool leftHand, UnityEngine.XR.InputFeatureUsage<float> usage)
+    {
+        DeviceBuffer.Clear();
+        UnityEngine.XR.InputDevices.GetDevicesAtXRNode(
+            leftHand ? UnityEngine.XR.XRNode.LeftHand : UnityEngine.XR.XRNode.RightHand,
+            DeviceBuffer);
+        float best = 0f;
+        for (int i = 0; i < DeviceBuffer.Count; i++)
+        {
+            if (DeviceBuffer[i].TryGetFeatureValue(usage, out float value) && value > best)
+                best = value;
+        }
+        return best;
+    }
+
     public static bool TryValidate(
         ObjectPlacementInputMode mode,
         IXRSelectInteractor interactor,
@@ -47,8 +83,8 @@ public static class ObjectPlacementControllerInput
         failHint = null;
 
         bool left = IsLeftHand(interactor);
-        float grip = Read(left ? leftGrip : rightGrip);
-        float trigger = Read(left ? leftTrigger : rightTrigger);
+        float grip = ReadGrip(left);
+        float trigger = ReadTrigger(left);
         Vector2 stick = ReadStick(left ? leftStick : rightStick);
 
         switch (mode)

@@ -348,6 +348,32 @@ public class ObjectPlacementSortBox : MonoBehaviour
         }
     }
 
+    /// <summary>Guided demo / retry — bring crate back home after a delivery ride.</summary>
+    public void ResetToHomeForGuided()
+    {
+        if (rideRoutine != null)
+        {
+            StopCoroutine(rideRoutine);
+            rideRoutine = null;
+        }
+
+        delivered = false;
+        delivering = false;
+        wasLiftedByBoth = false;
+        gameObject.SetActive(true);
+        transform.SetParent(homeParent, true);
+        transform.SetPositionAndRotation(homePos, homeRot);
+        if (body != null)
+        {
+            body.isKinematic = true;
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+        }
+
+        if (grabEnabled)
+            EnsureGrab(true);
+    }
+
     static Bounds GetWorldBounds(Transform root)
     {
         Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);

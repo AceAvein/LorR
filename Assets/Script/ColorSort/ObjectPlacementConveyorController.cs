@@ -421,9 +421,35 @@ public class ObjectPlacementConveyorController : MonoBehaviour
         if (pressing)
             return;
 
+        if (!CanAcceptPoke())
+            return;
+
         if (pressRoutine != null)
             StopCoroutine(pressRoutine);
         pressRoutine = StartCoroutine(PressRoutine());
+    }
+
+    bool CanAcceptPoke()
+    {
+        if (!ObjectPlacementGuidedMode.IsActive)
+            return true;
+
+        if (phaseRound == null)
+            phaseRound = Object.FindAnyObjectByType<ObjectPlacementPhaseIRound>();
+
+        // Guided: only while awaiting Start step — never start Simulation practice.
+        if (phaseRound != null && phaseRound.GuidedAwaitingStartButton)
+            return true;
+
+        ObjectPlacementGuidedLesson lesson = ObjectPlacementGuidedLesson.Instance;
+        if (lesson == null)
+            lesson = Object.FindAnyObjectByType<ObjectPlacementGuidedLesson>();
+
+        // Lesson auto-boots; ignore stray Start presses while teaching / after Results.
+        if (lesson != null && (lesson.IsRunning || !lesson.IsComplete))
+            return false;
+
+        return false;
     }
 
     IEnumerator PressRoutine()
@@ -460,6 +486,23 @@ public class ObjectPlacementConveyorController : MonoBehaviour
             }
 
             button.localPosition = buttonRestLocal;
+        }
+
+        if (ObjectPlacementGuidedMode.IsActive)
+        {
+            if (phaseRound == null)
+                phaseRound = Object.FindAnyObjectByType<ObjectPlacementPhaseIRound>();
+            if (phaseRound != null && phaseRound.GuidedConsumeStartButtonPress())
+            {
+                // Belt already started inside consume.
+                pressing = false;
+                pressRoutine = null;
+                yield break;
+            }
+
+            pressing = false;
+            pressRoutine = null;
+            yield break;
         }
 
         StartConveyors();

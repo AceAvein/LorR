@@ -1,12 +1,19 @@
 /// <summary>
-/// Flow + Dialogue Object Placement Guided beats.
+/// Super-Guided Object Placement beats.
+/// Phase I: welcome → gestures → Start → visual demo (sort + box delivery) →
+/// yellow + red place → player box delivery → Results.
+/// Guided never starts Simulation practice.
 /// </summary>
 public enum ObjectPlacementGuidedBeatKind
 {
     Talk = 0,
     TalkAndWait = 1,
     PlayerPlace = 2,
-    EnsureConveyor = 3
+    EnsureConveyor = 3, // legacy Phase II–IV
+    WaitGesture = 4,
+    WaitStartButton = 5,
+    HandDemo = 6,
+    PlayerBoxDelivery = 7
 }
 
 public struct ObjectPlacementGuidedBeat
@@ -14,6 +21,7 @@ public struct ObjectPlacementGuidedBeat
     public ObjectPlacementGuidedBeatKind kind;
     public string line;
     public ObjectPlacementGroceryKind placeKind;
+    public ReactionLightInputNeed gestureNeed;
     public float waitAfter;
 }
 
@@ -30,16 +38,25 @@ public static class ObjectPlacementGuidedBeats
         }
     }
 
+    /// <summary>Phase I Super Guided — Start button gated; Results only (no practice).</summary>
     static ObjectPlacementGuidedBeat[] Phase1()
     {
         return new[]
         {
             Talk(ObjectPlacementGuidedDialogue.Welcome(1)),
-            Talk(ObjectPlacementGuidedDialogue.NonDominantReminder),
-            Talk(ObjectPlacementGuidedDialogue.ControlsOverview),
-            EnsureConveyor("Press Start so the items can move."),
-            Place(ObjectPlacementGroceryKind.Fruit, ObjectPlacementGuidedDialogue.YellowPractice),
-            Place(ObjectPlacementGroceryKind.Vegetable, ObjectPlacementGuidedDialogue.RedPractice),
+            Talk(ObjectPlacementGuidedDialogue.TeachControls),
+            Talk(ObjectPlacementGuidedDialogue.TryGestureGripNow),
+            Gesture(ObjectPlacementGuidedDialogue.GestureHoldGrip, ReactionLightInputNeed.Grip),
+            Talk(ObjectPlacementGuidedDialogue.TryGestureTriggerNow),
+            Gesture(ObjectPlacementGuidedDialogue.GestureHoldTrigger, ReactionLightInputNeed.Trigger),
+            Talk(ObjectPlacementGuidedDialogue.TeachStartButton),
+            Talk(ObjectPlacementGuidedDialogue.PressStartNow),
+            WaitStart(),
+            HandDemo(),
+            Place(ObjectPlacementGroceryKind.Fruit, ObjectPlacementGuidedDialogue.YourTurnYellow),
+            Place(ObjectPlacementGroceryKind.Vegetable, ObjectPlacementGuidedDialogue.YourTurnRed),
+            Talk(ObjectPlacementGuidedDialogue.YourTurnBoxes),
+            BoxDelivery(),
             Talk(ObjectPlacementGuidedDialogue.Completion(1))
         };
     }
@@ -86,13 +103,51 @@ public static class ObjectPlacementGuidedBeats
         };
     }
 
-    static ObjectPlacementGuidedBeat Talk(string line, float waitAfter = 0.45f)
+    static ObjectPlacementGuidedBeat Talk(string line, float waitAfter = 0.35f)
     {
         return new ObjectPlacementGuidedBeat
         {
             kind = ObjectPlacementGuidedBeatKind.Talk,
             line = line,
             waitAfter = waitAfter
+        };
+    }
+
+    static ObjectPlacementGuidedBeat Gesture(string line, ReactionLightInputNeed need)
+    {
+        return new ObjectPlacementGuidedBeat
+        {
+            kind = ObjectPlacementGuidedBeatKind.WaitGesture,
+            line = line,
+            gestureNeed = need,
+            waitAfter = 0.3f
+        };
+    }
+
+    static ObjectPlacementGuidedBeat WaitStart()
+    {
+        return new ObjectPlacementGuidedBeat
+        {
+            kind = ObjectPlacementGuidedBeatKind.WaitStartButton,
+            waitAfter = 0.25f
+        };
+    }
+
+    static ObjectPlacementGuidedBeat HandDemo()
+    {
+        return new ObjectPlacementGuidedBeat
+        {
+            kind = ObjectPlacementGuidedBeatKind.HandDemo,
+            waitAfter = 0.3f
+        };
+    }
+
+    static ObjectPlacementGuidedBeat BoxDelivery()
+    {
+        return new ObjectPlacementGuidedBeat
+        {
+            kind = ObjectPlacementGuidedBeatKind.PlayerBoxDelivery,
+            waitAfter = 0.35f
         };
     }
 
@@ -113,7 +168,7 @@ public static class ObjectPlacementGuidedBeats
             kind = ObjectPlacementGuidedBeatKind.PlayerPlace,
             line = line,
             placeKind = kind,
-            waitAfter = 0.55f
+            waitAfter = 0.4f
         };
     }
 }

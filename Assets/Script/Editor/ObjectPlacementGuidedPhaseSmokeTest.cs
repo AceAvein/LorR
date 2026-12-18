@@ -63,9 +63,6 @@ public static class ObjectPlacementGuidedPhaseSmokeTest
                     !string.IsNullOrEmpty(ObjectPlacementGuidedDialogue.Welcome(phase)),
                     "Guided welcome Phase " + phase);
                 Check(log, ref fails,
-                    !string.IsNullOrEmpty(ObjectPlacementGuidedDialogue.PracticePrompt(phase)),
-                    "Guided practice prompt Phase " + phase);
-                Check(log, ref fails,
                     ObjectPlacementGuidedDialogue.Completion(phase).Contains("guided Object Placement"),
                     "Guided completion Flow line Phase " + phase);
 
@@ -73,59 +70,110 @@ public static class ObjectPlacementGuidedPhaseSmokeTest
                 Check(log, ref fails, beats != null && beats.Length >= 4,
                     "Guided beat script Phase " + phase + " count=" + (beats != null ? beats.Length : 0));
                 bool hasPlayerPlace = false;
+                bool hasWaitStart = false;
+                bool hasGesture = false;
+                bool hasHandDemo = false;
+                bool hasBoxDelivery = false;
                 if (beats != null)
                 {
                     for (int b = 0; b < beats.Length; b++)
                     {
                         if (beats[b].kind == ObjectPlacementGuidedBeatKind.PlayerPlace)
                             hasPlayerPlace = true;
+                        if (beats[b].kind == ObjectPlacementGuidedBeatKind.WaitStartButton)
+                            hasWaitStart = true;
+                        if (beats[b].kind == ObjectPlacementGuidedBeatKind.WaitGesture)
+                            hasGesture = true;
+                        if (beats[b].kind == ObjectPlacementGuidedBeatKind.HandDemo)
+                            hasHandDemo = true;
+                        if (beats[b].kind == ObjectPlacementGuidedBeatKind.PlayerBoxDelivery)
+                            hasBoxDelivery = true;
                     }
                 }
 
                 Check(log, ref fails, hasPlayerPlace, "Guided Phase " + phase + " has gated PlayerPlace beat");
+                if (phase == 1)
+                {
+                    Check(log, ref fails, hasWaitStart, "Phase I has WaitStartButton");
+                    Check(log, ref fails, hasGesture, "Phase I has WaitGesture");
+                    Check(log, ref fails, hasHandDemo, "Phase I has HandDemo");
+                    Check(log, ref fails, hasBoxDelivery, "Phase I has PlayerBoxDelivery");
+                }
             }
 
+            string lessonPath = Path.GetFullPath(Path.Combine(Application.dataPath, "Script", "ColorSort",
+                "ObjectPlacementGuidedLesson.cs"));
+            Check(log, ref fails, File.Exists(lessonPath), "GuidedLesson file exists");
+            string lesson = File.ReadAllText(lessonPath);
+            Check(log, ref fails, lesson.Contains("EndGuidedLessonShowResults"),
+                "Guided ends with results (no practice round)");
+            Check(log, ref fails, !lesson.Contains("EndGuidedLessonAndStartPractice"),
+                "Guided does not call StartPractice");
+            Check(log, ref fails, lesson.Contains("WaitGesture") || lesson.Contains("WaitForControllerGesture"),
+                "Guided lesson waits for controller gestures");
+            Check(log, ref fails, lesson.Contains("WaitForStartButtonPress") || lesson.Contains("WaitStartButton"),
+                "Guided lesson waits for Start button");
+            Check(log, ref fails, lesson.Contains("PlayPhase1Demo") || lesson.Contains("ObjectPlacementGuidedDemo"),
+                "Guided lesson runs visual demo");
+            Check(log, ref fails, lesson.Contains("GuidedBeginAwaitBoxDelivery") || lesson.Contains("PlayerBoxDelivery"),
+                "Guided lesson waits for box delivery");
+            Check(log, ref fails, !lesson.Contains("SetScreenText(TrimScreen"),
+                "Guided Speak does not mirror dialogue to station screen");
             Check(log, ref fails,
-                System.IO.File.Exists(
-                    System.IO.Path.GetFullPath(
-                        System.IO.Path.Combine(Application.dataPath, "Script", "ColorSort",
-                            "ObjectPlacementGuidedLesson.cs"))),
-                "GuidedLesson file exists");
-            Check(log, ref fails,
-                System.IO.File.Exists(
-                    System.IO.Path.GetFullPath(
-                        System.IO.Path.Combine(Application.dataPath, "Script", "ColorSort",
-                            "ObjectPlacementGuidedBeats.cs"))),
-                "GuidedBeats file exists");
+                File.Exists(Path.GetFullPath(Path.Combine(Application.dataPath, "Script", "ColorSort",
+                    "ObjectPlacementGuidedDemo.cs"))),
+                "GuidedDemo file exists");
+
+            string coach = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "Script",
+                "ColorSort", "ObjectPlacementGuidedCoach.cs")));
+            Check(log, ref fails, !coach.Contains("StartCoroutine(PlacePlayerAtPracticeStand"),
+                "Guided coach does not teleport player at start");
 
             Check(log, ref fails,
-                System.IO.File.ReadAllText(
-                    System.IO.Path.GetFullPath(
-                        System.IO.Path.Combine(Application.dataPath, "..",
-                            "Assets", "Scripts (Alyza)", "ModeSelectUI.cs")))
+                File.Exists(Path.GetFullPath(Path.Combine(Application.dataPath, "Script", "ColorSort",
+                    "ObjectPlacementGuidedBeats.cs"))),
+                "GuidedBeats file exists");
+
+            string roundPath = Path.GetFullPath(Path.Combine(Application.dataPath, "Script", "ColorSort",
+                "ObjectPlacementPhaseIRound.cs"));
+            string round = File.ReadAllText(roundPath);
+            Check(log, ref fails, round.Contains("EndGuidedLessonShowResults"),
+                "PhaseIRound EndGuidedLessonShowResults");
+            Check(log, ref fails, round.Contains("GuidedBeginAwaitStartButton"),
+                "PhaseIRound GuidedBeginAwaitStartButton");
+            Check(log, ref fails, round.Contains("GuidedBeginAwaitGesture"),
+                "PhaseIRound GuidedBeginAwaitGesture");
+            Check(log, ref fails, round.Contains("SetPressHereVisible"),
+                "PhaseIRound SetPressHereVisible");
+
+            string results = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "Script",
+                "ColorSort", "ColorSortResults.cs")));
+            Check(log, ref fails, results.Contains("as-is") || results.Contains("Do not rebuild"),
+                "ColorSortResults Guided hierarchy-only");
+
+            string conveyor = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "Script",
+                "ColorSort", "ObjectPlacementConveyorController.cs")));
+            Check(log, ref fails, conveyor.Contains("GuidedAwaitingStartButton"),
+                "Conveyor Start gated for Guided");
+
+            Check(log, ref fails,
+                File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "..",
+                    "Assets", "Scripts (Alyza)", "ModeSelectUI.cs")))
                     .Contains("GuidedSceneFromPending"),
                 "ModeSelect loads Guided Color Sort scene");
 
             Check(log, ref fails,
-                System.IO.File.Exists(
-                    System.IO.Path.GetFullPath(
-                        System.IO.Path.Combine(Application.dataPath, "Script", "ColorSort",
-                            "ObjectPlacementGuidedCoach.cs"))),
+                File.Exists(Path.GetFullPath(Path.Combine(Application.dataPath, "Script", "ColorSort",
+                    "ObjectPlacementGuidedCoach.cs"))),
                 "GuidedCoach file exists");
             Check(log, ref fails,
-                System.IO.File.Exists(
-                    System.IO.Path.GetFullPath(
-                        System.IO.Path.Combine(Application.dataPath, "Script", "ColorSort",
-                            "ObjectPlacementGuidedDialogue.cs"))),
+                File.Exists(Path.GetFullPath(Path.Combine(Application.dataPath, "Script", "ColorSort",
+                    "ObjectPlacementGuidedDialogue.cs"))),
                 "GuidedDialogue file exists");
 
-            // Recorder prefers SelectedMode.
-            string recorder = System.IO.File.ReadAllText(
-                System.IO.Path.GetFullPath(
-                    System.IO.Path.Combine(Application.dataPath, "..",
-                        "Assets", "Scripts (Alyza)", "Progression", "ProgressionSessionRecorder.cs")));
-            Check(log, ref fails,
-                recorder.Contains("SelectedMode"),
+            string recorder = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "..",
+                "Assets", "Scripts (Alyza)", "Progression", "ProgressionSessionRecorder.cs")));
+            Check(log, ref fails, recorder.Contains("SelectedMode"),
                 "ProgressionSessionRecorder uses SelectedMode");
         }
         finally
