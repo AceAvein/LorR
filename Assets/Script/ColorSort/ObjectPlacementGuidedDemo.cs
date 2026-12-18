@@ -39,8 +39,8 @@ public class ObjectPlacementGuidedDemo : MonoBehaviour
             conveyor = Object.FindAnyObjectByType<ObjectPlacementConveyorController>();
     }
 
-    /// <summary>Phase I demo: one fruit, one veg, then both crates onto left conveyor.</summary>
-    public IEnumerator PlayPhase1Demo()
+    /// <summary>Phase I sort only — fruit → yellow, veg → red. Call box delivery after dialogue.</summary>
+    public IEnumerator PlaySortDemo()
     {
         Bind();
         ClearProps();
@@ -52,15 +52,26 @@ public class ObjectPlacementGuidedDemo : MonoBehaviour
 
         if (conveyor != null)
             conveyor.StopConveyors();
+    }
 
+    /// <summary>Phase I boxes onto left conveyor (after Dr explains box delivery).</summary>
+    public IEnumerator PlayBoxDeliveryThenCleanup()
+    {
+        Bind();
         yield return PlayBoxDeliveryDemo();
-
         ClearProps();
         if (conveyor != null)
         {
             conveyor.StopConveyors();
             conveyor.ResetLeftBeltDirection();
         }
+    }
+
+    /// <summary>Full Phase I demo (sort + boxes). Prefer split + dialogue between steps.</summary>
+    public IEnumerator PlayPhase1Demo()
+    {
+        yield return PlaySortDemo();
+        yield return PlayBoxDeliveryThenCleanup();
     }
 
     IEnumerator PlayItemBeat(string id, ObjectPlacementGroceryKind kind)
@@ -203,14 +214,16 @@ public class ObjectPlacementGuidedDemo : MonoBehaviour
             yield break;
 
         float speed = conveyor != null ? Mathf.Max(0.2f, conveyor.BeltFlowSpeed * 1.5f) : 0.55f;
+        // Match crate travel: FlowMarks / BeltSurface scroll with the box (opposite of intro cutscene flip).
+        float beltVisualDir = Mathf.Sign(direction) == 0f ? -1f : Mathf.Sign(direction);
         if (conveyor != null)
         {
-            conveyor.SetLeftBeltDirection(1f);
+            conveyor.SetLeftBeltDirection(beltVisualDir);
             conveyor.StartConveyors();
             conveyor.SetLeftBeltActive(true);
         }
 
-        Vector3 axis = belt.right * (Mathf.Sign(direction) == 0f ? 1f : Mathf.Sign(direction));
+        Vector3 axis = belt.right * beltVisualDir;
         float moved = 0f;
         while (target != null && target.gameObject.activeInHierarchy && moved < distance)
         {

@@ -179,17 +179,24 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
                         rivera.SetTalking(true);
                     }
 
+                    ObjectPlacementGuidedDemo demo = ObjectPlacementGuidedDemo.Ensure(this);
                     SetTalkVisible(false);
-                    {
-                        ObjectPlacementGuidedDemo demo = ObjectPlacementGuidedDemo.Ensure(this);
-                        if (demo != null)
-                            yield return demo.PlayPhase1Demo();
-                    }
+                    if (demo != null)
+                        yield return demo.PlaySortDemo();
 
+                    // Explain box delivery BEFORE the crates move onto ConveyorLeft.
                     SetTalkVisible(true);
                     if (rivera != null)
                         rivera.SetTalking(true);
                     yield return Speak(ObjectPlacementGuidedDialogue.HandDemoBoxes);
+
+                    SetTalkVisible(false);
+                    if (demo != null)
+                        yield return demo.PlayBoxDeliveryThenCleanup();
+
+                    SetTalkVisible(true);
+                    if (rivera != null)
+                        rivera.SetTalking(true);
                     yield return Speak(ObjectPlacementGuidedDialogue.HandDemoDone);
                     if (rivera != null)
                         rivera.Agree();
