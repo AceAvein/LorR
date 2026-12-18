@@ -151,6 +151,10 @@ public class PenTracePortal : MonoBehaviour
         // Player walks to each desk; do not snap or lock locomotion here.
         SetPortalVisible(false);
 
+        // Guided never starts Simulation countdown from the portal.
+        if (PenTraceGuidedMode.IsActive)
+            return;
+
         if (countdown == null)
             countdown = FindFirstObjectByType<Countdown>(FindObjectsInactive.Include);
 

@@ -105,7 +105,10 @@ public class PatternManager : MonoBehaviour
     /// </summary>
     public void BeginTrainingPaths()
     {
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
+        // Guided never starts the Simulation deck / Easy announce.
+        if (PenTraceGuidedMode.IsActive || guidedLessonShell)
+            return;
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
             return;
 
         HideAllSetCompletePrompts();
@@ -653,6 +656,9 @@ public class PatternManager : MonoBehaviour
 
     void AnnounceTier(int tier)
     {
+        if (PenTraceGuidedMode.IsActive || guidedLessonShell)
+            return;
+
         int skyTier = Mathf.Clamp(activePhase - 1, 0, 2);
         BallDropSky.ApplyCurrent(skyTier);
         TracingTimer timer = FindFirstObjectByType<TracingTimer>(FindObjectsInactive.Include);

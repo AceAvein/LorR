@@ -53,7 +53,10 @@ public class TracingTimer : MonoBehaviour
 
     public void StartTimer()
     {
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
+        // Guided lesson owns timing/UI — no Simulation timer / Easy voice.
+        if (PenTraceGuidedMode.IsActive)
+            return;
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
             return;
 
         gameObject.SetActive(true);

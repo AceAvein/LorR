@@ -225,7 +225,9 @@ public class PenSelect : MonoBehaviour
         ApplyTrailHand(rightHand, kind);
 
         HideGrab(kind);
-        RevealPortalAndArm();
+        // Guided owns the lesson — never arm portal / 3-2-1 / Easy Simulation start.
+        if (!PenTraceGuidedMode.IsActive)
+            RevealPortalAndArm();
         return true;
     }
 
@@ -255,6 +257,9 @@ public class PenSelect : MonoBehaviour
 
     void RevealPortalAndArm()
     {
+        if (PenTraceGuidedMode.IsActive)
+            return;
+
         SetPortalVisible(true);
 
         if (countdown == null)

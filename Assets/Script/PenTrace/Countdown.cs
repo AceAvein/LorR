@@ -15,7 +15,10 @@ public class Countdown : MonoBehaviour
 
     public void StartCountdown()
     {
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
+        // Guided lesson owns the flow — no 3-2-1 / Easy / Simulation deck.
+        if (PenTraceGuidedMode.IsActive)
+            return;
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
             return;
 
         if (objectiveScreen != null)
@@ -48,13 +51,6 @@ public class Countdown : MonoBehaviour
         countdownScreen.SetActive(false);
         PlaceTracingArea();
         tracingArea.SetActive(true);
-
-        if (PenTraceGuidedMode.IsActive)
-        {
-            PatternManager patterns = FindFirstObjectByType<PatternManager>(FindObjectsInactive.Include);
-            if (patterns != null)
-                patterns.BeginTrainingPaths();
-        }
 
         tracingTimer.StartTimer();
     }

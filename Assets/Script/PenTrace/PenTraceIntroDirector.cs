@@ -109,6 +109,9 @@ public class PenTraceIntroDirector : MonoBehaviour
     readonly List<GameObject> demoProps = new List<GameObject>();
     readonly List<Vector3> demoPathWorld = new List<Vector3>();
     Transform demoPencil;
+    GameObject demoHiddenStationPen;
+    Vector3 demoHiddenStationPenHome;
+    Quaternion demoHiddenStationPenHomeRot;
     Vector3 demoTipLocal = new Vector3(0f, 3.035f, -0.267f);
     LineRenderer demoInk;
 
@@ -224,6 +227,7 @@ public class PenTraceIntroDirector : MonoBehaviour
         }
 
         ClearDemoProps();
+        RestoreHiddenStationPen();
         if (patternManager != null)
             patternManager.HideIntroDemoPath();
     }
@@ -305,8 +309,9 @@ public class PenTraceIntroDirector : MonoBehaviour
         yield return DemonstratePencilPickupSilent();
         yield return new WaitForSeconds(0.45f);
 
-        // Restore station pencil after clone demo — still locked until Dr. says pick.
+        // Demo clone gone — put station pencil back (still locked until Dr. says pick).
         ClearDemoProps();
+        RestoreHiddenStationPen();
         if (penSelect != null)
             penSelect.ShowStationPensLockedForDemo();
 
@@ -327,6 +332,7 @@ public class PenTraceIntroDirector : MonoBehaviour
             patternManager.HideIntroDemoPath();
 
         // Spawn a demo pencil for the tip-follow without moving Rivera.
+        // Station pencil stays hidden while the demo "holds" it.
         yield return DemonstratePencilPickupSilent();
         if (rivera != null)
             rivera.PlayObserve();
@@ -335,6 +341,7 @@ public class PenTraceIntroDirector : MonoBehaviour
         yield return new WaitForSeconds(0.35f);
 
         ClearDemoProps();
+        RestoreHiddenStationPen();
         if (patternManager != null)
             patternManager.HideIntroDemoPath();
         RestorePathManager();
@@ -346,7 +353,7 @@ public class PenTraceIntroDirector : MonoBehaviour
             rivera.SetTalking(false);
     }
 
-    /// <summary>Guided: pencil lift demo without ShowGuide overlay.</summary>
+    /// <summary>Guided: pencil lift demo without ShowGuide. Station pencil hidden until RestoreHiddenStationPen.</summary>
     IEnumerator DemonstratePencilPickupSilent()
     {
         GameObject source = ResolvePencilSource();
@@ -359,6 +366,9 @@ public class PenTraceIntroDirector : MonoBehaviour
         source.SetActive(true);
         Vector3 home = source.transform.position;
         Quaternion homeRot = source.transform.rotation;
+        demoHiddenStationPen = source;
+        demoHiddenStationPenHome = home;
+        demoHiddenStationPenHomeRot = homeRot;
 
         Vector3 pulseUp = home + Vector3.up * 0.04f;
         float pulseT = 0f;
@@ -377,6 +387,8 @@ public class PenTraceIntroDirector : MonoBehaviour
         demoPencil = clone.transform;
         demoPencil.SetPositionAndRotation(home, homeRot);
         demoProps.Add(clone);
+
+        // Taken for demo — remove from selection until demo ends.
         source.SetActive(false);
 
         Vector3 lift = home + Vector3.up * 0.22f;
@@ -391,9 +403,17 @@ public class PenTraceIntroDirector : MonoBehaviour
         }
 
         EnsureDemoInk();
-        // Restore source so station pens remain after demo clone is cleared.
-        source.SetActive(true);
-        source.transform.SetPositionAndRotation(home, homeRot);
+    }
+
+    void RestoreHiddenStationPen()
+    {
+        if (demoHiddenStationPen == null)
+            return;
+
+        demoHiddenStationPen.SetActive(true);
+        demoHiddenStationPen.transform.SetPositionAndRotation(
+            demoHiddenStationPenHome, demoHiddenStationPenHomeRot);
+        demoHiddenStationPen = null;
     }
 
     /// <summary>Guided: correct Set1 path ink without ShowGuide overlay.</summary>
