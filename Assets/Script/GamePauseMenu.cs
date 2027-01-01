@@ -13,12 +13,17 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 public class GamePauseMenu : MonoBehaviour
 {
     /// <summary>
-    /// TEMP: pause/Settings disabled — controller primary opens it by mistake.
-    /// Set false when the menu-button bug is fixed.
+    /// I-09 / I-10: pause is available in Guided and Unguided module scenes.
+    /// Right controller A opens pause.
     /// </summary>
-    public const bool PauseDisabled = true;
+    public const bool PauseDisabled = false;
 
     public static bool IsFrozen { get; private set; }
+
+    public static void IsFrozenClear()
+    {
+        IsFrozen = false;
+    }
 
     static GamePauseMenu active;
 
@@ -97,12 +102,17 @@ public class GamePauseMenu : MonoBehaviour
         active = this;
         FindPanels();
         if (settings != null)
+        {
+            ApplyColorSortSettings();
             settings.SetActive(false);
+        }
         WireButtons();
 
         menuButton = new InputAction(type: InputActionType.Button);
         menuButton.AddBinding("<XRController>{RightHand}/primaryButton");
+        menuButton.AddBinding("<XRController>{RightHand}/buttonA");
         menuButton.AddBinding("<OculusTouchController>{RightHand}/primaryButton");
+        menuButton.AddBinding("<MetaQuestTouchPlusController>{RightHand}/primaryButton");
         menuButton.Enable();
     }
 
@@ -130,7 +140,7 @@ public class GamePauseMenu : MonoBehaviour
         if (PauseDisabled)
             return;
 
-        if (menuButton == null || !menuButton.WasPressedThisFrame())
+        if (menuButton == null)
             return;
 
         if (settings == null || countingDown)
@@ -142,7 +152,11 @@ public class GamePauseMenu : MonoBehaviour
         if (countdownScreen != null && countdownScreen.activeInHierarchy)
             return;
 
-        Open();
+        if (ResultsAreOpen())
+            return;
+
+        if (menuButton.WasPressedThisFrame())
+            Open();
     }
 
     void Open()
@@ -155,6 +169,7 @@ public class GamePauseMenu : MonoBehaviour
         FreezeGrabs();
         HideGameElements();
         StretchUiRays();
+        ApplyColorSortSettings();
         settings.SetActive(true);
     }
 
@@ -174,7 +189,9 @@ public class GamePauseMenu : MonoBehaviour
         RestoreUiRays();
         IsFrozen = false;
         Time.timeScale = 1f;
-        SceneManager.LoadScene("Menu");
+        if (IsGuidedSession())
+            ProgressionSessionRecorder.DiscardUnfinishedGuided();
+        ModeSelectionReturn.Go();
     }
 
     IEnumerator CountdownThenContinue()
@@ -264,6 +281,53 @@ public class GamePauseMenu : MonoBehaviour
         return t.GetComponent<Canvas>() != null;
     }
 
+    /// <summary>
+    /// Color Sort Settings is the shared pause panel: camera-local center-eye pose
+    /// and the authored title/button text sizes.
+    /// </summary>
+    void ApplyColorSortSettings()
+    {
+        if (settings == null)
+            return;
+
+        Camera headset = Camera.main;
+        if (headset != null && settings.transform.parent != headset.transform)
+            settings.transform.SetParent(headset.transform, false);
+
+        RectTransform rect = settings.transform as RectTransform;
+        settings.transform.localPosition = new Vector3(0f, 0f, 1.167f);
+        settings.transform.localRotation = new Quaternion(-0.05611327f, 0.1563458f, -0.0109889675f, 0.98604596f);
+        settings.transform.localScale = new Vector3(0.009f, 0.009f, 0.009f);
+        if (rect != null)
+        {
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = new Vector2(0.44f, 0.048559904f);
+            rect.sizeDelta = new Vector2(100f, 100f);
+        }
+
+        TMP_Text[] labels = settings.GetComponentsInChildren<TMP_Text>(true);
+        for (int i = 0; i < labels.Length; i++)
+        {
+            TMP_Text label = labels[i];
+            if (label == null)
+                continue;
+
+            string text = label.text != null ? label.text.Trim() : "";
+            if (text == "Game Paused!")
+            {
+                label.fontSize = 9.48f;
+                label.enableAutoSizing = false;
+            }
+            else if (text == "Resume" || text == "Exit")
+            {
+                label.fontSize = 19.2f;
+                label.enableAutoSizing = false;
+            }
+        }
+    }
+
     void HideGameElements()
     {
         hiddenObjects.Clear();
@@ -335,6 +399,13 @@ public class GamePauseMenu : MonoBehaviour
             return true;
         if (go.GetComponent<GuidedColorSortLesson>() != null)
             return true;
+        if (go.GetComponent<ObjectPlacementGuidedLesson>() != null
+            || go.GetComponent<PenTraceGuidedLesson>() != null
+            || go.GetComponent<BallDropGuidedLesson>() != null
+            || go.GetComponent<ReactionLightGuidedLesson>() != null)
+            return true;
+        if (n == "ResultsScreen" || n == "Talk")
+            return true;
         if (go.GetComponent<GuidedBallDropVoices>() != null || n == "GuidedBallDropVoices")
             return true;
         if (go.GetComponent<GuidedPenTraceVoices>() != null || n == "GuidedPenTraceVoices")
@@ -377,6 +448,24 @@ public class GamePauseMenu : MonoBehaviour
             return true;
 
         return false;
+    }
+
+    static bool ResultsAreOpen()
+    {
+        GameObject results = GameObject.Find("ResultsScreen");
+        return results != null && results.activeInHierarchy;
+    }
+
+    static bool IsGuidedSession()
+    {
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+            return true;
+        if (ProgressionConfig.IsGuided(ProgressionSessionContext.SelectedMode))
+            return true;
+        return ObjectPlacementGuidedMode.IsActive
+            || PenTraceGuidedMode.IsActive
+            || BallDropGuidedMode.IsActive
+            || ReactionLightGuidedMode.IsActive;
     }
 
     static bool IsEnvironmentRoot(GameObject go)

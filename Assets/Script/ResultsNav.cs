@@ -34,7 +34,7 @@ public class ResultsNav : MonoBehaviour
             Transform[] transforms = roots[i].GetComponentsInChildren<Transform>(true);
             for (int t = 0; t < transforms.Length; t++)
             {
-                if (transforms[t].name != "ResultsScreen")
+                if (transforms[t].name != "ResultsScreen" && transforms[t].name != "TimesUpScreen")
                     continue;
 
                 if (transforms[t].GetComponent<ResultsNav>() == null)
@@ -59,7 +59,8 @@ public class ResultsNav : MonoBehaviour
 
             if (IsExitKey(key))
             {
-                // Keep scene label (e.g. "Exit") — only wire action.
+                SetButtonLabel(btn, "Back to Mode Selection");
+                FitExitButton(btn);
                 btn.onClick.AddListener(Exit);
                 continue;
             }
@@ -100,7 +101,7 @@ public class ResultsNav : MonoBehaviour
     }
 
     static bool IsExitKey(string key) =>
-        key == "exit" || key == "menu" || key == "quit";
+        key == "exit" || key == "menu" || key == "quit" || key == "btnexit" || key.EndsWith("exit");
 
     static bool IsTryAgainKey(string key) =>
         key == "tryagain" || key == "retry" || key == "again";
@@ -153,7 +154,26 @@ public class ResultsNav : MonoBehaviour
     public void Exit()
     {
         Time.timeScale = 1f;
-        SceneManager.LoadScene("Menu");
+        ModeSelectionReturn.Go();
+    }
+
+    static void FitExitButton(Button btn)
+    {
+        if (btn == null)
+            return;
+
+        RectTransform rt = btn.transform as RectTransform;
+        if (rt != null && rt.sizeDelta.x < 210f)
+            rt.sizeDelta = new Vector2(210f, Mathf.Max(rt.sizeDelta.y, 42f));
+
+        TMP_Text tmp = btn.GetComponentInChildren<TMP_Text>(true);
+        if (tmp != null)
+        {
+            tmp.enableAutoSizing = true;
+            tmp.fontSizeMin = 16f;
+            tmp.fontSizeMax = 28f;
+            tmp.textWrappingMode = TextWrappingModes.Normal;
+        }
     }
 
     static void SetButtonLabel(Button btn, string label)

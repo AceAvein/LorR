@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
@@ -7,8 +8,36 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public static class ProgressionSessionRecorder
 {
+    static bool discardUnfinishedGuided;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Bootstrap()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (ModuleScenes.IsPlayModule(scene.name))
+            discardUnfinishedGuided = false;
+    }
+
+    /// <summary>I-10: Guided pause Exit leaves with no session record.</summary>
+    public static void DiscardUnfinishedGuided()
+    {
+        discardUnfinishedGuided = true;
+    }
+
     public static void Record(string moduleId, float primaryScore, Dictionary<string, object> metrics = null)
     {
+        if (discardUnfinishedGuided)
+        {
+            discardUnfinishedGuided = false;
+            UnityEngine.Debug.Log("[Progression] Guided exit: no record saved.");
+            return;
+        }
+
         string profileId = ProgressionService.CurrentProfileId();
         if (string.IsNullOrEmpty(profileId))
             return;

@@ -306,14 +306,14 @@
       {
         id: "F",
         title: "Pause and exit, all modules",
-        status: "TODO",
+        status: "DONE",
         blocked: [],
         goal: "Pause sa Guided. Exit sa Guided at Unguided. Label: Back to Mode Selection.",
         items: [
-          ["I-09", "TODO", "Pause menu sa lahat ng Guided sims: Resume + Exit. PauseDisabled is still true."],
-          ["I-10", "PARTIAL", "Puwedeng mag-exit sa Guided at Unguided. Guided exit = no record saved."],
-          ["I-11", "CONFIRM", "Exit already loads Menu / Mode Selection. Confirm walang Home return."],
-          ["I-15", "TODO", "End button label: Back to Mode Selection. Scenes still say Exit."]
+          ["I-09", "DONE", "Pause enabled on Guided and Unguided. Right controller A opens pause. Resume + Exit on Settings. All modules use the Color Sort Settings panel: center-eye camera pose, Game Paused 9.48, Resume/Exit 19.2."],
+          ["I-10", "DONE", "Guided and Unguided can exit from pause. Guided pause Exit saves no record."],
+          ["I-11", "DONE", "Pause Exit and results end button return to Mode Selection, not Home."],
+          ["I-15", "DONE", "Results end button runtime label: Back to Mode Selection. Pause menu still says Exit."]
         ],
         check: ["Guided pause works.", "Guided exit saves nothing.", "Button says Back to Mode Selection.", "Returns to Mode Selection."],
         prompt: "Fix ONLY Batch F of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch G or any other letter.\nFollow Docs/LorR_VR_Revision_List.md items I-09, I-10, I-11, I-15.\nEnable Guided pause with Resume and Exit. Allow exit from Guided and Unguided. Guided exit saves no record.\nRename end button to Back to Mode Selection. Return to Mode Selection, not Home.\nVerify all 4 modules. When done, list what changed and what I should check."
