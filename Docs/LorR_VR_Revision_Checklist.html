@@ -280,8 +280,8 @@
         blocked: [],
         goal: "Kailangan munang matapos ang How to Play bago makapasok sa training. Malinaw ang Trigger at Grip.",
         items: [
-          ["I-07", "TODO", "How to Play general + control instructions required before simulations. Walang How to Play gate ngayon."],
-          ["I-08", "PARTIAL", "Ipaliwanag kung ano ang pipindutin: Trigger at Grip. Basic Controls art still says Grab only."]
+          ["I-07", "TODO", "How to Play is the Training Range / training module scene, like Simulation. That scene is not ready yet, so the new-user gate is skipped for now."],
+          ["I-08", "DONE", "Trigger and Grip named clearly. Index finger = Trigger. Middle finger = Grip. Basic Controls no longer says Grab only."]
         ],
         check: ["Bagong user hindi makakapasok sa sim kung hindi tapos ang How to Play.", "Trigger at Grip named clearly."],
         prompt: "Fix ONLY Batch D of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch E or any other letter.\nFollow Docs/LorR_VR_Revision_List.md items I-07 and I-08.\nRequire How to Play general + control instructions before training simulations.\nExplain Trigger and Grip clearly. Map Index=Trigger, Middle=Grip.\nWhen done, list what changed and what I should check."
@@ -289,18 +289,18 @@
       {
         id: "E",
         title: "NPC talk system, all modules",
-        status: "TODO",
+        status: "PARTIAL",
         blocked: [],
         goal: "Skip, smooth NPC turn, at NPC voice. Isang sistema, i-check sa 4 modules.",
         items: [
-          ["I-05", "TODO", "NPC rotation smooth, hindi snap / frame-by-frame."],
-          ["I-06", "TODO", "Skip button sa bawat NPC dialogue."],
-          ["II-A-07", "PARTIAL", "Object Placement NPC voice. Guided Phase I may VO; Unguided intro typed only."],
-          ["II-B-08", "PARTIAL", "Pen Tracing NPC voice. Same gap."],
-          ["II-C-07", "PARTIAL", "Ball Drop NPC voice. Same gap."],
-          ["II-D-05", "PARTIAL", "Reaction Light NPC voice. Same gap."]
+          ["I-05", "DONE", "NPC turns with smooth yaw on place/restore in all 4 module intros. Position can still move immediately."],
+          ["I-06", "DONE", "Skip on every Dr. Rivera Talk line, Guided and Unguided, all 4 modules. Skip finishes the current line only."],
+          ["II-A-07", "PARTIAL", "Object Placement NPC voice. Guided Phase I may VO; Unguided intro typed only. User will add VO later."],
+          ["II-B-08", "PARTIAL", "Pen Tracing NPC voice. Same gap. User will add VO later."],
+          ["II-C-07", "PARTIAL", "Ball Drop NPC voice. Same gap. User will add VO later."],
+          ["II-D-05", "PARTIAL", "Reaction Light NPC voice. Same gap. User will add VO later."]
         ],
-        check: ["Skip appears on every NPC line.", "NPC turns smoothly.", "Voice plays on Guided and Unguided intros.", "Canon lines stay from Flow + Dialogue."],
+        check: ["Skip appears on every NPC line.", "NPC turns smoothly.", "NPC voice is left for a later pass.", "Canon lines stay from Flow + Dialogue."],
         prompt: "Fix ONLY Batch E of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch F or any other letter.\nFollow Docs/LorR_VR_Revision_List.md.\nAdd Skip to every NPC dialogue, smooth NPC rotation, and NPC speaking voice on all 4 modules.\nDo not invent canon dialogue. Use Flow + Dialogue new section.\nWhen done, list what changed and what I should check."
       },
       {

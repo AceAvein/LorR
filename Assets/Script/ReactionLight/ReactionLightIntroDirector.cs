@@ -445,13 +445,13 @@ public class ReactionLightIntroDirector : MonoBehaviour
         int phase = ReactionLightPhaseConfig.ActivePhase;
         yield return TypeLine(RiveraDialoguePager.WithPhase(WelcomeEnvironment, phase));
         StopTalk();
-        yield return new WaitForSeconds(pauseBetweenLines);
+        yield return RiveraDialoguePager.WaitSkippable(pauseBetweenLines);
 
         if (rivera != null)
             rivera.SetTalking(true);
         yield return TypeLine(RiveraDialoguePager.WithPhase(WelcomeTraining, phase));
         StopTalk();
-        yield return new WaitForSeconds(pauseBetweenLines);
+        yield return RiveraDialoguePager.WaitSkippable(pauseBetweenLines);
 
         if (rivera != null)
         {
@@ -1228,6 +1228,7 @@ public class ReactionLightIntroDirector : MonoBehaviour
         rivera = go.GetComponent<DrRiveraAnimator>();
         if (rivera == null)
             rivera = go.AddComponent<DrRiveraAnimator>();
+        DrRiveraMotion.Ensure(riveraRoot);
         Animator anim = go.GetComponent<Animator>();
         if (anim != null)
             anim.applyRootMotion = false;
@@ -1265,7 +1266,7 @@ public class ReactionLightIntroDirector : MonoBehaviour
         if (sceneSetup != null && sceneSetup.riveraPresenterMark != null)
         {
             Transform mark = sceneSetup.riveraPresenterMark;
-            riveraRoot.SetPositionAndRotation(mark.position, mark.rotation);
+            DrRiveraMotion.Place(riveraRoot, mark.position, mark.rotation);
             return;
         }
 
@@ -1289,14 +1290,14 @@ public class ReactionLightIntroDirector : MonoBehaviour
         look.y = 0f;
         if (look.sqrMagnitude < 0.001f)
             look = toFocus;
-        riveraRoot.SetPositionAndRotation(stand, Quaternion.LookRotation(look.normalized, Vector3.up));
+        DrRiveraMotion.Place(riveraRoot, stand, Quaternion.LookRotation(look.normalized, Vector3.up));
     }
 
     void RestoreRivera()
     {
         if (riveraRoot == null || !riveraPoseSaved)
             return;
-        riveraRoot.SetPositionAndRotation(riveraSavedPos, riveraSavedRot);
+        DrRiveraMotion.Place(riveraRoot, riveraSavedPos, riveraSavedRot);
         riveraPoseSaved = false;
     }
 
@@ -1331,7 +1332,8 @@ public class ReactionLightIntroDirector : MonoBehaviour
         if (talk == null)
             return;
         talkCanvas = talk.gameObject;
-        talkText = talk.GetComponentInChildren<TMP_Text>(true);
+        talkText = RiveraDialogueSkip.FindTalkText(talk);
+        RiveraDialogueSkip.EnsureForTalk(talkText);
         if (talkText == null)
             return;
         talkText.text = string.Empty;
@@ -1347,6 +1349,7 @@ public class ReactionLightIntroDirector : MonoBehaviour
 
     IEnumerator TypeLine(string line)
     {
+        RiveraDialoguePager.BeginLine(talkText);
         yield return RiveraDialoguePager.TypePaged(
             talkText,
             line,

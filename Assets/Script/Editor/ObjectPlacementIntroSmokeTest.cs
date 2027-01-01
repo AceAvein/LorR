@@ -59,7 +59,7 @@ public static class ObjectPlacementIntroSmokeTest
 
             Transform talk = FindDeep(rivera.transform, "Talk");
             Check(log, ref fails, talk != null, "Talk canvas under Rivera");
-            TMP_Text talkText = talk != null ? talk.GetComponentInChildren<TMP_Text>(true) : null;
+            TMP_Text talkText = talk != null ? RiveraDialogueSkip.FindTalkText(talk) : null;
             Check(log, ref fails, talkText != null, "Talk Text (TMP) under Talk");
         }
 

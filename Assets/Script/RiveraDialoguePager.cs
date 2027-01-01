@@ -34,6 +34,59 @@ public static class RiveraDialoguePager
         return label + ". " + line;
     }
 
+    static bool skipRequested;
+    static bool lastLineSkipped;
+
+    public static bool WasSkipped => skipRequested;
+    public static bool LastLineSkipped => lastLineSkipped;
+
+    public static void RequestSkip()
+    {
+        skipRequested = true;
+    }
+
+    public static void BeginLine(TMP_Text talkText)
+    {
+        skipRequested = false;
+        lastLineSkipped = false;
+        RiveraDialogueSkip.EnsureForTalk(talkText);
+        if (talkText == null)
+            RiveraDialogueSkip.EnsureAllTalkBoxes();
+    }
+
+    public static bool ConsumeSkip()
+    {
+        if (!skipRequested)
+            return false;
+        skipRequested = false;
+        return true;
+    }
+
+    public static IEnumerator WaitSkippable(float seconds)
+    {
+        float remaining = Mathf.Max(0f, seconds);
+        while (remaining > 0f)
+        {
+            if (ConsumeSkip())
+            {
+                lastLineSkipped = true;
+                StopActiveVoices();
+                yield break;
+            }
+
+            remaining -= Time.deltaTime;
+            yield return null;
+        }
+    }
+
+    public static void StopActiveVoices()
+    {
+        ObjectPlacementGuidedVoices.Stop();
+        PenTraceGuidedVoices.Stop();
+        BallDropGuidedVoices.Stop();
+        ReactionLightGuidedVoices.Stop();
+    }
+
     public static IEnumerator TypePaged(
         TMP_Text talkText,
         string fullText,
@@ -41,9 +94,11 @@ public static class RiveraDialoguePager
         float charsPerSecond,
         float pageHoldSeconds = 1.35f)
     {
+        RiveraDialogueSkip.EnsureForTalk(talkText);
+
         if (talkText == null)
         {
-            yield return new WaitForSeconds(Mathf.Max(1.2f, (fullText != null ? fullText.Length : 0) / Mathf.Max(1f, charsPerSecond)));
+            yield return WaitSkippable(Mathf.Max(1.2f, (fullText != null ? fullText.Length : 0) / Mathf.Max(1f, charsPerSecond)));
             yield break;
         }
 
@@ -59,13 +114,55 @@ public static class RiveraDialoguePager
             talkText.text = string.Empty;
             for (int i = 0; i < page.Length; i++)
             {
+                if (skipRequested)
+                {
+                    FinishSkippedLine(talkText, pages);
+                    yield break;
+                }
+
                 talkText.text = page.Substring(0, i + 1);
-                yield return new WaitForSeconds(delay);
+                yield return null;
+                float waited = 0f;
+                while (waited < delay)
+                {
+                    if (skipRequested)
+                    {
+                        FinishSkippedLine(talkText, pages);
+                        yield break;
+                    }
+
+                    waited += Time.deltaTime;
+                    yield return null;
+                }
             }
 
             if (p < pages.Count - 1)
-                yield return new WaitForSeconds(Mathf.Max(0.35f, pageHoldSeconds));
+            {
+                float hold = Mathf.Max(0.35f, pageHoldSeconds);
+                float held = 0f;
+                while (held < hold)
+                {
+                    if (skipRequested)
+                    {
+                        FinishSkippedLine(talkText, pages);
+                        yield break;
+                    }
+
+                    held += Time.deltaTime;
+                    yield return null;
+                }
+            }
         }
+    }
+
+    static void FinishSkippedLine(TMP_Text talkText, List<string> pages)
+    {
+        skipRequested = false;
+        lastLineSkipped = true;
+        StopActiveVoices();
+        if (talkText == null || pages == null || pages.Count == 0)
+            return;
+        talkText.text = pages[pages.Count - 1] ?? string.Empty;
     }
 
     public static void PrepareTalk(TMP_Text talkText, float fontSize)

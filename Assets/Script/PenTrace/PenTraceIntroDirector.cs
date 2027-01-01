@@ -525,13 +525,13 @@ public class PenTraceIntroDirector : MonoBehaviour
         int phase = PenTracePhaseConfig.ActivePhase;
         yield return TypeLine(RiveraDialoguePager.WithPhase(WelcomeEnvironment, phase));
         StopTalk();
-        yield return new WaitForSeconds(pauseBetweenLines);
+        yield return RiveraDialoguePager.WaitSkippable(pauseBetweenLines);
 
         if (rivera != null)
             rivera.SetTalking(true);
         yield return TypeLine(RiveraDialoguePager.WithPhase(WelcomeTraining, phase));
         StopTalk();
-        yield return new WaitForSeconds(pauseBetweenLines);
+        yield return RiveraDialoguePager.WaitSkippable(pauseBetweenLines);
 
         // Pen-select explanation happens on camera at the station (pens visible).
         SetTalkVisible(false);
@@ -1107,6 +1107,7 @@ public class PenTraceIntroDirector : MonoBehaviour
         rivera = go.GetComponent<DrRiveraAnimator>();
         if (rivera == null)
             rivera = go.AddComponent<DrRiveraAnimator>();
+        DrRiveraMotion.Ensure(riveraRoot);
         Animator anim = go.GetComponent<Animator>();
         if (anim != null)
             anim.applyRootMotion = false;
@@ -1128,7 +1129,8 @@ public class PenTraceIntroDirector : MonoBehaviour
         if (talk == null)
             return;
         talkCanvas = talk.gameObject;
-        talkText = talk.GetComponentInChildren<TMP_Text>(true);
+        talkText = RiveraDialogueSkip.FindTalkText(talk);
+        RiveraDialogueSkip.EnsureForTalk(talkText);
         if (talkText == null)
             return;
         talkText.text = string.Empty;
@@ -1150,6 +1152,7 @@ public class PenTraceIntroDirector : MonoBehaviour
 
     IEnumerator TypeLine(string line)
     {
+        RiveraDialoguePager.BeginLine(talkText);
         yield return RiveraDialoguePager.TypePaged(
             talkText,
             line,
@@ -1294,7 +1297,7 @@ public class PenTraceIntroDirector : MonoBehaviour
         look.y = 0f;
         if (look.sqrMagnitude < 0.001f)
             look = -side;
-        riveraRoot.SetPositionAndRotation(stand, Quaternion.LookRotation(look.normalized, Vector3.up));
+        DrRiveraMotion.Place(riveraRoot, stand, Quaternion.LookRotation(look.normalized, Vector3.up));
     }
 
     void PlaceRiveraBeside(Vector3 focus, float sideOffset, float forwardOffset)
@@ -1308,7 +1311,7 @@ public class PenTraceIntroDirector : MonoBehaviour
             && Vector3.Distance(focus, GetTableFocus()) < 0.35f)
         {
             Transform mark = sceneSetup.riveraPresenterMark;
-            riveraRoot.SetPositionAndRotation(mark.position, mark.rotation);
+            DrRiveraMotion.Place(riveraRoot, mark.position, mark.rotation);
             return;
         }
 
@@ -1335,7 +1338,7 @@ public class PenTraceIntroDirector : MonoBehaviour
         look.y = 0f;
         if (look.sqrMagnitude < 0.001f)
             look = -towardViewer;
-        riveraRoot.SetPositionAndRotation(stand, Quaternion.LookRotation(look.normalized, Vector3.up));
+        DrRiveraMotion.Place(riveraRoot, stand, Quaternion.LookRotation(look.normalized, Vector3.up));
     }
 
     void SaveRiveraPoseIfNeeded()
@@ -1351,7 +1354,7 @@ public class PenTraceIntroDirector : MonoBehaviour
     {
         if (riveraRoot == null || !riveraPoseSaved)
             return;
-        riveraRoot.SetPositionAndRotation(riveraSavedPos, riveraSavedRot);
+        DrRiveraMotion.Place(riveraRoot, riveraSavedPos, riveraSavedRot);
         riveraPoseSaved = false;
     }
 

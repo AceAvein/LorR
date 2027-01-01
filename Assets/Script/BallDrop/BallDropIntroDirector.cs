@@ -413,13 +413,13 @@ public class BallDropIntroDirector : MonoBehaviour
         int phase = BallDropPhaseConfig.ActivePhase;
         yield return TypeLine(RiveraDialoguePager.WithPhase(WelcomeEnvironment, phase));
         StopRiveraTalking();
-        yield return new WaitForSeconds(pauseBetweenLines);
+        yield return RiveraDialoguePager.WaitSkippable(pauseBetweenLines);
 
         if (rivera != null)
             rivera.SetTalking(true);
         yield return TypeLine(RiveraDialoguePager.WithPhase(WelcomeTraining, phase));
         StopRiveraTalking();
-        yield return new WaitForSeconds(pauseBetweenLines);
+        yield return RiveraDialoguePager.WaitSkippable(pauseBetweenLines);
 
         if (rivera != null)
         {
@@ -1109,14 +1109,14 @@ public class BallDropIntroDirector : MonoBehaviour
         look.y = 0f;
         if (look.sqrMagnitude < 0.001f)
             look = toFocus;
-        riveraRoot.SetPositionAndRotation(stand, Quaternion.LookRotation(look.normalized, Vector3.up));
+        DrRiveraMotion.Place(riveraRoot, stand, Quaternion.LookRotation(look.normalized, Vector3.up));
     }
 
     void RestoreRivera()
     {
         if (riveraRoot == null || !riveraPoseSaved)
             return;
-        riveraRoot.SetPositionAndRotation(riveraSavedPos, riveraSavedRot);
+        DrRiveraMotion.Place(riveraRoot, riveraSavedPos, riveraSavedRot);
         riveraPoseSaved = false;
     }
 
@@ -1537,6 +1537,7 @@ public class BallDropIntroDirector : MonoBehaviour
         rivera = riveraGo.GetComponent<DrRiveraAnimator>();
         if (rivera == null)
             rivera = riveraGo.AddComponent<DrRiveraAnimator>();
+        DrRiveraMotion.Ensure(riveraRoot);
         Animator anim = riveraGo.GetComponent<Animator>();
         if (anim != null)
             anim.applyRootMotion = false;
@@ -1562,7 +1563,8 @@ public class BallDropIntroDirector : MonoBehaviour
             return;
 
         talkCanvas = talk.gameObject;
-        talkText = talk.GetComponentInChildren<TMP_Text>(true);
+        talkText = RiveraDialogueSkip.FindTalkText(talk);
+        RiveraDialogueSkip.EnsureForTalk(talkText);
         if (talkText == null)
             return;
 
@@ -1581,6 +1583,7 @@ public class BallDropIntroDirector : MonoBehaviour
 
     IEnumerator TypeLine(string line)
     {
+        RiveraDialoguePager.BeginLine(talkText);
         yield return RiveraDialoguePager.TypePaged(
             talkText,
             line,

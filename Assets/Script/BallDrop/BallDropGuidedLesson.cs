@@ -351,6 +351,7 @@ public class BallDropGuidedLesson : MonoBehaviour
         if (rivera != null)
             rivera.SetTalking(true);
 
+        RiveraDialoguePager.BeginLine(talkText);
         AudioClip voice = BallDropGuidedVoices.ClipForLine(line);
         float voiceStart = Time.time;
         if (voice != null)
@@ -360,24 +361,27 @@ public class BallDropGuidedLesson : MonoBehaviour
         {
             Debug.Log("[BallDropGuidedLesson] " + line);
             if (voice != null)
-                yield return new WaitForSeconds(Mathf.Max(0.2f, voice.length));
+                yield return RiveraDialoguePager.WaitSkippable(Mathf.Max(0.2f, voice.length));
             else
-                yield return new WaitForSeconds(Mathf.Clamp(line.Length * 0.035f, 1.4f, 4.5f));
+                yield return RiveraDialoguePager.WaitSkippable(Mathf.Clamp(line.Length * 0.035f, 1.4f, 4.5f));
             yield break;
         }
 
         float fontSize = talkText.fontSize > 0.05f ? talkText.fontSize : 0.55f;
         yield return RiveraDialoguePager.TypePaged(talkText, line, fontSize, 42f, 1.35f);
 
+        if (RiveraDialoguePager.LastLineSkipped)
+            yield break;
+
         if (voice != null)
         {
             float remain = voice.length - (Time.time - voiceStart);
             if (remain > 0.05f)
-                yield return new WaitForSeconds(remain);
+                yield return RiveraDialoguePager.WaitSkippable(remain);
         }
         else
         {
-            yield return new WaitForSeconds(Mathf.Clamp(line.Length * 0.018f, 0.7f, 2.2f));
+            yield return RiveraDialoguePager.WaitSkippable(Mathf.Clamp(line.Length * 0.018f, 0.7f, 2.2f));
         }
     }
 
@@ -390,6 +394,7 @@ public class BallDropGuidedLesson : MonoBehaviour
         rivera = riveraGo.GetComponent<DrRiveraAnimator>();
         if (rivera == null)
             rivera = riveraGo.AddComponent<DrRiveraAnimator>();
+        DrRiveraMotion.Ensure(riveraGo.transform);
 
         Transform root = riveraGo.transform;
         Transform talk = root.Find("Talk");
@@ -410,7 +415,8 @@ public class BallDropGuidedLesson : MonoBehaviour
             return;
 
         talkCanvas = talk.gameObject;
-        talkText = talk.GetComponentInChildren<TMP_Text>(true);
+        talkText = RiveraDialogueSkip.FindTalkText(talk);
+        RiveraDialogueSkip.EnsureForTalk(talkText);
         if (talkText == null)
             return;
         talkText.enableAutoSizing = false;
