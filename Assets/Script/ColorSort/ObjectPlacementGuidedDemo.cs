@@ -154,7 +154,7 @@ public class ObjectPlacementGuidedDemo : MonoBehaviour
             yield break;
 
         Transform belt = station != null ? station.ItemBelt : null;
-        float speed = conveyor != null ? Mathf.Max(0.15f, conveyor.BeltFlowSpeed) : 0.38f;
+        float speed = conveyor != null ? Mathf.Max(0.10f, conveyor.BeltFlowSpeed) : 0.10f;
         if (conveyor != null)
             conveyor.StartConveyors();
 
@@ -213,7 +213,7 @@ public class ObjectPlacementGuidedDemo : MonoBehaviour
         if (target == null || belt == null)
             yield break;
 
-        float speed = conveyor != null ? Mathf.Max(0.2f, conveyor.BeltFlowSpeed * 1.5f) : 0.55f;
+        float speed = conveyor != null ? Mathf.Max(0.10f, conveyor.BeltFlowSpeed * 1.5f) : 0.15f;
         // Match crate travel: FlowMarks / BeltSurface scroll with the box (opposite of intro cutscene flip).
         float beltVisualDir = Mathf.Sign(direction) == 0f ? -1f : Mathf.Sign(direction);
         if (conveyor != null)

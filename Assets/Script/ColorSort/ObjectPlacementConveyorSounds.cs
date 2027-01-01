@@ -59,7 +59,7 @@ public static class ObjectPlacementConveyorSounds
         }
 
         for (int i = 0; i < length; i++)
-            blended[i] = Mathf.Clamp(blended[i] * 1.35f, -1f, 1f);
+            blended[i] = Mathf.Clamp(blended[i] * 0.72f, -1f, 1f);
 
         AudioClip clip = AudioClip.Create("OP_ConveyorMotor", length, 1, rate, false);
         clip.SetData(blended, 0);

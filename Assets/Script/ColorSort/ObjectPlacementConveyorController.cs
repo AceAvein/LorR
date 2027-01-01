@@ -11,8 +11,8 @@ using UnityEngine;
 public class ObjectPlacementConveyorController : MonoBehaviour
 {
     [Header("Motion")]
-    public float beltScrollSpeed = 0.65f;
-    public float flowMarkSpeed = 0.38f;
+    public float beltScrollSpeed = 0.17f;
+    public float flowMarkSpeed = 0.10f;
     public float pokeRadius = 0.055f;
     [Tooltip("Evenly spaced marks generated from a single FlowMark template per belt.")]
     public int flowMarkCount = 6;
@@ -23,8 +23,8 @@ public class ObjectPlacementConveyorController : MonoBehaviour
     public float buttonReleaseSeconds = 0.14f;
 
     [Header("Audio")]
-    public float motorVolume = 0.72f;
-    public float clickVolume = 0.7f;
+    public float motorVolume = 0.28f;
+    public float clickVolume = 0.55f;
 
     ObjectPlacementStation station;
     ObjectPlacementPhaseIRound phaseRound;

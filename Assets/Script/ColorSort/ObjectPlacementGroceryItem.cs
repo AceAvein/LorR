@@ -20,6 +20,7 @@ public class ObjectPlacementGroceryItem : MonoBehaviour
     public bool Resolved { get; private set; }
     public bool IsHeld => grab != null && grab.isSelected;
     public bool TimedWindowOpen { get; private set; }
+    public bool IsFallingToMiss => fallingToMiss;
 
     ObjectPlacementPhaseIRound host;
     XRGrabInteractable grab;
@@ -37,6 +38,11 @@ public class ObjectPlacementGroceryItem : MonoBehaviour
     float timedDeadline;
     bool timedArmed;
     bool timedExpired;
+    bool missedOnGround;
+    bool droppedOffBelt;
+    float droppedOffBeltAt;
+    bool fallingToMiss;
+    float fallingToMissAt;
 
     public void Configure(string id, ObjectPlacementGroceryKind kind)
     {
@@ -61,11 +67,18 @@ public class ObjectPlacementGroceryItem : MonoBehaviour
     {
         host = round;
         EnsurePhysics();
+        if (grab != null)
+            grab.throwOnDetach = host != null && host.UseCatchFlow;
     }
 
     public void PlaceOnBelt(Transform spawn, Transform belt, float direction, float speed, Transform beltStopper)
     {
         Resolved = false;
+        missedOnGround = false;
+        droppedOffBelt = false;
+        droppedOffBeltAt = 0f;
+        fallingToMiss = false;
+        fallingToMissAt = 0f;
         atStopper = false;
         onBelt = true;
         host?.LeaveBeltQueue(this);
@@ -161,7 +174,7 @@ public class ObjectPlacementGroceryItem : MonoBehaviour
 
         grab.movementType = XRBaseInteractable.MovementType.Instantaneous;
         grab.useDynamicAttach = true;
-        grab.throwOnDetach = false;
+        grab.throwOnDetach = host != null && host.UseCatchFlow;
         grab.attachEaseInTime = 0f;
         grab.selectMode = InteractableSelectMode.Single;
         grab.colliders.Clear();
@@ -179,9 +192,22 @@ public class ObjectPlacementGroceryItem : MonoBehaviour
     void Update()
     {
         if (Resolved || GamePauseMenu.IsFrozen)
+        {
+            TickMissedGroundSettle();
+            TickDropOffVanish();
             return;
+        }
+
+        if (fallingToMiss)
+        {
+            TickMissedGroundSettle();
+            TickGroundMiss();
+            return;
+        }
 
         TickTimedWindow();
+        TickMissedGroundSettle();
+        TickDropOffVanish();
 
         if (IsHeld || beltRoot == null)
             return;
@@ -189,6 +215,18 @@ public class ObjectPlacementGroceryItem : MonoBehaviour
         // Belts only move after Btn_Start_World starts the conveyor.
         if (host != null && !host.BeltIsRunning)
             return;
+
+        if (host != null && host.UseCatchFlow)
+        {
+            if (!onBelt)
+                return;
+
+            Vector3 catchDelta = beltRoot.right * (beltSpeed * beltDirection * Time.deltaTime);
+            transform.position += catchDelta;
+            if (PassedCatchPoint())
+                host.CollectUnpicked(this);
+            return;
+        }
 
         if (atStopper)
         {
@@ -227,6 +265,119 @@ public class ObjectPlacementGroceryItem : MonoBehaviour
 
         Vector3 delta = beltRoot.right * (beltSpeed * beltDirection * Time.deltaTime);
         transform.position += delta;
+    }
+
+    bool PassedCatchPoint()
+    {
+        if (beltRoot == null || stopper == null)
+            return false;
+
+        // Ride past the stopper so the grocery clears the belt lip, then falls.
+        Vector3 along = beltRoot.right * beltDirection;
+        float past = Vector3.Dot(transform.position - stopper.position, along);
+        return past >= 0.16f;
+    }
+
+    void TickMissedGroundSettle()
+    {
+        if (!missedOnGround || body == null || body.isKinematic)
+            return;
+
+        if (transform.position.y < -0.2f)
+        {
+            Vector3 p = transform.position;
+            p.y = 0.04f;
+            transform.position = p;
+            ZeroVelocity();
+            return;
+        }
+
+        if (body.linearVelocity.sqrMagnitude > 0.04f)
+            return;
+
+        RaycastHit hit;
+        if (Physics.Raycast(transform.position + Vector3.up * 0.05f, Vector3.down, out hit, 1.5f))
+        {
+            Vector3 p = transform.position;
+            p.y = hit.point.y + 0.04f;
+            transform.position = p;
+        }
+
+        ZeroVelocity();
+    }
+
+    void TickGroundMiss()
+    {
+        if (!fallingToMiss || Resolved || GamePauseMenu.IsFrozen)
+            return;
+
+        if (!IsAtBottom())
+            return;
+
+        ResolveMissAtBottom();
+    }
+
+    void TickDropOffVanish()
+    {
+        if (!droppedOffBelt || !Resolved || !gameObject.activeSelf || GamePauseMenu.IsFrozen)
+            return;
+
+        float age = Time.time - droppedOffBeltAt;
+        if (age < 0.18f)
+            return;
+
+        gameObject.SetActive(false);
+    }
+
+    bool IsAtBottom()
+    {
+        float age = Time.time - fallingToMissAt;
+        if (age < 0.12f)
+            return false;
+
+        bool settled = body == null || body.isKinematic || body.linearVelocity.sqrMagnitude <= 0.06f;
+        if (IsInsideTrashBin())
+        {
+            Transform bin = ObjectPlacementTrashBin.FindExisting();
+            if (bin != null)
+            {
+                float localY = bin.InverseTransformPoint(transform.position).y;
+                if (localY <= 0.24f && (settled || age >= 0.85f))
+                    return true;
+            }
+        }
+
+        float beltY = beltRoot != null ? beltRoot.position.y : 1.05f;
+        bool belowBelt = transform.position.y <= beltY - 0.32f;
+        if (belowBelt && settled)
+            return true;
+
+        return age >= 1.8f;
+    }
+
+    void ResolveMissAtBottom()
+    {
+        if (Resolved)
+            return;
+
+        Resolved = true;
+        fallingToMiss = false;
+        missedOnGround = true;
+        droppedOffBeltAt = Time.time;
+        host?.OnItemResolved(this, false);
+    }
+
+    bool IsInsideTrashBin()
+    {
+        Transform bin = ObjectPlacementTrashBin.FindExisting();
+        if (bin == null)
+            return false;
+
+        Vector3 local = bin.InverseTransformPoint(transform.position);
+        float radius = ObjectPlacementTrashBinFactory.OuterRadius - 0.01f;
+        return local.y >= 0.02f
+            && local.y <= ObjectPlacementTrashBinFactory.Height + 0.04f
+            && (local.x * local.x + local.z * local.z) <= radius * radius;
     }
 
     bool InQueueZone()
@@ -368,15 +519,18 @@ public class ObjectPlacementGroceryItem : MonoBehaviour
         timedExpired = true;
         TimedWindowOpen = false;
         host?.OnTimedWindowExpired(this);
-        // Missed timed grab — send to back of line and clear timer for a fresh arm later.
         timedArmed = false;
         timedExpired = false;
+        if (host != null && host.UseCatchFlow)
+            return;
+
+        // Guided teaching: send to back of line and clear timer for a fresh arm later.
         ReturnToStopper();
     }
 
     void OnGrabbed(SelectEnterEventArgs args)
     {
-        if (Resolved || GamePauseMenu.IsFrozen)
+        if (Resolved || fallingToMiss || GamePauseMenu.IsFrozen)
         {
             pendingReject = true;
             pendingInteractor = args.interactorObject;
@@ -467,8 +621,11 @@ public class ObjectPlacementGroceryItem : MonoBehaviour
         {
             body.isKinematic = false;
             body.useGravity = true;
-            body.linearVelocity = Vector3.zero;
-            body.angularVelocity = Vector3.zero;
+            if (host == null || !host.UseCatchFlow)
+            {
+                body.linearVelocity = Vector3.zero;
+                body.angularVelocity = Vector3.zero;
+            }
         }
 
         // Score after a short settle so bounds overlap the bin.
@@ -476,9 +633,74 @@ public class ObjectPlacementGroceryItem : MonoBehaviour
             host.RequestScoreCheck(this);
     }
 
+    public void StayMissedOnGround()
+    {
+        if (Resolved || fallingToMiss)
+            return;
+
+        BeginFallToMiss(true);
+        if (body != null)
+        {
+            body.isKinematic = false;
+            body.useGravity = true;
+        }
+    }
+
+    public void DropOffBelt()
+    {
+        if (Resolved || fallingToMiss)
+            return;
+
+        droppedOffBelt = true;
+        droppedOffBeltAt = Time.time;
+        BeginFallToMiss(true);
+
+        if (body != null)
+        {
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            Vector3 along = beltRoot != null ? beltRoot.right * beltDirection : Vector3.left;
+            body.linearVelocity = along * Mathf.Max(0.12f, beltSpeed) + Vector3.down * 0.45f;
+            body.angularVelocity = new Vector3(
+                Random.Range(-1.4f, 1.4f),
+                Random.Range(-0.8f, 0.8f),
+                Random.Range(-1.4f, 1.4f));
+        }
+    }
+
+    void BeginFallToMiss(bool hideGrab)
+    {
+        fallingToMiss = true;
+        fallingToMissAt = Time.time;
+        missedOnGround = true;
+        onBelt = false;
+        atStopper = false;
+        host?.LeaveBeltQueue(this);
+
+        if (hideGrab && grab != null)
+        {
+            if (grab.isSelected && grab.interactionManager != null)
+                grab.interactionManager.CancelInteractableSelection((IXRSelectInteractable)grab);
+            grab.enabled = false;
+        }
+
+        transform.SetParent(null, true);
+
+        if (body != null)
+        {
+            body.isKinematic = false;
+            body.useGravity = true;
+        }
+    }
+
+    public void SettleInCatch(Transform box)
+    {
+        DropOffBelt();
+    }
+
     public void SettleInBox(Transform box, bool correct)
     {
         Resolved = true;
+        missedOnGround = false;
         onBelt = false;
         atStopper = false;
         host?.LeaveBeltQueue(this);
@@ -550,6 +772,7 @@ public class ObjectPlacementGroceryItem : MonoBehaviour
 
     public void ForceResolve()
     {
+        fallingToMiss = false;
         Resolved = true;
         if (grab != null && grab.isSelected && grab.interactionManager != null)
             grab.interactionManager.CancelInteractableSelection((IXRSelectInteractable)grab);

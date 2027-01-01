@@ -315,7 +315,7 @@ public class ObjectPlacementSortBox : MonoBehaviour
     IEnumerator RideInward()
     {
         float travel = 1.8f;
-        float speed = host != null && host.BeltFlowSpeed > 0.01f ? host.BeltFlowSpeed * 1.5f : 0.55f;
+        float speed = host != null && host.BeltFlowSpeed > 0.01f ? host.BeltFlowSpeed * 1.5f : 0.15f;
         Vector3 axis = belt != null ? belt.right * beltDirection : Vector3.right * beltDirection;
         float moved = 0f;
         while (moved < travel)

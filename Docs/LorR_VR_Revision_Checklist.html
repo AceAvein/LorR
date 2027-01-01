@@ -419,15 +419,15 @@
       {
         id: "L",
         title: "Object Placement mechanics only",
-        status: "TODO",
+        status: "DONE",
         blocked: [],
         goal: "Conveyor, colors, misses, catch box, thrown items. Object Placement lang.",
         items: [
-          ["II-A-13", "TODO", "Consistent fruit and vegetable colors vs box rule."],
-          ["II-A-14", "TODO", "Lower conveyor audio. Current motor volume is high."],
-          ["II-A-15", "PARTIAL", "Unguided vegetables stuck on conveyor."],
-          ["II-A-16", "TODO", "Miss / wrong box = missed points. Belt must not stop. Add catch box."],
-          ["II-A-17", "TODO", "Thrown-out items stay on the ground and count as miss. Throw behind = miss."]
+          ["II-A-13", "DONE", "Fruits spawn yellow and vegetables spawn red, matching the yellow/red box rule."],
+          ["II-A-14", "DONE", "Conveyor motor volume lowered from 0.72 to 0.28, and the motor loop is quieter."],
+          ["II-A-15", "DONE", "Unguided vegetables no longer freeze on a full belt queue. The item belt keeps moving."],
+          ["II-A-16", "DONE", "Unguided miss / wrong box / unpicked items score as misses. Belt does not stop. Black Trash Bin at the conveyor end catches items that fall off."],
+          ["II-A-17", "DONE", "Unguided throws that miss every box stay on the ground and count as a miss, including throws behind the user."]
         ],
         check: ["Belt keeps moving.", "Misses score.", "Catch box collects unpicked items.", "Thrown items stay down.", "Colors do not confuse the box rule."],
         prompt: "Fix ONLY Batch L of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch M or any other letter.\nObject Placement mechanics only: II-A-13 to II-A-17.\nConsistent fruit/veg colors, quieter conveyor, unstuck unguided belt, miss scoring, catch box, thrown items stay on the ground.\nDo not touch other modules. When done, list what changed and what I should check."

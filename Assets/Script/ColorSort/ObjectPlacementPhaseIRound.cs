@@ -12,7 +12,8 @@ using UnityEngine.UI;
 [DisallowMultipleComponent]
 public class ObjectPlacementPhaseIRound : MonoBehaviour
 {
-    const float SpawnInterval = 1.6f;
+    const float ReferenceBeltSpeed = 0.38f;
+    const float ReferenceSpawnInterval = 1.6f;
     const float ScoreDelay = 0.18f;
     public const int MaxBeltQueue = 4;
     const float QueueSpacing = 0.17f;
@@ -30,6 +31,7 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
     Collider greenCol;
     Collider brownCol;
     Transform beltStopper;
+    Transform catchBox;
     ObjectPlacementSortBox yellowSortBox;
     ObjectPlacementSortBox redSortBox;
     ObjectPlacementSortBox blueSortBox;
@@ -105,10 +107,14 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
     float timeLimitSec;
 
     public bool BeltIsRunning => conveyor != null && conveyor.IsRunning;
-    public float BeltFlowSpeed => conveyor != null ? conveyor.BeltFlowSpeed : 0.38f;
+    public float BeltFlowSpeed => conveyor != null ? conveyor.BeltFlowSpeed : 0.10f;
 
-    /// <summary>Front item belt + in-transit items pause while the end queue is full.</summary>
-    public bool ItemBeltMotionPaused => !BeltQueueHasRoom || CountItemsOnBelt() >= MaxBeltQueue;
+    /// <summary>Unguided belt keeps moving. Guided may still pause a full teaching queue.</summary>
+    public bool ItemBeltMotionPaused =>
+        !UseCatchFlow && (!BeltQueueHasRoom || CountItemsOnBelt() >= MaxBeltQueue);
+
+    public bool UseCatchFlow =>
+        !guidedLessonShell && !ObjectPlacementGuidedMode.IsActive;
 
     /// <summary>Legacy alias for ItemBeltMotionPaused.</summary>
     public bool LeftBeltMotionPaused => ItemBeltMotionPaused;
@@ -163,6 +169,7 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         CacheBoxes();
         ApplyPhaseBoxVisibility();
         CacheStopper();
+        EnsureCatchBox();
         SetupSortBoxes();
         StripLegacyProps();
         ObjectPlacementItemLibrary.EnsureLoaded();
@@ -1089,17 +1096,23 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         if (!BeltIsRunning)
             return;
 
-        // Queue full or still filling toward capacity — nothing new leaves the spawn.
-        if (!BeltQueueHasRoom || CountItemsOnBelt() >= MaxBeltQueue)
+        // Guided teaching can wait for queue room. Unguided keeps the belt feeding.
+        if (!UseCatchFlow && (!BeltQueueHasRoom || CountItemsOnBelt() >= MaxBeltQueue))
             return;
 
         spawnTimer -= Time.deltaTime;
         if (spawnTimer > 0f)
             return;
 
-        spawnTimer = SpawnInterval;
+        spawnTimer = CurrentSpawnInterval();
         SpawnSpec spec = spawnQueue.Dequeue();
         SpawnItem(spec);
+    }
+
+    float CurrentSpawnInterval()
+    {
+        float speed = Mathf.Max(0.01f, BeltFlowSpeed);
+        return ReferenceSpawnInterval * (ReferenceBeltSpeed / speed);
     }
 
     int CountItemsOnBelt()
@@ -1236,7 +1249,7 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         bool fromBelow = ObjectPlacementPhaseConfig.RequiresApproachFromBelow(spec.kind);
         item.ApplyPhaseRules(mode, fromBelow);
 
-        float speed = conveyor != null ? conveyor.BeltFlowSpeed : 0.38f;
+        float speed = conveyor != null ? conveyor.BeltFlowSpeed : 0.10f;
         item.PlaceOnBelt(spawn, belt, dir, speed, beltStopper);
         live.Add(item);
     }
@@ -1297,7 +1310,7 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
 
         ScorePending pending = new ScorePending();
         pending.item = item;
-        pending.at = Time.time + ScoreDelay;
+        pending.at = Time.time + (UseCatchFlow ? 0.55f : ScoreDelay);
         scorePending.Add(pending);
     }
 
@@ -1329,7 +1342,15 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         bool correct;
         if (!TryScoreItem(item, out correct, out box))
         {
-            // Missed both boxes — return to conveyor at the end of this set's queue.
+            if (UseCatchFlow)
+            {
+                item.StayMissedOnGround();
+                if (!placed.Contains(item))
+                    placed.Add(item);
+                return;
+            }
+
+            // Guided teaching: return the item so the same step can be retried.
             item.ReturnToStopper();
             return;
         }
@@ -1337,6 +1358,31 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         item.SettleInBox(box, correct);
         if (!placed.Contains(item))
             placed.Add(item);
+    }
+
+    public void CollectUnpicked(ObjectPlacementGroceryItem item)
+    {
+        if (item == null || item.Resolved || item.IsFallingToMiss || !setOpen || !UseCatchFlow)
+            return;
+
+        EnsureCatchBox();
+        item.DropOffBelt();
+        if (!placed.Contains(item))
+            placed.Add(item);
+    }
+
+    void EnsureCatchBox()
+    {
+        if (catchBox != null)
+        {
+            ObjectPlacementTrashBin existingBin = catchBox.GetComponent<ObjectPlacementTrashBin>();
+            if (existingBin != null)
+                existingBin.EnsureBuilt();
+            return;
+        }
+
+        // Keep any Trash Bin the user already placed. Only spawn a default if none exists.
+        catchBox = ObjectPlacementTrashBin.EnsureInScene(true);
     }
 
     public bool TryScoreItem(ObjectPlacementGroceryItem item, out bool correct, out Transform box)

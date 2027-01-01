@@ -167,7 +167,41 @@ public static class ObjectPlacementItemLibrary
         if (item == null)
             item = instance.AddComponent<ObjectPlacementGroceryItem>();
         item.Configure(template.name, kind);
+        ApplyCategoryColors(instance, kind);
         return instance;
+    }
+
+    static void ApplyCategoryColors(GameObject instance, ObjectPlacementGroceryKind kind)
+    {
+        if (instance == null)
+            return;
+        if (kind != ObjectPlacementGroceryKind.Fruit && kind != ObjectPlacementGroceryKind.Vegetable)
+            return;
+
+        Material categoryMat = Resources.Load<Material>(
+            kind == ObjectPlacementGroceryKind.Fruit
+                ? "ObjectPlacement/OP_FruitYellow"
+                : "ObjectPlacement/OP_VegRed");
+        Color tint = kind == ObjectPlacementGroceryKind.Fruit
+            ? new Color(0.95f, 0.82f, 0.12f, 1f)
+            : new Color(0.82f, 0.12f, 0.10f, 1f);
+
+        Renderer[] renderers = instance.GetComponentsInChildren<Renderer>(true);
+        MaterialPropertyBlock block = new MaterialPropertyBlock();
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer renderer = renderers[i];
+            if (renderer == null)
+                continue;
+
+            if (categoryMat != null)
+                renderer.sharedMaterial = categoryMat;
+
+            renderer.GetPropertyBlock(block);
+            block.SetColor("_BaseColor", tint);
+            block.SetColor("_Color", tint);
+            renderer.SetPropertyBlock(block);
+        }
     }
 
     static Bounds GetBounds(Transform root)
