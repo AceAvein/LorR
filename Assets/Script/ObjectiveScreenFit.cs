@@ -2,12 +2,14 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// I-14: keep objective/Start panels farther from the headset and readable in VR.
+/// I-14: keep objective/Start panels on the Color Sort headset pose and size.
 /// </summary>
 public class ObjectiveScreenFit : MonoBehaviour
 {
-    public const float Distance = 2.2f;
-    public const float Scale = 0.0165f;
+    public const float Distance = 1.796f;
+    public const float Scale = 0.00877041f;
+    public static readonly Vector2 AnchoredPosition = new Vector2(-0.126f, 0.074595f);
+    public static readonly Vector2 SizeDelta = new Vector2(100f, 100f);
 
     static ObjectiveScreenFit active;
 
@@ -80,9 +82,8 @@ public class ObjectiveScreenFit : MonoBehaviour
             rect.anchorMin = new Vector2(0.5f, 0.5f);
             rect.anchorMax = new Vector2(0.5f, 0.5f);
             rect.pivot = new Vector2(0.5f, 0.5f);
-            Vector2 anchored = rect.anchoredPosition;
-            rect.anchoredPosition = new Vector2(0f, anchored.y);
-            rect.sizeDelta = new Vector2(100f, 100f);
+            rect.anchoredPosition = AnchoredPosition;
+            rect.sizeDelta = SizeDelta;
         }
     }
 
