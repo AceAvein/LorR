@@ -14,8 +14,10 @@ public class MenuProfilePanel : MonoBehaviour
     };
 
     static readonly Color Ink = new Color(0.08f, 0.08f, 0.08f, 1f);
-    static readonly Color SelectedPlate = new Color(0.22f, 0.78f, 0.36f, 1f);
+    static readonly Color Navy = new Color(0.12f, 0.28f, 0.55f, 1f);
+    static readonly Color SelectedPlate = new Color(0.10f, 0.42f, 0.20f, 1f);
     static readonly Color IdlePlate = new Color(0.9f, 0.94f, 0.98f, 1f);
+    static readonly Color DeletePlate = new Color(0.62f, 0.08f, 0.12f, 1f);
     static readonly Color ActiveCard = new Color(0.78f, 0.93f, 1f, 1f);
     static readonly Color HighlightCard = new Color(0.62f, 0.86f, 1f, 1f);
     static readonly Color IdleCard = Color.white;
@@ -45,6 +47,8 @@ public class MenuProfilePanel : MonoBehaviour
     Material labelMaterial;
     Image leftPlate;
     Image rightPlate;
+    TMP_Text leftLabel;
+    TMP_Text rightLabel;
     GameObject keyboardRoot;
     Button[] avatarButtons;
     Image[] avatarFaces;
@@ -161,6 +165,8 @@ public class MenuProfilePanel : MonoBehaviour
 
         leftPlate = FindDeep("Left").GetComponent<Image>();
         rightPlate = FindDeep("Right").GetComponent<Image>();
+        leftLabel = leftPlate != null ? leftPlate.GetComponentInChildren<TMP_Text>(true) : null;
+        rightLabel = rightPlate != null ? rightPlate.GetComponentInChildren<TMP_Text>(true) : null;
 
         List<Button> buttons = new List<Button>();
         List<Image> faces = new List<Image>();
@@ -756,6 +762,10 @@ public class MenuProfilePanel : MonoBehaviour
             leftPlate.color = left ? SelectedPlate : IdlePlate;
         if (rightPlate != null)
             rightPlate.color = left ? IdlePlate : SelectedPlate;
+        if (leftLabel != null)
+            leftLabel.color = left ? Color.white : Navy;
+        if (rightLabel != null)
+            rightLabel.color = left ? Navy : Color.white;
         SetMark(leftPlate, left);
         SetMark(rightPlate, !left);
     }
@@ -1148,12 +1158,12 @@ public class MenuProfilePanel : MonoBehaviour
         face.preserveAspect = true;
 
         CreateLabel(card.transform, "CardName", new Vector2(17f, 2.4f), new Vector2(-34f, 5f), 3.2f, Ink, FontStyles.Bold);
-        CreateLabel(card.transform, "CardHand", new Vector2(17f, -2.6f), new Vector2(-34f, 4f), 2.2f, new Color(0.35f, 0.45f, 0.58f, 1f), FontStyles.Normal);
+        CreateLabel(card.transform, "CardHand", new Vector2(17f, -2.6f), new Vector2(-34f, 4f), 2.4f, Ink, FontStyles.Normal);
 
         Image deletePlate = CreateImage(card.transform, "CardDelete", true);
         deletePlate.sprite = cardSprite;
         deletePlate.type = cardSprite == null ? Image.Type.Simple : Image.Type.Sliced;
-        deletePlate.color = new Color(0.95f, 0.35f, 0.38f, 1f);
+        deletePlate.color = DeletePlate;
         RectTransform deleteRect = deletePlate.rectTransform;
         deleteRect.anchorMin = new Vector2(1f, 0.5f);
         deleteRect.anchorMax = new Vector2(1f, 0.5f);

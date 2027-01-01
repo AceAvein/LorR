@@ -55,6 +55,7 @@ public class ResultsNav : MonoBehaviour
 
             string key = Key(btn.gameObject.name);
             btn.onClick.RemoveAllListeners();
+            StyleReadableLabel(btn);
 
             if (IsExitKey(key))
             {
@@ -164,12 +165,32 @@ public class ResultsNav : MonoBehaviour
         if (tmp != null)
         {
             tmp.text = label;
+            StyleReadableLabel(btn);
             return;
         }
 
         Text legacy = btn.GetComponentInChildren<Text>(true);
         if (legacy != null)
+        {
             legacy.text = label;
+            legacy.color = Color.black;
+            legacy.fontStyle = FontStyle.Bold;
+        }
+    }
+
+    static void StyleReadableLabel(Button btn)
+    {
+        if (btn == null)
+            return;
+
+        TMP_Text tmp = btn.GetComponentInChildren<TMP_Text>(true);
+        if (tmp == null)
+            return;
+
+        tmp.color = Color.black;
+        tmp.fontStyle = FontStyles.Bold;
+        if (tmp.fontSize < 28f)
+            tmp.fontSize = 28f;
     }
 
     static string Key(string name)

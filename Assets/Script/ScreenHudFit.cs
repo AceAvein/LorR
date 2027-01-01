@@ -6,12 +6,14 @@ using UnityEngine.UI;
 [RequireComponent(typeof(CanvasScaler))]
 public class ScreenHudFit : MonoBehaviour
 {
-    const float LabelMin = 32f;
+    const float LabelMin = 36f;
     const float LabelMax = 55f;
     const float ItemGap = 28f;
     const float SideMargin = 24f;
     const float TopMargin = 12f;
     const float BarHeight = 80f;
+    static readonly Color HudInk = Color.white;
+    static readonly Color HudBar = new Color(0.06f, 0.08f, 0.10f, 0.82f);
 
     CanvasScaler scaler;
     RectTransform safeArea;
@@ -60,6 +62,8 @@ public class ScreenHudFit : MonoBehaviour
 
     void BuildSafeArea()
     {
+        EnsureHudBar();
+
         Transform existing = transform.Find("SafeArea");
         if (existing == null)
         {
@@ -115,6 +119,8 @@ public class ScreenHudFit : MonoBehaviour
             label.overflowMode = TextOverflowModes.Overflow;
             label.alignment = TextAlignmentOptions.BaselineLeft;
             label.margin = Vector4.zero;
+            label.color = HudInk;
+            label.fontStyle = FontStyles.Bold;
 
             RectTransform rect = label.rectTransform;
             rect.anchorMin = new Vector2(0f, 1f);
@@ -276,5 +282,36 @@ public class ScreenHudFit : MonoBehaviour
         safeArea.anchorMax = new Vector2(area.xMax / width, area.yMax / height);
         safeArea.offsetMin = Vector2.zero;
         safeArea.offsetMax = Vector2.zero;
+    }
+
+    void EnsureHudBar()
+    {
+        Transform existing = transform.Find("HudBar");
+        Image bar;
+        RectTransform rect;
+        if (existing == null)
+        {
+            GameObject go = new GameObject("HudBar", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            go.transform.SetParent(transform, false);
+            go.transform.SetAsFirstSibling();
+            rect = go.GetComponent<RectTransform>();
+            bar = go.GetComponent<Image>();
+        }
+        else
+        {
+            rect = existing as RectTransform;
+            bar = existing.GetComponent<Image>();
+            if (bar == null)
+                bar = existing.gameObject.AddComponent<Image>();
+            existing.SetAsFirstSibling();
+        }
+
+        rect.anchorMin = new Vector2(0f, 1f);
+        rect.anchorMax = new Vector2(1f, 1f);
+        rect.pivot = new Vector2(0.5f, 1f);
+        rect.anchoredPosition = Vector2.zero;
+        rect.sizeDelta = new Vector2(0f, BarHeight + TopMargin + 8f);
+        bar.color = HudBar;
+        bar.raycastTarget = false;
     }
 }

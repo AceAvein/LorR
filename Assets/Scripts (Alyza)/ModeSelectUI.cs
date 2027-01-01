@@ -10,8 +10,8 @@ public class ModeSelectUI : MonoBehaviour
     bool pendingGuided;
     Button[] phaseButtons;
 
-    static readonly Color LockedColor = new Color(0.45f, 0.5f, 0.52f, 1f);
-    static readonly Color OpenColor = new Color(0.2f, 0.55f, 0.58f, 1f);
+    static readonly Color LockedColor = new Color(0.28f, 0.32f, 0.34f, 1f);
+    static readonly Color OpenColor = new Color(0.12f, 0.40f, 0.42f, 1f);
 
     void Awake()
     {
@@ -25,6 +25,7 @@ public class ModeSelectUI : MonoBehaviour
 
         WireModeButtons();
         WirePhaseButtons();
+        RecolorModeButtons();
     }
 
     public void OnModeSelected(string sceneName)
@@ -219,6 +220,20 @@ public class ModeSelectUI : MonoBehaviour
                 buttons[i].onClick.RemoveListener(OnSimulationClicked);
                 buttons[i].onClick.AddListener(OnSimulationClicked);
             }
+        }
+    }
+
+    void RecolorModeButtons()
+    {
+        if (selectPanel == null)
+            return;
+
+        Button[] buttons = selectPanel.GetComponentsInChildren<Button>(true);
+        for (int i = 0; i < buttons.Length; i++)
+        {
+            Image image = buttons[i].GetComponent<Image>();
+            if (image != null)
+                image.color = OpenColor;
         }
     }
 

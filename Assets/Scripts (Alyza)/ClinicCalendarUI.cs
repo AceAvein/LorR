@@ -23,9 +23,9 @@ public class ClinicCalendarUI : MonoBehaviour
     static readonly Color RestMark = new Color(0.55f, 0.55f, 0.6f, 1f);
     static readonly Color DoneMark = new Color(0.3f, 0.85f, 0.45f, 1f);
     static readonly Color EarlyMark = new Color(1f, 0.65f, 0.2f, 1f);
-    static readonly Color MissedMark = new Color(0.9f, 0.3f, 0.3f, 1f);
+    static readonly Color MissedMark = new Color(0.55f, 0.12f, 0.14f, 1f);
     static readonly Color TodayMark = new Color(1f, 0.9f, 0.35f, 1f);
-    static readonly Color StartBtnColor = new Color(0.22f, 0.62f, 0.38f, 1f);
+    static readonly Color StartBtnColor = new Color(0.10f, 0.42f, 0.22f, 1f);
     static readonly Color DoneBtnColor = new Color(0.35f, 0.4f, 0.42f, 1f);
 
     [SerializeField] GameObject mainMenu;
@@ -1014,7 +1014,7 @@ public class ClinicCalendarUI : MonoBehaviour
         sRt.offsetMin = Vector2.zero;
         sRt.offsetMax = Vector2.zero;
 
-        EnsureText(parent, "LegT" + label, label, 20, TextAlignmentOptions.Left,
+        EnsureText(parent, "LegT" + label, label, 22, TextAlignmentOptions.Left,
             new Vector2(x0 + 0.035f, 0.03f), new Vector2(x0 + 0.12f, 0.08f));
     }
 

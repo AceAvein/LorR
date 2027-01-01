@@ -11,8 +11,8 @@ public static class ResultsPanelStyle
     // World/UI size — same for every module (image is 900×560).
     public const float PanelWidth = 72f;
     public const float PanelHeight = 44.8f;
-    public const float ValueFontSize = 3.2f;
-    public const float ValueHeight = 3.4f;
+    public const float ValueFontSize = 3.6f;
+    public const float ValueHeight = 3.8f;
     public const float ValueLeft = 0.56f;
     public const float ValueRight = 0.94f;
 

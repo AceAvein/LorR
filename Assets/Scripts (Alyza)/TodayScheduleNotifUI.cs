@@ -20,10 +20,10 @@ public class TodayScheduleNotifUI : MonoBehaviour
     static readonly HashSet<string> SessionDismissed = new HashSet<string>();
     static readonly Color TitleInk = new Color(0.12f, 0.28f, 0.55f, 1f);
     static readonly Color BodyInk = new Color(0.1f, 0.18f, 0.32f, 1f);
-    static readonly Color CloseBtn = new Color(0.35f, 0.55f, 0.85f, 1f);
-    static readonly Color SnoozeBtn = new Color(0.55f, 0.55f, 0.62f, 1f);
-    static readonly Color CalendarBtn = new Color(0.22f, 0.62f, 0.38f, 1f);
-    static readonly Color StartSessionBtn = new Color(0.2f, 0.78f, 0.36f, 1f);
+    static readonly Color CloseBtn = new Color(0.16f, 0.34f, 0.62f, 1f);
+    static readonly Color SnoozeBtn = new Color(0.28f, 0.30f, 0.36f, 1f);
+    static readonly Color CalendarBtn = new Color(0.10f, 0.40f, 0.22f, 1f);
+    static readonly Color StartSessionBtn = new Color(0.08f, 0.42f, 0.20f, 1f);
 
     // Larger Level-popup card so text/buttons stay readable inside the yellow border.
     const float CardW = 92f;
@@ -500,6 +500,7 @@ public class TodayScheduleNotifUI : MonoBehaviour
             BuildHierarchy();
 
         CacheRefs();
+        ApplyReadableButtons();
         EnsureModuleRows();
         ApplyCardLayout();
         if (!wired)
@@ -704,10 +705,10 @@ public class TodayScheduleNotifUI : MonoBehaviour
                 if (startLabel != null)
                 {
                     startLabel.text = "Start Session";
-                    startLabel.fontSize = 1.7f;
+                    startLabel.fontSize = 2.0f;
                     startLabel.enableAutoSizing = true;
-                    startLabel.fontSizeMin = 1.2f;
-                    startLabel.fontSizeMax = 1.85f;
+                    startLabel.fontSizeMin = 1.5f;
+                    startLabel.fontSizeMax = 2.1f;
                 }
             }
         }
@@ -785,10 +786,10 @@ public class TodayScheduleNotifUI : MonoBehaviour
             TMP_Text startLabel = play.GetComponentInChildren<TMP_Text>(true);
             if (startLabel != null)
             {
-                startLabel.fontSize = 1.7f;
+                startLabel.fontSize = 2.0f;
                 startLabel.enableAutoSizing = true;
-                startLabel.fontSizeMin = 1.2f;
-                startLabel.fontSizeMax = 1.85f;
+                startLabel.fontSizeMin = 1.5f;
+                startLabel.fontSizeMax = 2.1f;
             }
 
             string capturedId = moduleId;
@@ -889,6 +890,27 @@ public class TodayScheduleNotifUI : MonoBehaviour
             calendarButton = transform.Find("Panel/Card/Calendar")?.GetComponent<Button>();
         if (rowsRoot == null)
             rowsRoot = transform.Find("Panel/Card/Rows");
+    }
+
+    void ApplyReadableButtons()
+    {
+        PaintButton(closeButton, CloseBtn);
+        PaintButton(snoozeButton, SnoozeBtn);
+        PaintButton(calendarButton, CalendarBtn);
+    }
+
+    static void PaintButton(Button button, Color color)
+    {
+        if (button == null)
+            return;
+
+        Image image = button.GetComponent<Image>();
+        if (image != null)
+            image.color = color;
+
+        TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
+        if (label != null)
+            label.color = Color.white;
     }
 
     void WireButtons()
