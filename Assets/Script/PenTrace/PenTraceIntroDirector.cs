@@ -70,6 +70,19 @@ public class PenTraceIntroDirector : MonoBehaviour
     /// <summary>True while intro director exists and has not finished (PatternManager defers live path).</summary>
     public static bool InstancePending() => instance != null && !HasCompleted;
 
+    public static bool IsIntroPlaying()
+    {
+        return instance != null && !HasCompleted && instance.startConsumed && !instance.guidedDemoOnly;
+    }
+
+    public static bool TrySkipIntro()
+    {
+        if (!IsIntroPlaying())
+            return false;
+        instance.SkipIntro();
+        return true;
+    }
+
     PenTraceIntroSceneSetup sceneSetup;
     PatternManager patternManager;
     PathManager pathManager;
@@ -101,6 +114,7 @@ public class PenTraceIntroDirector : MonoBehaviour
     Quaternion camSavedWorldRot;
     float camSavedFov;
     bool pathManagerWasEnabled;
+    bool pathManagerSuspended;
     bool riveraPoseSaved;
     Vector3 riveraSavedPos;
     Quaternion riveraSavedRot;
@@ -564,6 +578,66 @@ public class PenTraceIntroDirector : MonoBehaviour
         SetPadVisible(false);
     }
 
+    void SkipIntro()
+    {
+        if (HasCompleted || guidedDemoOnly)
+            return;
+
+        StopAllCoroutines();
+        cutsceneRunning = false;
+        dialogueStarted = true;
+        startConsumed = true;
+
+        if (objectiveScreen != null)
+            objectiveScreen.SetActive(false);
+
+        ConsumeDialoguePad();
+        SetTalkVisible(false);
+        if (talkText != null)
+            talkText.text = string.Empty;
+        SetGuideVisible(false);
+        ClearCutsceneOverlay();
+        ClearDemoProps();
+        RestoreHiddenStationPen();
+        if (patternManager != null)
+            patternManager.HideIntroDemoPath();
+        RestorePathManager();
+        EndCinemaView();
+        RestoreRivera();
+        StopTalk();
+
+        HasCompleted = true;
+        if (patternManager != null)
+            patternManager.BeginTrainingPaths();
+        if (penSelect != null)
+            penSelect.ShowStationPensForIntro();
+        PenTraceWalk.MovementLocked = false;
+        SetPadVisible(false);
+    }
+
+    void ClearCutsceneOverlay()
+    {
+        EnsureEffectsUi();
+        if (fadeImage != null)
+        {
+            Color fade = fadeImage.color;
+            fade.a = 0f;
+            fadeImage.color = fade;
+        }
+        if (letterboxTop != null)
+        {
+            Color c = letterboxTop.color;
+            c.a = 0f;
+            letterboxTop.color = c;
+        }
+        if (letterboxBottom != null)
+        {
+            Color c = letterboxBottom.color;
+            c.a = 0f;
+            letterboxBottom.color = c;
+        }
+    }
+
     IEnumerator RunCinematicDemo()
     {
         cutsceneRunning = true;
@@ -1005,13 +1079,15 @@ public class PenTraceIntroDirector : MonoBehaviour
             return;
         pathManagerWasEnabled = pathManager.enabled;
         pathManager.enabled = false;
+        pathManagerSuspended = true;
     }
 
     void RestorePathManager()
     {
-        if (pathManager == null)
+        if (pathManager == null || !pathManagerSuspended)
             return;
         pathManager.enabled = pathManagerWasEnabled;
+        pathManagerSuspended = false;
     }
 
     void ClearDemoProps()

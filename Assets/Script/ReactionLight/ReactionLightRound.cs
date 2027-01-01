@@ -1418,7 +1418,11 @@ public class ReactionLightRound : MonoBehaviour
                 SetNamedActive(objectName, true);
         }
 
-        wordHideAt = Time.time + 1.15f;
+        wordHideAt = Time.time + 1.6f;
+        if (objectName == "Great")
+            SideFeedbackIndicator.ShowCorrect();
+        else if (objectName == "Wrong" || objectName == "Oops")
+            SideFeedbackIndicator.ShowWrong();
     }
 
     void HideWordIfDue()

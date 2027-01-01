@@ -152,6 +152,9 @@ public class GamePauseMenu : MonoBehaviour
         if (countdownScreen != null && countdownScreen.activeInHierarchy)
             return;
 
+        if (IntroCutsceneGate.IsBlockingPause())
+            return;
+
         if (ResultsAreOpen())
             return;
 
@@ -162,6 +165,8 @@ public class GamePauseMenu : MonoBehaviour
     void Open()
     {
         if (PauseDisabled || settings == null)
+            return;
+        if (IntroCutsceneGate.IsBlockingPause())
             return;
 
         IsFrozen = true;
@@ -368,6 +373,8 @@ public class GamePauseMenu : MonoBehaviour
         if (n == "Neon Backdrop" || n == "Neon Floor" || n == "FLOOR")
             return true;
         if (n == "GameManager" || n == "BallDropSystem" || n == "PenTracingArea" || n == "PathManager")
+            return true;
+        if (n == "SideFeedbackIndicator" || n == "SideFeedbackCanvas" || n == "SideFeedbackEyeVignette" || n == "IntroCutsceneGate")
             return true;
         if (n == "CountdownScreen" || n == "GuidedLesson" || n == "GuidedStepCanvas")
             return true;

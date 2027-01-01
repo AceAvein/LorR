@@ -359,9 +359,13 @@ public class ColorSortRound : MonoBehaviour, IColorSortHost
 
         placedTotal++;
         if (!correct)
+        {
             setWrong++;
+            SideFeedbackIndicator.ShowWrong();
+        }
         else
         {
+            SideFeedbackIndicator.ShowCorrect();
             setCorrect++;
             placedCorrect++;
             if (colorIndex >= 0 && colorIndex < correctByColor.Length)

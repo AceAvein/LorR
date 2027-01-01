@@ -55,7 +55,10 @@ public class PathManager : MonoBehaviour
 
         PenTrail trail = PenTrail.Active;
         if (trail == null || !trail.IsDrawing())
+        {
+            SideFeedbackIndicator.HoldWrong(false);
             return;
+        }
 
         TracingBoardSurface board = TracingBoardSurface.Current;
         Vector3 tip = penTip.position;
@@ -63,6 +66,7 @@ public class PathManager : MonoBehaviour
             return;
 
         RecordInk(tip);
+        UpdateOffPathCue(tip);
         TryAdvance(tip);
         if (patternManager != null)
             patternManager.CheckStars(tip);
@@ -72,6 +76,8 @@ public class PathManager : MonoBehaviour
             progress = totalLength;
             PaintGuide();
             patternCompleted = true;
+            SideFeedbackIndicator.HoldWrong(false);
+            ShowFinishCue();
             PatternReachedEnd?.Invoke();
 
             // Lesson shell / legacy Guided scene: wait for lesson handler.
@@ -139,13 +145,98 @@ public class PathManager : MonoBehaviour
             walked = segmentEnd;
         }
 
-        float allowed = followDistance;
-        if ((patternManager != null && patternManager.GuidedLessonShellActive) ||
-            (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive))
-            allowed = 0.045f;
+        float allowed = AllowedPathDistance();
 
         if (found && bestDistance <= allowed && bestAlong > progress)
             progress = bestAlong;
+    }
+
+    void UpdateOffPathCue(Vector3 tip)
+    {
+        SideFeedbackIndicator.HoldWrong(DistanceToCurrentPath(tip) > OffPathCueDistance());
+    }
+
+    float AllowedPathDistance()
+    {
+        if ((patternManager != null && patternManager.GuidedLessonShellActive) ||
+            (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive))
+            return 0.045f;
+
+        return followDistance;
+    }
+
+    float OffPathCueDistance()
+    {
+        // Outside the visible guide line, not the wider progress-follow window.
+        return Mathf.Max(0.004f, guideWorldWidth * 0.5f);
+    }
+
+    float DistanceToCurrentPath(Vector3 point)
+    {
+        if (points.Count == 0)
+            return float.MaxValue;
+        if (points.Count == 1)
+            return Vector3.Distance(OnBoard(point), OnBoard(points[0]));
+
+        Vector3 tip = OnBoard(point);
+        float limit = Mathf.Min(progress + lookAhead, totalLength);
+        float walked = 0f;
+        float best = float.MaxValue;
+        bool found = false;
+
+        for (int i = 0; i < points.Count - 1; i++)
+        {
+            Vector3 start = OnBoard(points[i]);
+            Vector3 end = OnBoard(points[i + 1]);
+            float segmentLength = Vector3.Distance(start, end);
+            float segmentStart = walked;
+            float segmentEnd = walked + segmentLength;
+            float from = Mathf.Max(segmentStart, progress);
+            float to = Mathf.Min(segmentEnd, limit);
+
+            if (segmentLength > 0.0001f && to >= from)
+            {
+                Vector3 windowStart = Vector3.Lerp(start, end, (from - segmentStart) / segmentLength);
+                Vector3 windowEnd = Vector3.Lerp(start, end, (to - segmentStart) / segmentLength);
+                Vector3 closest = ClosestPointOnLine(tip, windowStart, windowEnd);
+                float distance = Vector3.Distance(tip, closest);
+                if (distance < best)
+                    best = distance;
+                found = true;
+            }
+
+            walked = segmentEnd;
+        }
+
+        return found ? best : float.MaxValue;
+    }
+
+    void ShowFinishCue()
+    {
+        float score = ScoreCurrentPattern();
+        if (score >= FinishCueScore())
+            SideFeedbackIndicator.ShowCorrect();
+        else
+            SideFeedbackIndicator.ShowWrong();
+    }
+
+    float FinishCueScore()
+    {
+        bool guided = (patternManager != null && patternManager.GuidedLessonShellActive) ||
+                      PenTraceGuidedMode.IsActive ||
+                      (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive);
+        if (!guided)
+            return 70f;
+
+        float minScore = 100f;
+        PenTraceGuidedBeat[] beats = PenTraceGuidedBeats.ForPhase(PenTracePhaseConfig.ActivePhase);
+        for (int i = 0; i < beats.Length; i++)
+        {
+            if (beats[i].minScore > 0f && beats[i].minScore < minScore)
+                minScore = beats[i].minScore;
+        }
+
+        return minScore < 100f ? minScore : 85f;
     }
 
     void RecordInk(Vector3 point)
@@ -527,6 +618,7 @@ public class PathManager : MonoBehaviour
         progress = 0f;
         patternCompleted = true;
         coloredPath = null;
+        SideFeedbackIndicator.HoldWrong(false);
         if (PenTrail.Active != null)
             PenTrail.Active.ClearInk();
     }
@@ -537,6 +629,7 @@ public class PathManager : MonoBehaviour
         patternCompleted = false;
         patternScored = false;
         ink.Clear();
+        SideFeedbackIndicator.HoldWrong(false);
         BeginPatternClock();
 
         if (PenTrail.Active != null)

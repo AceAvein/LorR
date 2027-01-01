@@ -73,6 +73,19 @@ public class BallDropIntroDirector : MonoBehaviour
     public static bool IsTrainingUnlocked =>
         instance == null || HasCompleted;
 
+    public static bool IsIntroPlaying()
+    {
+        return instance != null && !HasCompleted && instance.startConsumed && !instance.guidedDemoOnly;
+    }
+
+    public static bool TrySkipIntro()
+    {
+        if (!IsIntroPlaying())
+            return false;
+        instance.SkipIntro();
+        return true;
+    }
+
     BallDropIntroSceneSetup sceneSetup;
     DrRiveraAnimator rivera;
     Transform riveraRoot;
@@ -463,6 +476,64 @@ public class BallDropIntroDirector : MonoBehaviour
         // Rivera already restored at end of cinematic demo; safety restore if demo skipped.
         if (riveraPoseSaved)
             RestoreRivera();
+    }
+
+    void SkipIntro()
+    {
+        if (HasCompleted || guidedDemoOnly)
+            return;
+
+        StopAllCoroutines();
+        cutsceneRunning = false;
+        dialogueStarted = true;
+        startConsumed = true;
+
+        if (objectiveScreen != null)
+            objectiveScreen.SetActive(false);
+
+        ConsumeDialoguePad();
+        SetTalkVisible(false);
+        if (talkText != null)
+            talkText.text = string.Empty;
+        SetGuideVisible(false);
+        ClearCutsceneOverlay();
+        ClearDemoProps();
+        EndCinemaView();
+        RestoreRivera();
+        StopRiveraTalking();
+
+        HasCompleted = true;
+        BallDropWalk.MovementLocked = false;
+        SetPadVisible(false);
+    }
+
+    void ClearCutsceneOverlay()
+    {
+        EnsureEffectsUi();
+        if (fadeImage != null)
+        {
+            Color fade = fadeImage.color;
+            fade.a = 0f;
+            fadeImage.color = fade;
+        }
+        if (letterboxTop != null)
+        {
+            Color c = letterboxTop.color;
+            c.a = 0f;
+            letterboxTop.color = c;
+        }
+        if (letterboxBottom != null)
+        {
+            Color c = letterboxBottom.color;
+            c.a = 0f;
+            letterboxBottom.color = c;
+        }
+        if (vignetteImage != null)
+        {
+            Color c = vignetteImage.color;
+            c.a = 0f;
+            vignetteImage.color = c;
+        }
     }
 
     IEnumerator RunCinematicDemo()

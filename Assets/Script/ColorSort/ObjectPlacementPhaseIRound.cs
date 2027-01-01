@@ -1244,6 +1244,7 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
     public void OnWrongControl(ObjectPlacementGroceryItem item)
     {
         wrongControlFlashUntil = Time.time + 0.85f;
+        SideFeedbackIndicator.ShowWrong();
         station.SetScreenText("USE GRAB · NON-DOMINANT HAND");
         if (ObjectPlacementGuidedMode.IsActive && ObjectPlacementGuidedCoach.Instance != null)
             ObjectPlacementGuidedCoach.Instance.OnWrongInput();
@@ -1252,6 +1253,7 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
     public void OnWrongInputMode(ObjectPlacementGroceryItem item, string hint)
     {
         wrongControlFlashUntil = Time.time + 0.95f;
+        SideFeedbackIndicator.ShowWrong();
         if (ObjectPlacementGuidedMode.IsActive && ObjectPlacementGuidedCoach.Instance != null)
         {
             if (!string.IsNullOrEmpty(hint) && hint.IndexOf("below", System.StringComparison.OrdinalIgnoreCase) >= 0)
@@ -1275,6 +1277,7 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
     public void OnTimedWindowExpired(ObjectPlacementGroceryItem item)
     {
         wrongControlFlashUntil = Time.time + 0.9f;
+        SideFeedbackIndicator.ShowWrong();
         station.SetScreenText("TOO SLOW");
         BallDropSounds.PlayMiss();
         if (ObjectPlacementGuidedMode.IsActive && ObjectPlacementGuidedCoach.Instance != null)
@@ -1416,11 +1419,13 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
                 placedCorrect++;
                 setCorrect++;
                 BallDropSounds.PlayCatch();
+                SideFeedbackIndicator.ShowCorrect();
                 if (station != null)
                     station.SetScreenText("GOOD");
             }
             else
             {
+                SideFeedbackIndicator.ShowWrong();
                 BallDropSounds.PlayMiss();
                 // Lesson Speak owns wrong-box VO; skip coach to avoid double audio.
                 if (station != null)
@@ -1436,11 +1441,13 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
             setCorrect++;
             placedCorrect++;
             BallDropSounds.PlayCatch();
+            SideFeedbackIndicator.ShowCorrect();
         }
         else
         {
             setWrong++;
             BallDropSounds.PlayMiss();
+            SideFeedbackIndicator.ShowWrong();
             if (ObjectPlacementGuidedMode.IsActive && ObjectPlacementGuidedCoach.Instance != null && item != null)
                 ObjectPlacementGuidedCoach.Instance.OnWrongBox(item.Kind);
         }

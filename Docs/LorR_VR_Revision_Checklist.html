@@ -334,13 +334,13 @@
       {
         id: "H",
         title: "Side indicators",
-        status: "TODO",
+        status: "DONE",
         blocked: [],
         goal: "Side-of-screen correct/incorrect. Mali = red vignette. Shared system.",
         items: [
-          ["I-12", "TODO", "Clear side indicators. Red side if wrong. Current Vignette is cinema fade, not error flash."],
-          ["II-B-15a", "TODO", "Pen Tracing Guided off-path: red side indicator. Reset/NPC retry is Batch M."],
-          ["II-D-12", "PARTIAL", "Reaction Light: stronger correct/incorrect visuals."]
+          ["I-12", "DONE", "Shared eye vignette on all 4 modules. Camera-locked overlay fills the VR view. Wrong = red rim around the eyes. Correct = green rim. Cinema Vignette unchanged."],
+          ["II-B-15a", "DONE", "Pen Tracing Guided off-path holds the red side cue. Line reset and NPC retry stay in Batch M."],
+          ["II-D-12", "DONE", "Reaction Light Great/Wrong/Oops is larger and longer, plus the shared side cue."]
         ],
         check: ["Wrong action turns the side red.", "Correct action has a clear side cue.", "Works on all 4 modules."],
         prompt: "Fix ONLY Batch H of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch I or any other letter.\nFollow Docs/LorR_VR_Revision_List.md items I-12, Pen Tracing Guided red side cue, and II-D-12.\nAdd shared side-of-screen correct/incorrect indicators. Wrong = red vignette.\nDo not yet do Pen Tracing line reset or NPC retry; that is Batch M.\nWhen done, list what changed and what I should check."

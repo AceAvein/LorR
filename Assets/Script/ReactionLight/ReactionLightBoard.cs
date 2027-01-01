@@ -90,11 +90,14 @@ public class ReactionLightBoard : MonoBehaviour
         showingResultFeedback = true;
         label.gameObject.SetActive(true);
         label.text = text;
+        label.fontStyle = FontStyles.Bold;
+        if (label.fontSize < 42f)
+            label.fontSize = 42f;
 
         if (text == "Great")
-            label.color = new Color(0.2f, 0.95f, 0.35f);
+            label.color = new Color(0.12f, 0.95f, 0.28f);
         else if (text == "Wrong" || text == "Oops")
-            label.color = new Color(1f, 0.25f, 0.2f);
+            label.color = new Color(1f, 0.12f, 0.1f);
         else
             label.color = Color.white;
     }

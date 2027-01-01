@@ -30,6 +30,19 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
 
     public static bool HasCompleted { get; private set; }
 
+    public static bool IsIntroPlaying()
+    {
+        return instance != null && !HasCompleted && instance.startConsumed;
+    }
+
+    public static bool TrySkipIntro()
+    {
+        if (!IsIntroPlaying())
+            return false;
+        instance.SkipIntro();
+        return true;
+    }
+
     [Header("Timing")]
     [SerializeField] float typeCharsPerSecond = 44f;
     [SerializeField] float pauseBetweenLines = 1.1f;
@@ -134,6 +147,7 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
 
     Vector3 riveraSavedPos;
     Quaternion riveraSavedRot;
+    bool riveraPoseSaved;
     Vector3 camSavedWorldPos;
     Quaternion camSavedWorldRot;
     float camSavedFov;
@@ -762,6 +776,69 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
         SetTalkVisible(false);
         if (talkText != null)
             talkText.text = string.Empty;
+
+        HasCompleted = true;
+        ColorSortWalk.MovementLocked = false;
+        SetPadVisible(false);
+
+        if (phaseRound == null)
+            phaseRound = Object.FindAnyObjectByType<ObjectPlacementPhaseIRound>();
+        if (phaseRound != null)
+            phaseRound.ArmTrainingAfterIntro();
+        else if (station != null)
+            station.SetScreenText("PRESS START");
+    }
+
+    void SkipIntro()
+    {
+        if (HasCompleted)
+            return;
+
+        StopAllCoroutines();
+        cutsceneRunning = false;
+        dialogueStarted = true;
+        startConsumed = true;
+
+        if (objectiveScreen != null)
+            objectiveScreen.SetActive(false);
+
+        ConsumeDialoguePad();
+        SetTalkVisible(false);
+        if (talkText != null)
+            talkText.text = string.Empty;
+        ClearGuide();
+        SetLetterbox(0f);
+        if (fadeImage != null)
+        {
+            Color fade = fadeImage.color;
+            fade.a = 0f;
+            fadeImage.color = fade;
+        }
+
+        ClearDemoPlacedProps();
+        if (hasPendingBoxRestore)
+        {
+            RestoreBoxState(station != null ? station.yellowBox : null, pendingYellowRestore);
+            RestoreBoxState(station != null ? station.redBox : null, pendingRedRestore);
+            if (pendingFocusBox != null)
+                RestoreBoxState(pendingFocusBox, pendingFocusRestore);
+            hasPendingBoxRestore = false;
+            pendingFocusBox = null;
+        }
+
+        RestoreIntroHiddenBoxes();
+        if (conveyor != null)
+            conveyor.ResetLeftBeltDirection();
+
+        EndCinemaView();
+        if (riveraPoseSaved)
+            RestoreRivera();
+        RestoreHighlights();
+        if (rivera != null)
+        {
+            rivera.ReturnToIdle();
+            rivera.SetTalking(false);
+        }
 
         HasCompleted = true;
         ColorSortWalk.MovementLocked = false;
@@ -1635,6 +1712,7 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
 
         riveraSavedPos = riveraRoot.position;
         riveraSavedRot = riveraRoot.rotation;
+        riveraPoseSaved = true;
 
         Vector3 focus = GetWideFocus();
         Vector3 camPos;
@@ -1656,9 +1734,10 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
 
     void RestoreRivera()
     {
-        if (riveraRoot == null)
+        if (riveraRoot == null || !riveraPoseSaved)
             return;
         DrRiveraMotion.Place(riveraRoot, riveraSavedPos, riveraSavedRot);
+        riveraPoseSaved = false;
     }
 
     Vector3 GetDemoFocus() => GetBoxesFocus();

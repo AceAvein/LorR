@@ -214,6 +214,7 @@ public class BallDropRound : MonoBehaviour
 
         ball.wrongAttempts++;
         wrongActions++;
+        SideFeedbackIndicator.ShowWrong();
         actionFlash = string.IsNullOrEmpty(hint) ? "WRONG ACTION" : hint;
         actionFlashUntil = Time.time + 0.9f;
         RefreshHud();
@@ -528,6 +529,7 @@ public class BallDropRound : MonoBehaviour
 
         ball.wrongAttempts++;
         wrongGrabs++;
+        SideFeedbackIndicator.ShowWrong();
     }
 
     public void Catch(DropBall ball)
@@ -544,11 +546,13 @@ public class BallDropRound : MonoBehaviour
             guidedLastTutorialSuccess = true;
             // Guided: sound only — no Caught / Great on screen.
             BallDropSounds.PlayCatch();
+            SideFeedbackIndicator.ShowCorrect();
             return;
         }
 
         records.Add(MakeRecord(ball, true, reaction));
         BallDropSounds.PlayCatch();
+        SideFeedbackIndicator.ShowCorrect();
 
         if (running)
             timeRemaining += catchBonus;
@@ -573,6 +577,7 @@ public class BallDropRound : MonoBehaviour
             guidedAwaitingTutorial = false;
             guidedLastTutorialSuccess = false;
             BallDropSounds.PlayMiss();
+            SideFeedbackIndicator.ShowWrong();
             ShowFeedback(false);
             Destroy(ball.gameObject);
             RefreshHud();
@@ -581,6 +586,7 @@ public class BallDropRound : MonoBehaviour
 
         records.Add(MakeRecord(ball, false, 0f));
         BallDropSounds.PlayMiss();
+        SideFeedbackIndicator.ShowWrong();
         ShowFeedback(false);
         Destroy(ball.gameObject);
         TryFinishDeck();

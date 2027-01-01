@@ -58,6 +58,19 @@ public class ReactionLightIntroDirector : MonoBehaviour
     public static bool HasCompleted { get; private set; }
     public static bool IsTrainingUnlocked => instance == null || HasCompleted;
 
+    public static bool IsIntroPlaying()
+    {
+        return instance != null && !HasCompleted && instance.startConsumed && !instance.guidedDemoOnly;
+    }
+
+    public static bool TrySkipIntro()
+    {
+        if (!IsIntroPlaying())
+            return false;
+        instance.SkipIntro();
+        return true;
+    }
+
     ReactionLightIntroSceneSetup sceneSetup;
     ReactionLightRound round;
     DrRiveraAnimator rivera;
@@ -490,6 +503,66 @@ public class ReactionLightIntroDirector : MonoBehaviour
         SetPadVisible(false);
         if (round != null)
             round.ResetResultLabelReady();
+    }
+
+    void SkipIntro()
+    {
+        if (HasCompleted || guidedDemoOnly)
+            return;
+
+        StopAllCoroutines();
+        cutsceneRunning = false;
+        dialogueStarted = true;
+        startConsumed = true;
+
+        if (objectiveScreen != null)
+            objectiveScreen.SetActive(false);
+
+        ConsumeDialoguePad();
+        SetTalkVisible(false);
+        if (talkText != null)
+            talkText.text = string.Empty;
+        SetGuideVisible(false);
+        ClearCutsceneOverlay();
+        ClearDemoProps();
+        EndCinemaView();
+        RestoreRivera();
+        StopTalk();
+
+        if (round == null)
+            round = Object.FindFirstObjectByType<ReactionLightRound>(FindObjectsInactive.Include);
+        if (round != null)
+        {
+            round.PrepareBoardForIntro();
+            round.ResetResultLabelReady();
+        }
+
+        HasCompleted = true;
+        ReactionLightWalk.MovementLocked = false;
+        SetPadVisible(false);
+    }
+
+    void ClearCutsceneOverlay()
+    {
+        EnsureEffectsUi();
+        if (fadeImage != null)
+        {
+            Color fade = fadeImage.color;
+            fade.a = 0f;
+            fadeImage.color = fade;
+        }
+        if (letterboxTop != null)
+        {
+            Color c = letterboxTop.color;
+            c.a = 0f;
+            letterboxTop.color = c;
+        }
+        if (letterboxBottom != null)
+        {
+            Color c = letterboxBottom.color;
+            c.a = 0f;
+            letterboxBottom.color = c;
+        }
     }
 
     IEnumerator RunCinematicDemo()
