@@ -242,10 +242,12 @@ public class TracingTimer : MonoBehaviour
     static string TierName(int tier)
     {
         if (tier <= 0)
-            return "Easy";
+            return "Phase I";
         if (tier == 1)
-            return "Moderate";
-        return "Hard";
+            return "Phase II";
+        if (tier == 2)
+            return "Phase III";
+        return "Phase IV";
     }
 
     public void StopTimer()

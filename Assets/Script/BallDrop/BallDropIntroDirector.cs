@@ -18,10 +18,10 @@ using UnityEngine.InputSystem.XR;
 public class BallDropIntroDirector : MonoBehaviour
 {
     public const string WelcomeEnvironment =
-        "Welcome to the Ball Drop station. A ball will drop from the designated source, and your task is to intercept it using your non-dominant hand controller. Watch the ball carefully and respond as soon as it begins to fall.";
+        "Welcome to the Ball Drop station. A ball will drop, and you will catch it with your non-dominant hand. Watch the ball and move as soon as it starts to fall.";
 
     public const string WelcomeTraining =
-        "The ball will drop from a height of 30 centimeters at a speed of 1.0 meter per second. Complete three sets of ten trials. Focus on observing the ball and moving your controller to intercept it.";
+        "Catch the falling ball. Watch closely, then move your controller to meet the ball. There are three sets of ten balls.";
 
     static BallDropIntroDirector instance;
 
@@ -530,15 +530,15 @@ public class BallDropIntroDirector : MonoBehaviour
 
     IEnumerator DemoPhaseBasicHands()
     {
-        yield return ShowGuide("Balls drop from the overhead dispensers — same as training.\nPole Screen shows the next ball for your non-dominant hand.", beatPause);
+        yield return ShowGuide("Balls drop from above, just like in training.\nThe screen shows the next ball for your non-dominant hand.", beatPause);
         StopRiveraTalking();
         if (rivera != null)
             rivera.PlayObserve();
 
-        yield return ShowGuide("LEFT HAND CATCH\nBall falls — left hand intercepts.", 1.0f);
+        yield return ShowGuide("LEFT HAND CATCH\nThe ball falls. The left hand catches it.", 1.0f);
         yield return ScriptedCatch(true, true, "CATCH — Left hand");
 
-        yield return ShowGuide("RIGHT HAND CATCH\nBall falls — right hand intercepts.", 1.0f);
+        yield return ShowGuide("RIGHT HAND CATCH\nThe ball falls. The right hand catches it.", 1.0f);
         yield return ScriptedCatch(false, false, "CATCH — Right hand");
 
         yield return ShowGuide("WRONG HAND\nLeft-hand ball — right hand tries first.", 1.2f);

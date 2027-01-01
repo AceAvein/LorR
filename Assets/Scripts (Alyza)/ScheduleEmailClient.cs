@@ -98,7 +98,7 @@ public static class ScheduleEmailClient
         sb.Append(',');
         AppendJsonString(sb, "email", ProfileManager.NormalizeEmail(profile.email));
         sb.Append(',');
-        AppendJsonString(sb, "displayName", profile.name ?? "Player");
+        AppendJsonString(sb, "displayName", profile.name ?? "User");
         sb.Append(',');
         AppendJsonString(sb, "date", today);
         sb.Append(",\"notifyEmail\":true");

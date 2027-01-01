@@ -108,15 +108,13 @@ public static class ProgressionPassRules
 
         if (week.weekPassed)
         {
-            detail = "Pass — avg " + week.averageUnguidedScore.ToString("0.0") +
-                     (phase >= 3 ? " + 2 consecutive qualifying days" : string.Empty);
+            detail = "Passed. Score " + week.averageUnguidedScore.ToString("0") +
+                     (phase >= 3 ? ". Two days in a row were good." : ".");
         }
         else
         {
-            detail = "Fail — avg " + week.averageUnguidedScore.ToString("0.0") +
-                     "; qualifyDays=" + qualifyCount +
-                     "; consecutive=" + consecutiveOk +
-                     "; " + DescribeNeed(moduleId, phase);
+            detail = "Not yet. Score " + week.averageUnguidedScore.ToString("0") +
+                     ". " + DescribeNeed(moduleId, phase);
         }
 
         return week.weekPassed;
@@ -225,20 +223,20 @@ public static class ProgressionPassRules
     {
         if (string.Equals(moduleId, ProgressionConfig.ObjectPlacement, StringComparison.Ordinal))
         {
-            if (phase == 2) return "need avg accuracy≥70% and time<30s";
-            if (phase == 3) return "need avg accuracy≥90% and time<25s + 2 consecutive pass days";
-            if (phase == 4) return "need avg accuracy≥85% and time<20s + 2 consecutive pass days";
-            return "need 4 baseline Simulation days";
+            if (phase == 2) return "Need about 70% right, and finish in under 30 seconds.";
+            if (phase == 3) return "Need about 90% right, finish in under 25 seconds, and 2 good days in a row.";
+            if (phase == 4) return "Need about 85% right, finish in under 20 seconds, and 2 good days in a row.";
+            return "Need 4 practice days.";
         }
 
         if (string.Equals(moduleId, ProgressionConfig.PenTrace, StringComparison.Ordinal) && phase == 4)
-            return "need avg deviation≤1.0mm and ≥3 of 4 qualifying days";
+            return "Need to stay close to the line, and 3 good days out of 4.";
 
         if (phase >= 3)
-            return "need week average + 2 consecutive qualifying days";
+            return "Need a good week score and 2 good days in a row.";
         if (phase == 1)
-            return "need 4 baseline Simulation days";
-        return "need week average ≥ " + ProgressionConfig.PassAverageForPhase(phase);
+            return "Need 4 practice days.";
+        return "Need a week score of about " + ProgressionConfig.PassAverageForPhase(phase) + ".";
     }
 
     static float Average(List<DaySessionSave> days, Func<DaySessionSave, float> selector)

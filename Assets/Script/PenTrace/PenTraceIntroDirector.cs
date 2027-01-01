@@ -18,12 +18,11 @@ using UnityEngine.InputSystem.XR;
 [DisallowMultipleComponent]
 public class PenTraceIntroDirector : MonoBehaviour
 {
-    // Exact lines from Docs/LorR_VR_Pen_Trace_Dialogue.md
     public const string WelcomeEnvironment =
-        "Welcome to the Pen Tracing station. Please get comfortable at your desk. In this activity, you will use the virtual pen to follow the tracing path with your non-dominant hand. Focus on maintaining controlled movements and staying within the path.";
+        "Welcome to the Pen Tracing station. Sit at your desk. Use the pen with your non-dominant hand and follow the path. Go slowly and stay on the line.";
 
     public const string WelcomeTraining =
-        "Use your non-dominant controller for this activity. Press and hold the Trigger using your index finger to begin tracing. Release the Trigger when you want to stop drawing. Follow the path carefully and try to maintain consistent movement.";
+        "Use your non-dominant controller. Hold Trigger with your index finger to draw. Let go of Trigger to stop. Follow the path slowly and stay on the line.";
 
     public const string PenSelectLine =
         "First, choose a pen at the selection station. For this demonstration I will use the pencil. Watch how the tip follows the path on the first tracing table.";

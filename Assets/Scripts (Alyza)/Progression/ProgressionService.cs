@@ -257,7 +257,7 @@ public static class ProgressionService
         if (string.IsNullOrEmpty(profileId))
         {
             reason = ProgressionBlockReason.NoProfile;
-            message = "No profile selected.";
+            message = "No user selected.";
             return false;
         }
 
@@ -299,7 +299,7 @@ public static class ProgressionService
 
         if (string.IsNullOrEmpty(profileId))
         {
-            message = "No profile selected.";
+            message = "No user selected.";
             return false;
         }
 

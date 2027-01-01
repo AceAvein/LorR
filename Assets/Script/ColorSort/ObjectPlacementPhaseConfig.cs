@@ -35,6 +35,17 @@ public static class ObjectPlacementPhaseConfig
     public static int ActivePhase =>
         ProgressionConfig.ClampPhase(ProgressionSessionContext.SelectedPhase);
 
+    public static string PhaseLabel(int phase)
+    {
+        switch (ProgressionConfig.ClampPhase(phase))
+        {
+            case 2: return "Phase II";
+            case 3: return "Phase III";
+            case 4: return "Phase IV";
+            default: return "Phase I";
+        }
+    }
+
     public static ObjectPlacementPhaseSettings Get(int phase)
     {
         phase = ProgressionConfig.ClampPhase(phase);
@@ -175,15 +186,15 @@ public static class ObjectPlacementPhaseConfig
             case ObjectPlacementInputMode.Trigger:
                 return "TRIGGER";
             case ObjectPlacementInputMode.GripAndTrigger:
-                return "GRIP+TRIGGER";
+                return "GRIP + TRIGGER";
             case ObjectPlacementInputMode.TimedGrip:
-                return "TIMED GRIP ≤2s";
+                return "QUICK GRIP";
             case ObjectPlacementInputMode.TimedTrigger:
-                return "TIMED TRIGGER ≤2s";
+                return "QUICK TRIGGER";
             case ObjectPlacementInputMode.JoystickAndGrip:
-                return "JOYSTICK+GRIP";
+                return "JOYSTICK + GRIP";
             default:
-                return "GRAB";
+                return "PICK UP";
         }
     }
 

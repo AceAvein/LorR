@@ -5,7 +5,7 @@ alwaysApply: true
 
 # LorR-VR Alignment Sources
 
-When implementing, reviewing, or advising on LorR-VR training modules, scenes, UI, progression, metrics, or NPC/story flow, always base decisions on these three docs:
+When implementing, reviewing, or advising on LorR-VR training modules, scenes, UI, progression, metrics, or NPC/story flow, always base decisions on these sources:
 
 1. **Bible (training truth):** `Docs/LorR_VR_Comprehensive_Project_Reference_Summary.md`
    - phases, sessions, controls, metrics, clinical/performance thresholds
@@ -16,18 +16,24 @@ When implementing, reviewing, or advising on LorR-VR training modules, scenes, U
    - Canon Dr. Alex NPC dialogue (use the **new** front section only; ignore the PDF’s “(OLD)” appendix)
 3. **Storyboard (scene/flow):** `Docs/LorR_VR_Storyboard_Layout_Instructions.md`
    - environments, layouts, cutscenes, set progression, fade-to-UI endings
+4. **Client Revision List:** `Docs/LorR_VR_Revision_List.md` (original `Docs/Revision List.docx`)
+   - product / UX / wording / pause-exit / How to Play / module bugs / Progress-Calendar / Admin
+   - batch order: `Docs/LorR_VR_Revision_Batch_Plan.md`
+   - copy-paste: “Object Placement” under other modules means **that** module; Reaction Light “Ball Drop activity” means Reaction Light
 
-Older summaries (`Architecture`, `Storyline Dialogue`, old Dialogue Blueprint extracts) are secondary reference only and must not override the three docs above.
+Older summaries (`Architecture`, `Storyline Dialogue`, old Dialogue Blueprint extracts) are secondary reference only and must not override the sources above.
 
 ## Conflict handling
 
 - **Guided/Unguided flow, mode selection, unlock gating, NPC dialogue, Guidance Summary** → Flow + Dialogue wins
 - **Training metrics / session clinical params / control mapping details** → Comprehensive bible wins
 - **Layout / cutscene / room flow / set presentation** → storyboard wins
-- If the user's request conflicts with any of the three, **stop and correct immediately**:
+- **Product / UX / wording / pause-exit / How to Play / Admin** → Revision List wins when it does not change a bible protocol rule
+- If the Revision List conflicts with a bible rule, **stop and correct immediately**:
   1. Say what is wrong
   2. Quote the relevant doc expectation
   3. Ask which override they want only if they insist on changing the docs
+- If the user's request conflicts with any source above, use the same stop-and-correct steps
 
 ## Team overrides (explicit)
 
@@ -35,7 +41,9 @@ Older summaries (`Architecture`, `Storyline Dialogue`, old Dialogue Blueprint ex
 
 ## Working behavior
 
-- Before building module features, check the relevant sections in all three docs
+- Before building module features, check the Revision List and the relevant sections in the three bibles
+- Implement shared revision items once, then verify them on all four modules
+- Work the Revision List by the accepted batch in `Docs/LorR_VR_Revision_Batch_Plan.md`; do not do every revision in one pass
 - Prefer Phase + Session language over Easy/Moderate/Hard
 - Always align requests to Flow + Dialogue for mode/unlock/dialogue behavior
 - Map finger rules to Trigger/Grip/Joystick controller inputs (Comprehensive bible)

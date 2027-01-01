@@ -18,10 +18,10 @@ using UnityEngine.InputSystem.XR;
 public class ReactionLightIntroDirector : MonoBehaviour
 {
     public const string WelcomeEnvironment =
-        "Welcome to the Reaction Light station. Lights will appear on the training board, and your task is to respond to the active target using your non-dominant controller. Watch the lights carefully and respond as quickly and accurately as possible.";
+        "Welcome to the Reaction Light station. Lights will appear on the board. Poke the lit light with your non-dominant controller. Be as fast and careful as you can.";
 
     public const string WelcomeTraining =
-        "Let us begin with the basic reaction task. One light will flash every three seconds. Identify the active target and respond using the assigned controller input before the next light appears.";
+        "One light will flash every three seconds. Find the lit light and poke it before the next light appears.";
 
     static ReactionLightIntroDirector instance;
 
@@ -546,7 +546,7 @@ public class ReactionLightIntroDirector : MonoBehaviour
         else
         {
             yield return ShowGuide(
-                "Watch carefully.\nGREEN = poke (correct).\nRED = do not poke (Wrong).",
+                "Watch carefully.\nGREEN = poke. That is correct.\nRED = do not poke. That is wrong.",
                 Mathf.Max(beatPause, 1.4f));
             StopTalk();
             if (rivera != null)
@@ -599,9 +599,9 @@ public class ReactionLightIntroDirector : MonoBehaviour
         string handLabel = leftHand ? "LEFT" : "RIGHT";
         string ruleLine = phase switch
         {
-            3 => "Phase III — faster flashes.\nGREEN = GRIP pose.\nBLUE = TRIGGER pose.\nWatch the hand.",
-            4 => "Phase IV — color + side.\nBlue+Left=TRIGGER, Blue+Right=GRIP\nGreen+Left=GRIP, Green+Right=TRIGGER",
-            _ => "Phase II — two colors.\nGREEN = GRIP (fist, index out).\nBLUE = TRIGGER (index squeeze).\nWatch the hand pose."
+            3 => "Phase III. Lights flash faster.\nGREEN uses Grip.\nBLUE uses Trigger.\nWatch the hand.",
+            4 => "Phase IV. Color and side both matter.\nBlue left = Trigger. Blue right = Grip.\nGreen left = Grip. Green right = Trigger.",
+            _ => "Phase II. There are two colors.\nGREEN uses Grip.\nBLUE uses Trigger.\nWatch the hand."
         };
 
         if (rivera != null)
@@ -697,8 +697,8 @@ public class ReactionLightIntroDirector : MonoBehaviour
         if (rivera != null)
             rivera.SetTalking(true);
         yield return ShowGuide(
-            "In play, use your " + handLabel + " (non-dominant) hand only.\nMatch color" +
-            (phase >= 4 ? " + side" : "") + " → Grip or Trigger, then poke.",
+            "In play, use your " + handLabel + " (non-dominant) hand only.\nMatch the color" +
+            (phase >= 4 ? " and side" : "") + ", then use Grip or Trigger and poke.",
             1.9f);
     }
 
@@ -727,7 +727,7 @@ public class ReactionLightIntroDirector : MonoBehaviour
         yield return ExplainedPoke(
             leftHand,
             false,
-            label + " HAND — Example 2 of 3\nGreen is the correct target — but the hand pokes RED.\nThis shows Wrong (time penalty in play).");
+            label + " HAND — Example 2 of 3\nGreen is the light to poke.\nThe hand pokes RED. That is wrong.");
         yield return new WaitForSeconds(betweenPokePause);
 
         yield return ExplainedPoke(

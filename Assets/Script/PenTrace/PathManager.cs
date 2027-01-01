@@ -491,7 +491,7 @@ public class PathManager : MonoBehaviour
             timer.ShowPatternRating(patternScore);
 
         if (averageAccuracyText != null)
-            averageAccuracyText.text = "Average Tracing Accuracy: " + patternScore.ToString("F1") + "%";
+            averageAccuracyText.text = "How close to the line: " + patternScore.ToString("F1") + "%";
 
         yield return new WaitForSeconds(1f);
 

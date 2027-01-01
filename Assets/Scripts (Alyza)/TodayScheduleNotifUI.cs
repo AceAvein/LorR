@@ -360,7 +360,7 @@ public class TodayScheduleNotifUI : MonoBehaviour
 
     static string BuildSubtitle(string playerName, string today)
     {
-        string name = string.IsNullOrEmpty(playerName) ? "Player" : playerName.Trim();
+        string name = string.IsNullOrEmpty(playerName) ? "User" : playerName.Trim();
         string pretty = today;
         if (ProgressionConfig.TryParseDay(today, out DateTime day))
             pretty = day.ToString("ddd, MMM d", CultureInfo.InvariantCulture);
@@ -422,7 +422,7 @@ public class TodayScheduleNotifUI : MonoBehaviour
                 ? "You have 1 session left today. Tap Start Session to begin."
                 : "You have " + pendingSessions + " sessions left today. Tap Start Session to begin.";
         if (restCount > 0)
-            return "Rest day across modules — Start Session appears if practice is still allowed.";
+            return "Rest day. You can still start practice if it is allowed.";
         return "All planned sessions for today are done.";
     }
 
@@ -431,7 +431,7 @@ public class TodayScheduleNotifUI : MonoBehaviour
         if (moduleId == ProgressionConfig.ReactionLight) return "Reaction Light";
         if (moduleId == ProgressionConfig.BallDrop) return "Ball Drop";
         if (moduleId == ProgressionConfig.ObjectPlacement) return "Object Placement";
-        if (moduleId == ProgressionConfig.PenTrace) return "Pen Trace";
+        if (moduleId == ProgressionConfig.PenTrace) return "Pen Tracing";
         return moduleId;
     }
 
@@ -605,7 +605,7 @@ public class TodayScheduleNotifUI : MonoBehaviour
         cardRt.anchoredPosition = Vector2.zero;
 
         titleText = CreateText("Title", cardRt, "Today's schedule", 3.6f, TitleInk, cachedFont, cachedFontMat, FontStyles.Bold);
-        subtitleText = CreateText("Subtitle", cardRt, "Player · Today", 2.5f, BodyInk, cachedFont, cachedFontMat, FontStyles.Normal);
+        subtitleText = CreateText("Subtitle", cardRt, "User · Today", 2.5f, BodyInk, cachedFont, cachedFontMat, FontStyles.Normal);
 
         GameObject rowsGo = new GameObject("Rows", typeof(RectTransform));
         rowsGo.transform.SetParent(cardRt, false);

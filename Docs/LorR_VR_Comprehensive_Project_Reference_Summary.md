@@ -11,6 +11,8 @@ When older docs conflict with this guide, **follow this one** unless the team ex
 - Dialogue list → `LorR VR Storylines & Dialogue Blueprint`
 - Video reference → `Capstone2_PromotionalVideo_2ndSemester20242025_Casco_Tamayo_Tano.mp4`
 - Storyboard / layout → `LORR_LAYOUT + STORYBOARD`
+- Client revision list (saved 2027-01-01) → `Docs/Revision List.docx` + `Docs/LorR_VR_Revision_List.md`
+- Revision batch plan → `Docs/LorR_VR_Revision_Batch_Plan.md`
 
 ## Controller mapping (global)
 

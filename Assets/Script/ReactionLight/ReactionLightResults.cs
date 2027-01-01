@@ -61,7 +61,7 @@ public class ReactionLightResults : MonoBehaviour
         ResultsPanelStyle.ClearValues(resultsPanel);
 
         ResultsPanelStyle.AddValue(resultsPanel, "Value_AvgReaction", 0).text =
-            report.averageReactionMs.ToString("0") + " ms";
+            (report.averageReactionMs / 1000f).ToString("0.00") + " s";
         ResultsPanelStyle.AddValue(resultsPanel, "Value_Accuracy", 1).text =
             report.accuracy.ToString("0") + "%";
         ResultsPanelStyle.AddValue(resultsPanel, "Value_Correct", 2).text = report.correct.ToString();

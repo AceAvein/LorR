@@ -437,7 +437,7 @@ public class MenuProfilePanel : MonoBehaviour
         listView.SetActive(true);
         HideKeyboard();
         if (windowTitle != null)
-            windowTitle.text = "PLAYER PROFILES";
+            windowTitle.text = "USER PROFILES";
         if (highlighted == null && ProfileManager.Instance != null)
             highlighted = ProfileManager.Instance.CurrentProfile;
         RefreshList();
@@ -452,7 +452,7 @@ public class MenuProfilePanel : MonoBehaviour
         backButton.SetActive(true);
         HideKeyboard();
         if (windowTitle != null)
-            windowTitle.text = "CREATE NEW PLAYER";
+            windowTitle.text = "CREATE NEW USER";
         selectedAvatar = 0;
         nameInput.text = "";
         if (emailInput != null)
@@ -482,7 +482,7 @@ public class MenuProfilePanel : MonoBehaviour
         emptyText.SetActive(profiles.Count == 0);
 
         UserProfile current = ProfileManager.Instance.CurrentProfile;
-        statusText.text = current == null ? "CHOOSE A PLAYER" : "PLAYING AS " + current.name.ToUpperInvariant();
+        statusText.text = current == null ? "CHOOSE A USER" : "PLAYING AS " + current.name.ToUpperInvariant();
         if (continueButton != null)
         {
             bool canContinue = highlighted != null || current != null;
@@ -851,7 +851,7 @@ public class MenuProfilePanel : MonoBehaviour
         UserProfile current = ProfileManager.Instance.CurrentProfile;
         profileLabel.text = current == null || string.IsNullOrEmpty(current.name) ? "Profile" : current.name;
         if (statusText != null && listView != null && listView.activeSelf)
-            statusText.text = current == null ? "CHOOSE A PLAYER" : "PLAYING AS " + current.name.ToUpperInvariant();
+            statusText.text = current == null ? "CHOOSE A USER" : "PLAYING AS " + current.name.ToUpperInvariant();
     }
 
     Sprite Portrait(UserProfile profile)

@@ -188,6 +188,19 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
             ShowObjective();
             station.SetScreenText("PHASE " + ToRoman(activePhase));
         }
+
+        RefreshPhaseHud();
+    }
+
+    void RefreshPhaseHud()
+    {
+        string label = ObjectPlacementPhaseConfig.PhaseLabel(activePhase);
+        TMP_Text[] labels = Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < labels.Length; i++)
+        {
+            if (labels[i] != null && labels[i].gameObject.name == "Level Value")
+                labels[i].text = label;
+        }
     }
 
     void Update()

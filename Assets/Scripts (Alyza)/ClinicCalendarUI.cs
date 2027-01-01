@@ -533,7 +533,7 @@ public class ClinicCalendarUI : MonoBehaviour
         if (moduleId == ProgressionConfig.ReactionLight) return "Reaction Light";
         if (moduleId == ProgressionConfig.BallDrop) return "Ball Drop";
         if (moduleId == ProgressionConfig.ObjectPlacement) return "Object Placement";
-        if (moduleId == ProgressionConfig.PenTrace) return "Pen Trace";
+        if (moduleId == ProgressionConfig.PenTrace) return "Pen Tracing";
         return moduleId;
     }
 
@@ -682,7 +682,7 @@ public class ClinicCalendarUI : MonoBehaviour
             panelImage = gameObject.AddComponent<Image>();
         panelImage.color = PanelBg;
 
-        titleText = EnsureText(transform, "Title", "Month Year", 48, TextAlignmentOptions.Center,
+        titleText = EnsureText(transform, "Title", "Calendar", 48, TextAlignmentOptions.Center,
             new Vector2(0.2f, 0.88f), new Vector2(0.8f, 0.98f));
 
         EnsureNavButton(transform, "Prev", "‹", new Vector2(0.04f, 0.88f), new Vector2(0.14f, 0.98f));

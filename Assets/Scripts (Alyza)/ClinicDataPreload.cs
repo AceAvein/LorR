@@ -113,7 +113,7 @@ public static class ClinicDataPreload
             }
             else
             {
-                SetStatus(online ? "Syncing players…" : "Using saved data…");
+                SetStatus(online ? "Syncing users…" : "Using saved data…");
                 float pullTimeout = online ? CloudPullTimeoutOnlineSec : CloudPullTimeoutOfflineSec;
                 while (pullTimeout > 0f && !FirebaseProfileSync.InitialCloudPullComplete)
                 {

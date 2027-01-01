@@ -44,7 +44,7 @@ public static class ProgressionGate
         if (module == null)
         {
             reason = ProgressionBlockReason.UnknownModule;
-            message = "Unknown module.";
+            message = "This activity was not found.";
             return false;
         }
 
@@ -52,7 +52,7 @@ public static class ProgressionGate
         if (!IsPhaseUnlocked(module, phase))
         {
             reason = ProgressionBlockReason.PhaseLocked;
-            message = "Phase " + phase + " is locked. Finish previous phase Unguided week first.";
+            message = "Phase " + phase + " is locked. Finish the last phase first.";
             return false;
         }
 
@@ -64,21 +64,21 @@ public static class ProgressionGate
         if (week == null)
         {
             reason = ProgressionBlockReason.UnknownModule;
-            message = "Could not open phase week.";
+            message = "Could not start this phase.";
             return false;
         }
 
         if (week.weekPassed)
         {
             reason = ProgressionBlockReason.WeekAlreadyPassed;
-            message = "This phase week is already passed. Use the next unlocked phase.";
+            message = "This phase is already done. Use the next open phase.";
             return false;
         }
 
         if (week.playDates != null && week.playDates.Contains(today))
         {
             reason = ProgressionBlockReason.AlreadyPlayedToday;
-            message = "Already completed today's Simulation. Next run unlocks after 12:00 AM Manila.";
+            message = "You already finished today's practice. You can play again after 12:00 AM.";
             return false;
         }
 
@@ -86,7 +86,7 @@ public static class ProgressionGate
             week.playDates.Count >= ProgressionConfig.MaxPlayDaysPerWeek)
         {
             reason = ProgressionBlockReason.WeeklyPlayDayLimit;
-            message = "Already used 4 Simulation days this phase week for this module.";
+            message = "You already played 4 days in this phase.";
             return false;
         }
 
@@ -108,7 +108,7 @@ public static class ProgressionGate
         if (ClinicScheduleService.WouldCreateFiveConsecutivePlayDays(profileId, today))
         {
             reason = ProgressionBlockReason.WeeklyPlayDayLimit;
-            message = "Hard block: cannot play 5 consecutive days. Take a rest day.";
+            message = "You trained 4 days in a row. Rest today.";
             return false;
         }
 
@@ -141,7 +141,7 @@ public static class ProgressionGate
 
         if (ProgressionConfig.IsGuided(mode))
         {
-            message = "Guided practice — does not use today's Simulation slot.";
+            message = "Guided practice does not use today's training day.";
             return new DaySessionSave
             {
                 playedOn = today,
@@ -162,7 +162,7 @@ public static class ProgressionGate
         // Hard: never overwrite an existing Unguided day save.
         if (week.playDates.Contains(today) || ModuleProgressUtil.FindDay(week, today) != null)
         {
-            message = "Already completed today's Simulation. Next run unlocks after 12:00 AM Manila.";
+            message = "You already finished today's practice. You can play again after 12:00 AM.";
             return null;
         }
 
@@ -197,17 +197,16 @@ public static class ProgressionGate
                 }
 
                 module.currentPhase = next;
-                message = "Phase " + phase + " week passed (" + evalDetail + "). Phase " + next + " unlocked.";
+                message = "Phase " + phase + " is done. Phase " + next + " is open.";
             }
             else if (week.weekEvaluated && !week.weekPassed)
             {
-                message = "Phase " + phase + " week complete — not advancing. " + evalDetail;
+                message = "Phase " + phase + " is finished. Try again to open the next phase.";
             }
         }
         else
         {
-            message = "Simulation day " + week.playDates.Count + "/" + ProgressionConfig.MaxPlayDaysPerWeek +
-                      " saved (Manila " + today + "). Day qualifies=" + day.passed;
+            message = "Day " + week.playDates.Count + " of " + ProgressionConfig.MaxPlayDaysPerWeek + " is saved.";
         }
 
         return day;

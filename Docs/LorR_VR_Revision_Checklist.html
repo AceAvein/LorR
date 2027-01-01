@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LorR-VR Revision Checklist A–T</title>
+  <style>
+    :root {
+      --ink: #1c2430;
+      --muted: #5b6775;
+      --line: #d7dee6;
+      --paper: #f4f1ea;
+      --card: #fffdf8;
+      --todo: #9a3412;
+      --todo-bg: #ffedd5;
+      --partial: #1d4ed8;
+      --partial-bg: #dbeafe;
+      --confirm: #6d28d9;
+      --confirm-bg: #ede9fe;
+      --blocked: #9f1239;
+      --blocked-bg: #ffe4e6;
+      --done: #166534;
+      --done-bg: #dcfce7;
+      --rail: #243044;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+      line-height: 1.45;
+    }
+    .wrap {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      min-height: 100vh;
+    }
+    nav {
+      background: var(--rail);
+      color: #f8fafc;
+      padding: 20px 14px 32px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow: auto;
+    }
+    nav h1 {
+      font-size: 15px;
+      margin: 0 0 6px;
+      font-weight: 700;
+    }
+    nav p { margin: 0 0 14px; color: #cbd5e1; font-size: 12px; }
+    nav a {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      color: #e2e8f0;
+      text-decoration: none;
+      padding: 7px 8px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    nav a:hover, nav a:focus { background: #334155; }
+    nav .count { color: #94a3b8; font-size: 11px; }
+    main { padding: 28px 28px 80px; max-width: 980px; }
+    .hero, .howto, .decisions, .batch {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 20px 22px;
+      margin-bottom: 18px;
+    }
+    h2 { margin: 0 0 8px; font-size: 26px; }
+    h3 { margin: 0 0 8px; font-size: 20px; }
+    .lead { color: var(--muted); margin: 0 0 14px; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .stat {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .stat b { display: block; font-size: 22px; }
+    .stat span { color: var(--muted); font-size: 12px; }
+    .howto ol { margin: 8px 0 0; padding-left: 20px; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    button, .copy {
+      border: 1px solid #94a3b8;
+      background: #fff;
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 7px 12px;
+      cursor: pointer;
+      font: inherit;
+      font-size: 13px;
+    }
+    button.active { background: var(--rail); color: #fff; border-color: var(--rail); }
+    .batch-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .letter {
+      display: inline-flex;
+      width: 42px;
+      height: 42px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      background: var(--rail);
+      color: #fff;
+      font-weight: 700;
+      margin-right: 10px;
+    }
+    .meta { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+    .warn {
+      background: #fff7ed;
+      border: 1px solid #fdba74;
+      color: #9a3412;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin: 0 0 12px;
+      font-size: 14px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; vertical-align: top; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+    th { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .id { font-family: Consolas, monospace; font-size: 12px; white-space: nowrap; }
+    .pill {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .TODO { background: var(--todo-bg); color: var(--todo); }
+    .PARTIAL { background: var(--partial-bg); color: var(--partial); }
+    .CONFIRM { background: var(--confirm-bg); color: var(--confirm); }
+    .BLOCKED { background: var(--blocked-bg); color: var(--blocked); }
+    .DONE { background: var(--done-bg); color: var(--done); }
+    .prompt {
+      margin-top: 12px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .prompt pre {
+      white-space: pre-wrap;
+      margin: 8px 0 0;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+    }
+    .checkline { display: flex; gap: 8px; align-items: flex-start; }
+    .hidden { display: none; }
+    .copied { color: #86efac; font-size: 12px; }
+    @media (max-width: 860px) {
+      .wrap { grid-template-columns: 1fr; }
+      nav { position: relative; height: auto; }
+      .stats { grid-template-columns: 1fr 1fr; }
+      main { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <h1>LorR-VR revisions</h1>
+      <p>Isa-isang letter. Huwag pagsamahin.</p>
+      <div id="nav"></div>
+    </nav>
+    <main>
+      <section class="hero">
+        <h2>Need ayusin, A hanggang T</h2>
+        <p class="lead">Checklist mula sa client Revision List. Isang batch lang ang ipe-paste kay Cursor. Shared item = gawin isang beses, i-check sa 4 modules.</p>
+        <div class="stats" id="stats"></div>
+        <div class="toolbar">
+          <button type="button" data-filter="all" class="active">All</button>
+          <button type="button" data-filter="open">Need ayusin</button>
+          <button type="button" data-filter="blocked">May tanong muna</button>
+          <button type="button" data-filter="confirm">I-confirm lang</button>
+          <button type="button" id="resetChecks">Reset checks</button>
+        </div>
+      </section>
+
+      <section class="howto">
+        <h3>Paano gamitin</h3>
+        <ol>
+          <li>Piliin ang susunod na letter. Huwag laktawan kung may blocker, maliban kung sinabi mong skip.</li>
+          <li>Kopyahin ang Cursor prompt ng batch na iyon lang.</li>
+          <li>I-paste sa Cursor. Hintaying matapos. I-check ang listahan.</li>
+          <li>I-tick ang items kapag pasado. Saka lang lumipat sa next letter.</li>
+        </ol>
+      </section>
+
+      <section class="decisions" id="decisions"></section>
+      <div id="batches"></div>
+    </main>
+  </div>
+
+  <script>
+    const decisions = [
+      ["D1", "Q", "Tanggalin ang rest-day / fixed-day lock, basta 4 sessions? Panatilihin ang Phase III/IV 2 consecutive qualifying days?"],
+      ["D2", "R", "Guided optional pa rin, pero skip sa Phase II kung same mechanic lang na pinabilis? O required sa first intro lang?"],
+      ["D3", "K / M / O", "OP + Ball Drop Guided = instructional only? Pen Tracing Practice Set = retry practice o line retry? Reaction Light shorten = Guided wait lang?"],
+      ["D4", "O", "Huwag baguhin ang Unguided Reaction Light 30/45/60/90s, tama?"],
+      ["D5", "J", "Tanggalin ang hallway sa OP, Pen Tracing, Ball Drop? Reaction Light list walang hallway line."],
+      ["D6", "N", "Ball Drop: itago lang ang hoop, o i-rebuild palayo sa ring?"],
+      ["D7", "Q", "Ano ang bagong label ng Calendar Today button?"],
+      ["D8", "I", "Story cutscene: Guided din ba? Anong style per module? Walang invented canon dialogue."],
+      ["D9", "S", "Admin Mode: hidden button, password, o separate scene?"],
+      ["D10", "Q", "Puwede 2+ sessions sa same day, o isa pa rin per day?"]
+    ];
+
+    const batches = [
+      {
+        id: "A",
+        title: "Guides only",
+        status: "DONE",
+        blocked: [],
+        goal: "Naka-save na ang revision sa Docs. Walang game code.",
+        items: [
+          ["A-01", "DONE", "Save Revision List.docx, numbered list, batch plan, at alignment rule."]
+        ],
+        check: ["Buksan ang Docs/LorR_VR_Revision_List.md at ang HTML na ito."],
+        prompt: "Batch A is already done. Do not change game code. Confirm the revision guides exist, then stop."
+      },
+      {
+        id: "B",
+        title: "Shared wording and placeholders",
+        status: "TODO",
+        blocked: [],
+        goal: "Isang wording pass para sa buong app. Player → User. Tanggalin ang placeholder. Simple, pang-bata.",
+        items: [
+          ["I-03", "PARTIAL", "Gawing simple, pang-bata ang instructions at UI texts."],
+          ["I-04", "TODO", "Palitan ang Player ng User. Menu still says SELECT PLAYER / CREATE NEW PLAYER."],
+          ["I-16", "TODO", "Ayusin ang malabo o maling dialogue, instructions, HUD. May leftover test at maling module label."],
+          ["I-17", "TODO", "Tanggalin ang placeholder: test, Coming Soon, Option A, Month Year."],
+          ["I-18", "PARTIAL", "Simple terms sa statistics at results."],
+          ["II-A-06", "CONFIRM", "Object Placement stats: simple language. Current panel already uses Accuracy / Correct / Incorrect."],
+          ["II-B-07", "CONFIRM", "Pen Tracing stats: simple language."],
+          ["II-C-06", "CONFIRM", "Ball Drop stats: simple language."],
+          ["II-C-17", "PARTIAL", "Ball Drop instructions/feedback: simple, non-technical."],
+          ["II-D-04", "CONFIRM", "Reaction Light stats: simple language."],
+          ["II-D-16", "PARTIAL", "Reaction Light instructions/feedback: simple, non-technical."],
+          ["III-09", "PARTIAL", "Results/stats simple. Tanggalin ang leftover Moderate / Level HUD."]
+        ],
+        check: ["Menu profile labels say User.", "Walang user-facing Player.", "Walang m_text: test sa 8 sim scenes.", "Results at HUD simple."],
+        prompt: "Fix ONLY Batch B of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch C or any other letter.\nFollow Docs/LorR_VR_Revision_List.md.\nShared wording: Player to User, simple child-level text, remove placeholders, simple stats labels.\nApply once, then verify Menu + all 4 modules, Guided and Unguided.\nDo not invent canon dialogue. When done, list what changed and what I should check."
+      },
+      {
+        id: "C",
+        title: "Fonts and HCI readability",
+        status: "TODO",
+        blocked: [],
+        goal: "Ayusin ang font color, size, at formatting para readable at consistent.",
+        items: [
+          ["I-01", "PARTIAL", "Font colors follow HCI / readable contrast. May low-contrast gray-blue labels sa Menu."],
+          ["I-02", "PARTIAL", "Font sizes, formatting, consistency. Walang iisang type scale."]
+        ],
+        check: ["Menu, objectives, results, How to Play: readable contrast.", "Sizes consistent enough to scan."],
+        prompt: "Fix ONLY Batch C of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch D or any other letter.\nFollow Docs/LorR_VR_Revision_List.md items I-01 and I-02.\nFix font colors, sizes, and formatting for readability across Menu, How to Play, results, and module screens.\nWhen done, list what changed and what I should check."
+      },
+      {
+        id: "D",
+        title: "How to Play gate + Trigger/Grip",
+        status: "TODO",
+        blocked: [],
+        goal: "Kailangan munang matapos ang How to Play bago makapasok sa training. Malinaw ang Trigger at Grip.",
+        items: [
+          ["I-07", "TODO", "How to Play general + control instructions required before simulations. Walang How to Play gate ngayon."],
+          ["I-08", "PARTIAL", "Ipaliwanag kung ano ang pipindutin: Trigger at Grip. Basic Controls art still says Grab only."]
+        ],
+        check: ["Bagong user hindi makakapasok sa sim kung hindi tapos ang How to Play.", "Trigger at Grip named clearly."],
+        prompt: "Fix ONLY Batch D of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch E or any other letter.\nFollow Docs/LorR_VR_Revision_List.md items I-07 and I-08.\nRequire How to Play general + control instructions before training simulations.\nExplain Trigger and Grip clearly. Map Index=Trigger, Middle=Grip.\nWhen done, list what changed and what I should check."
+      },
+      {
+        id: "E",
+        title: "NPC talk system, all modules",
+        status: "TODO",
+        blocked: [],
+        goal: "Skip, smooth NPC turn, at NPC voice. Isang sistema, i-check sa 4 modules.",
+        items: [
+          ["I-05", "TODO", "NPC rotation smooth, hindi snap / frame-by-frame."],
+          ["I-06", "TODO", "Skip button sa bawat NPC dialogue."],
+          ["II-A-07", "PARTIAL", "Object Placement NPC voice. Guided Phase I may VO; Unguided intro typed only."],
+          ["II-B-08", "PARTIAL", "Pen Tracing NPC voice. Same gap."],
+          ["II-C-07", "PARTIAL", "Ball Drop NPC voice. Same gap."],
+          ["II-D-05", "PARTIAL", "Reaction Light NPC voice. Same gap."]
+        ],
+        check: ["Skip appears on every NPC line.", "NPC turns smoothly.", "Voice plays on Guided and Unguided intros.", "Canon lines stay from Flow + Dialogue."],
+        prompt: "Fix ONLY Batch E of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch F or any other letter.\nFollow Docs/LorR_VR_Revision_List.md.\nAdd Skip to every NPC dialogue, smooth NPC rotation, and NPC speaking voice on all 4 modules.\nDo not invent canon dialogue. Use Flow + Dialogue new section.\nWhen done, list what changed and what I should check."
+      },
+      {
+        id: "F",
+        title: "Pause and exit, all modules",
+        status: "TODO",
+        blocked: [],
+        goal: "Pause sa Guided. Exit sa Guided at Unguided. Label: Back to Mode Selection.",
+        items: [
+          ["I-09", "TODO", "Pause menu sa lahat ng Guided sims: Resume + Exit. PauseDisabled is still true."],
+          ["I-10", "PARTIAL", "Puwedeng mag-exit sa Guided at Unguided. Guided exit = no record saved."],
+          ["I-11", "CONFIRM", "Exit already loads Menu / Mode Selection. Confirm walang Home return."],
+          ["I-15", "TODO", "End button label: Back to Mode Selection. Scenes still say Exit."]
+        ],
+        check: ["Guided pause works.", "Guided exit saves nothing.", "Button says Back to Mode Selection.", "Returns to Mode Selection."],
+        prompt: "Fix ONLY Batch F of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch G or any other letter.\nFollow Docs/LorR_VR_Revision_List.md items I-09, I-10, I-11, I-15.\nEnable Guided pause with Resume and Exit. Allow exit from Guided and Unguided. Guided exit saves no record.\nRename end button to Back to Mode Selection. Return to Mode Selection, not Home.\nVerify all 4 modules. When done, list what changed and what I should check."
+      },
+      {
+        id: "G",
+        title: "Splash and objective distance",
+        status: "TODO",
+        blocked: [],
+        goal: "Ilayo ang splash at objective/Start para readable sa VR.",
+        items: [
+          ["I-13", "PARTIAL", "Splash farther from the user. Current logo is still close."],
+          ["I-14", "PARTIAL", "Objective/Start screen farther. Current panels ~1.1–1.7 m."]
+        ],
+        check: ["Splash readable, not too close.", "Objective/Start readable in VR on all modules."],
+        prompt: "Fix ONLY Batch G of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch H or any other letter.\nFollow Docs/LorR_VR_Revision_List.md items I-13 and I-14.\nMove splash and objective/Start screens farther from the user for VR readability.\nWhen done, list what changed and what I should check."
+      },
+      {
+        id: "H",
+        title: "Side indicators",
+        status: "TODO",
+        blocked: [],
+        goal: "Side-of-screen correct/incorrect. Mali = red vignette. Shared system.",
+        items: [
+          ["I-12", "TODO", "Clear side indicators. Red side if wrong. Current Vignette is cinema fade, not error flash."],
+          ["II-B-15a", "TODO", "Pen Tracing Guided off-path: red side indicator. Reset/NPC retry is Batch M."],
+          ["II-D-12", "PARTIAL", "Reaction Light: stronger correct/incorrect visuals."]
+        ],
+        check: ["Wrong action turns the side red.", "Correct action has a clear side cue.", "Works on all 4 modules."],
+        prompt: "Fix ONLY Batch H of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch I or any other letter.\nFollow Docs/LorR_VR_Revision_List.md items I-12, Pen Tracing Guided red side cue, and II-D-12.\nAdd shared side-of-screen correct/incorrect indicators. Wrong = red vignette.\nDo not yet do Pen Tracing line reset or NPC retry; that is Batch M.\nWhen done, list what changed and what I should check."
+      },
+      {
+        id: "I",
+        title: "Cutscene then objective/Start, all modules",
+        status: "BLOCKED",
+        blocked: ["D8"],
+        goal: "Pagpili ng module, story cutscene agad, tapos objective + Start. Hindi tutorial.",
+        items: [
+          ["II-A-01", "TODO", "Object Placement: short narrative cutscene, story not tutorial."],
+          ["II-A-02", "TODO", "Show cutscene immediately after selecting Object Placement."],
+          ["II-A-03", "TODO", "Objective + Start after the cutscene. Now Objective appears first."],
+          ["II-B-01", "TODO", "Pen Tracing: same narrative cutscene approach."],
+          ["II-B-02", "TODO", "Show cutscene immediately after selecting Pen Tracing. Word file wrongly says Object Placement."],
+          ["II-B-03", "TODO", "Objective + Start after cutscene."],
+          ["II-C-01", "TODO", "Ball Drop narrative cutscene."],
+          ["II-C-02", "TODO", "Show cutscene immediately after selecting Ball Drop."],
+          ["II-C-03", "TODO", "Objective + Start after cutscene."],
+          ["II-D-01", "TODO", "Reaction Light narrative cutscene."],
+          ["II-D-02", "TODO", "Show cutscene immediately after selecting Reaction Light."],
+          ["II-D-03", "TODO", "Objective + Start after cutscene."]
+        ],
+        check: ["Mode Select → that module's story cutscene → objective/Start.", "Cutscene is story, not tutorial.", "Guided and Unguided follow the agreed order."],
+        prompt: "Fix ONLY Batch I of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch J or any other letter.\nNeed D8 answered first: cutscene style, and whether Guided also plays it.\nFollow Docs/LorR_VR_Revision_List.md.\nAfter selecting THAT module, play a short narrative cutscene, then show objective + Start.\nCopy-paste: Object Placement wording under other modules means that module.\nDo not invent canon dialogue. When done, list what changed and what I should check."
+      },
+      {
+        id: "J",
+        title: "Hallway, spawn, NPC near user",
+        status: "BLOCKED",
+        blocked: ["D5"],
+        goal: "Tanggalin ang hallway kung saan sinabi ng revision. Spawn sa training room. NPC malapit at kita.",
+        items: [
+          ["II-A-04", "TODO", "Object Placement: remove hallway, spawn in front of conveyor. Hallway still active."],
+          ["II-A-05", "PARTIAL", "NPC near user for dialogue + voice-over."],
+          ["II-B-04", "TODO", "Pen Tracing: remove hallway, spawn in room with NPC."],
+          ["II-B-05", "PARTIAL", "NPC in user's field of view."],
+          ["II-B-06", "PARTIAL", "NPC near user for dialogue + voice-over."],
+          ["II-C-04", "TODO", "Ball Drop: remove hallway, NPC near user."],
+          ["II-C-05", "PARTIAL", "NPC near user for dialogue + voice-over."],
+          ["II-D-06", "PARTIAL", "Reaction Light: fix NPC positioning and interaction. Hallway removal is not in the Reaction Light list."]
+        ],
+        check: ["OP/PT/BD spawn in the training room if D5 says remove hallway.", "NPC visible and close enough to talk.", "Reaction Light NPC interaction fixed."],
+        prompt: "Fix ONLY Batch J of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch K or any other letter.\nNeed D5 answered first for hallway removal.\nFollow Docs/LorR_VR_Revision_List.md.\nOP, Pen Tracing, Ball Drop: remove hallway only if confirmed; spawn in the training room; NPC near user.\nReaction Light: fix NPC position/interaction. Do not remove Reaction Light hallway unless I say so.\nWhen done, list what changed and what I should check."
+      },
+      {
+        id: "K",
+        title: "Shared Guided teaching, all modules",
+        status: "BLOCKED",
+        blocked: ["D3"],
+        goal: "Guided = one step at a time. Advance after correct action. Start on approach. Highlight the target.",
+        items: [
+          ["II-A-08", "CONFIRM", "Object Placement Guided already instructional, not simulated practice."],
+          ["II-A-09", "CONFIRM", "Object Placement Guided Practice Set already removed. Confirm D3."],
+          ["II-A-10", "PARTIAL", "One instruction at a time; wait for correct action. Some Talk beats auto-advance."],
+          ["II-A-11", "TODO", "Start instructions when user approaches item / hand near."],
+          ["II-A-12", "PARTIAL", "Highlight green button and selectable items."],
+          ["II-B-11", "CONFIRM", "Pen Tracing Guided already step-by-step."],
+          ["II-B-12", "CONFIRM", "Pen Tracing already waits on gated steps."],
+          ["II-B-13", "PARTIAL", "Approach gate exists on Phase I table only."],
+          ["II-B-14", "TODO", "Highlight pens/boards to select."],
+          ["II-C-08", "CONFIRM", "Ball Drop Guided already instructional."],
+          ["II-C-09", "CONFIRM", "Ball Drop Guided Practice Set already removed. Confirm D3."],
+          ["II-C-10", "CONFIRM", "Ball Drop already one beat at a time."],
+          ["II-C-11", "TODO", "Start on approach / hand near."],
+          ["II-C-12", "PARTIAL", "Highlight interactive objects."],
+          ["II-D-07", "CONFIRM", "Reaction Light Guided already instructional."],
+          ["II-D-08", "PARTIAL", "One instruction at a time."],
+          ["II-D-09", "TODO", "Start on approach / hand near."],
+          ["II-D-10", "PARTIAL", "Highlight interactive objects."]
+        ],
+        check: ["Wrong action does not skip ahead.", "Highlight on current target.", "Approach/hand-near starts the step.", "All 4 Guided modules."],
+        prompt: "Fix ONLY Batch K of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch L or any other letter.\nNeed D3 answered first for Practice Set rules.\nFollow Docs/LorR_VR_Revision_List.md.\nShared Guided teaching on all 4 modules: one instruction at a time, advance only after the correct action, start when user approaches / hand is near, highlight the current object.\nOP and Ball Drop stay instructional-only if D3 confirms.\nWhen done, list what changed and what I should check."
+      },
+      {
+        id: "L",
+        title: "Object Placement mechanics only",
+        status: "TODO",
+        blocked: [],
+        goal: "Conveyor, colors, misses, catch box, thrown items. Object Placement lang.",
+        items: [
+          ["II-A-13", "TODO", "Consistent fruit and vegetable colors vs box rule."],
+          ["II-A-14", "TODO", "Lower conveyor audio. Current motor volume is high."],
+          ["II-A-15", "PARTIAL", "Unguided vegetables stuck on conveyor."],
+          ["II-A-16", "TODO", "Miss / wrong box = missed points. Belt must not stop. Add catch box."],
+          ["II-A-17", "TODO", "Thrown-out items stay on the ground and count as miss. Throw behind = miss."]
+        ],
+        check: ["Belt keeps moving.", "Misses score.", "Catch box collects unpicked items.", "Thrown items stay down.", "Colors do not confuse the box rule."],
+        prompt: "Fix ONLY Batch L of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch M or any other letter.\nObject Placement mechanics only: II-A-13 to II-A-17.\nConsistent fruit/veg colors, quieter conveyor, unstuck unguided belt, miss scoring, catch box, thrown items stay on the ground.\nDo not touch other modules. When done, list what changed and what I should check."
+      },
+      {
+        id: "M",
+        title: "Pen Tracing mechanics only",
+        status: "BLOCKED",
+        blocked: ["D3"],
+        goal: "Accuracy, path validation, off-path reset, practice retry. Pen Tracing lang.",
+        items: [
+          ["II-B-09", "PARTIAL", "Fix Pen Tracing accuracy computation."],
+          ["II-B-10", "PARTIAL", "Guided validation: on-path vs off-path."],
+          ["II-B-15b", "TODO", "Off-path Guided: reset current line, NPC says incorrect and retry, NPC observes."],
+          ["II-B-16", "PARTIAL", "Incorrect Practice Set / trace attempts must be repeated."]
+        ],
+        check: ["Off-path Guided resets the current line.", "NPC retry line plays.", "Accuracy numbers match the agreed formula.", "Failed trace is repeated."],
+        prompt: "Fix ONLY Batch M of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch N or any other letter.\nNeed D3 answered first for Practice Set meaning.\nPen Tracing only: II-B-09, II-B-10, II-B-15 reset/NPC retry, II-B-16.\nUse the Batch H red side cue if it already exists.\nWhen done, list what changed and what I should check."
+      },
+      {
+        id: "N",
+        title: "Ball Drop space and drop visibility",
+        status: "BLOCKED",
+        blocked: ["D6"],
+        goal: "Huwag malito sa basketball ring. Kita ang drop point. Simple instructions.",
+        items: [
+          ["II-C-13", "TODO", "Move environment away from basketball ring. Hoop still active."],
+          ["II-C-14", "PARTIAL", "Ball drop location clearly visible."],
+          ["II-C-15", "CONFIRM", "Ball Drop instruction text already exists. Confirm it is clear and simple."]
+        ],
+        check: ["Ring no longer confuses the task.", "Drop point obvious.", "Bible drop rules and Ball Drop Phase I Unguided baseline stay."],
+        prompt: "Fix ONLY Batch N of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch O or any other letter.\nNeed D6 answered first: hide hoop only, or rebuild the space.\nBall Drop only: II-C-13 to II-C-15.\nKeep bible drop rules and Ball Drop Phase I Unguided baseline.\nWhen done, list what changed and what I should check."
+      },
+      {
+        id: "O",
+        title: "Reaction Light leftovers",
+        status: "BLOCKED",
+        blocked: ["D3", "D4"],
+        goal: "Practice wait, 9999, Reaction Light instruction text. Huwag galawin ang bible Unguided times unless D4 says so.",
+        items: [
+          ["II-D-11", "BLOCKED", "Shorten Practice Set duration. Confirm Guided wait vs Unguided bible times."],
+          ["II-D-13", "CONFIRM", "9999 placeholder already gone from live scenes. Confirm in Play Mode."],
+          ["II-D-14", "CONFIRM", "Instruction text already describes Reaction Light. Word file wrongly said Ball Drop."]
+        ],
+        check: ["No 9999 in Play Mode.", "Instruction text is Reaction Light.", "Practice wait shortened only where agreed."],
+        prompt: "Fix ONLY Batch O of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch P or any other letter.\nNeed D3 and D4 answered first.\nReaction Light leftovers: II-D-11, II-D-13, II-D-14.\nDo not shorten Unguided 30/45/60/90s unless I explicitly override.\nWhen done, list what changed and what I should check."
+      },
+      {
+        id: "P",
+        title: "Results computation, all modules",
+        status: "TODO",
+        blocked: [],
+        goal: "Guided at Unguided results may tunay na numbers. Same metrics. Unlock still Unguided-only.",
+        items: [
+          ["II-A-18", "PARTIAL", "Object Placement Guided + Unguided results. Guided panel skips metric fill. Misses not in placedTotal."],
+          ["II-B-17", "PARTIAL", "Pen Tracing Guided + Unguided results. Guided skips metric fill."],
+          ["II-C-16", "PARTIAL", "Ball Drop Guided + Unguided results. Guided skips metric fill."],
+          ["II-D-15", "PARTIAL", "Reaction Light Guided + Unguided results. Guided skips metric fill."],
+          ["III-08", "PARTIAL", "Proper Guided and Unguided result computations across the system."]
+        ],
+        check: ["Guided and Unguided panels show real numbers.", "OP misses included.", "Pen Trace accuracy shown correctly.", "Guidance Summary present on Guided."],
+        prompt: "Fix ONLY Batch P of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch Q or any other letter.\nFollow Docs/LorR_VR_Revision_List.md results items and Comprehensive bible formulas.\nFill Guided and Unguided results with real metrics on all 4 modules.\nKeep Guidance Summary. Guided never unlocks.\nWhen done, list what changed and what I should check."
+      },
+      {
+        id: "Q",
+        title: "Progress dashboard and calendar",
+        status: "BLOCKED",
+        blocked: ["D1", "D7", "D10"],
+        goal: "Progress = dashboard. Calendar nasa loob. Tanggal Snooze. Rename Today. Rest-day rule ayon sa sagot.",
+        items: [
+          ["III-03", "TODO", "Move Calendar inside Progress. Now Calendar is a separate Menu button."],
+          ["III-04", "TODO", "Progress dashboard of overall training progress. Current Progress window is a stub."],
+          ["III-05", "TODO", "Remove Snooze. Current Snooze is on Today's schedule popup."],
+          ["III-06", "BLOCKED", "Rename Today. Need D7 label."],
+          ["III-07", "BLOCKED", "Remove fixed training days and rest days; 4 sessions consecutive or not. Need D1 and D10."]
+        ],
+        check: ["Progress shows overall training.", "Calendar inside Progress.", "No Snooze.", "Today renamed.", "Four sessions still required."],
+        prompt: "Fix ONLY Batch Q of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch R or any other letter.\nNeed D1, D7, and D10 answered first.\nProgress dashboard + Calendar inside it. Remove Snooze. Rename Today to the agreed label.\nKeep 4 sessions per phase. Follow the agreed rest-day / same-day rule.\nWhen done, list what changed and what I should check."
+      },
+      {
+        id: "R",
+        title: "Phase lock icons and Guided-when-needed",
+        status: "BLOCKED",
+        blocked: ["D2"],
+        goal: "Lock icon sa locked phases. Guided only when new mechanics, if D2 confirms.",
+        items: [
+          ["III-01", "TODO", "Locked icons on inaccessible phases. Now gray disabled buttons only."],
+          ["III-02", "BLOCKED", "Require Guided only when introducing a new phase or new mechanics. Need D2."]
+        ],
+        check: ["Phase II–IV locked until Unguided pass.", "Lock icon visible.", "Guided never unlocks.", "Guided prompt follows D2."],
+        prompt: "Fix ONLY Batch R of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch S or any other letter.\nNeed D2 answered first for Guided-when-needed.\nAdd lock icons to inaccessible phases. Guided never unlocks. Phase II-IV unlock only from Unguided performance.\nWhen done, list what changed and what I should check."
+      },
+      {
+        id: "S",
+        title: "Admin Mode",
+        status: "BLOCKED",
+        blocked: ["D9"],
+        goal: "Admin Mode visible for consult/demo, authorized admins only.",
+        items: [
+          ["IV-01", "TODO", "Clarify Admin Mode location for consultation and demo. Now SuperAdmin profile on the same picker."],
+          ["IV-02", "TODO", "Admin Mode implemented and limited to authorized admins. SuperAdmin has no password/role gate."]
+        ],
+        check: ["Admin entry is obvious for demo.", "Unauthorized users cannot enter."],
+        prompt: "Fix ONLY Batch S of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch T or any other letter.\nNeed D9 answered first: Admin entry method.\nImplement Admin Mode for authorized admins only, easy to find for consult/demo.\nWhen done, list what changed and what I should check."
+      },
+      {
+        id: "T",
+        title: "Full flow review",
+        status: "TODO",
+        blocked: [],
+        goal: "Lakarin ang buong flow pagkatapos ng A–S. Walang bagong feature maliban kung may naiwang revision ID.",
+        items: [
+          ["IV-03", "TODO", "Review Mode Selection → cutscene → objective → Guided/Unguided → results → Back to Mode Selection → Progress, all 4 modules."]
+        ],
+        check: ["One pass/fail list.", "No silent leftover revision IDs.", "All 4 modules, Guided and Unguided."],
+        prompt: "Do ONLY Batch T of Docs/LorR_VR_Revision_Checklist.html.\nDo not start new features unless a revision ID was missed.\nReview the full flow on all 4 modules: Mode Selection, cutscene, objective, Guided, Unguided, results, Back to Mode Selection, Progress.\nOutput a pass/fail list against Docs/LorR_VR_Revision_List.md. If something failed, list it; do not silently skip."
+      }
+    ];
+
+    const storeKey = "lorr-revision-checklist-v1";
+    const checks = JSON.parse(localStorage.getItem(storeKey) || "{}");
+    let filter = "all";
+
+    function itemOpen(status) {
+      return status === "TODO" || status === "PARTIAL" || status === "BLOCKED";
+    }
+
+    function save() {
+      localStorage.setItem(storeKey, JSON.stringify(checks));
+    }
+
+    function visibleItem(item) {
+      if (filter === "all") return true;
+      if (filter === "open") return itemOpen(item[1]);
+      if (filter === "blocked") return item[1] === "BLOCKED";
+      if (filter === "confirm") return item[1] === "CONFIRM";
+      return true;
+    }
+
+    function render() {
+      const nav = document.getElementById("nav");
+      const host = document.getElementById("batches");
+      nav.innerHTML = "";
+      host.innerHTML = "";
+
+      let total = 0, open = 0, blocked = 0, doneTicks = 0;
+      batches.forEach(batch => {
+        batch.items.forEach(item => {
+          total += 1;
+          if (itemOpen(item[1])) open += 1;
+          if (item[1] === "BLOCKED" || batch.status === "BLOCKED" && item[1] !== "DONE" && item[1] !== "CONFIRM") {
+            if (item[1] === "BLOCKED") blocked += 1;
+          }
+          if (checks[item[0]]) doneTicks += 1;
+        });
+      });
+
+      document.getElementById("stats").innerHTML = `
+        <div class="stat"><b>${batches.length}</b><span>Batches A–T</span></div>
+        <div class="stat"><b>${open}</b><span>Need ayusin / partial / blocked</span></div>
+        <div class="stat"><b>${blocked}</b><span>Blocked items, need sagot</span></div>
+        <div class="stat"><b>${doneTicks}/${total}</b><span>Ticked after check</span></div>
+      `;
+
+      document.getElementById("decisions").innerHTML = `
+        <h3>Sagutin muna bago ang blocked batch</h3>
+        <p class="lead">Huwag hulaan. Ito ang mga tanong na humaharang sa I, J, K, M, N, O, Q, R, S.</p>
+        <table>
+          <thead><tr><th>ID</th><th>Batch</th><th>Tanong</th></tr></thead>
+          <tbody>
+            ${decisions.map(d => `<tr><td class="id">${d[0]}</td><td>${d[1]}</td><td>${d[2]}</td></tr>`).join("")}
+          </tbody>
+        </table>
+      `;
+
+      batches.forEach(batch => {
+        const shown = batch.items.filter(visibleItem);
+        if (filter !== "all" && shown.length === 0) return;
+
+        const a = document.createElement("a");
+        a.href = "#batch-" + batch.id;
+        a.innerHTML = `<span>${batch.id} · ${batch.title}</span><span class="count">${batch.items.length}</span>`;
+        nav.appendChild(a);
+
+        const section = document.createElement("section");
+        section.className = "batch";
+        section.id = "batch-" + batch.id;
+        const blockedNote = batch.blocked.length
+          ? `<div class="warn">Blocked muna: sagutin ang ${batch.blocked.join(", ")} bago i-fix ang batch na ito.</div>`
+          : "";
+        section.innerHTML = `
+          <div class="batch-head">
+            <h3><span class="letter">${batch.id}</span>${batch.title}</h3>
+            <span class="pill ${batch.status}">${batch.status}</span>
+          </div>
+          <p class="meta">${batch.goal}</p>
+          ${blockedNote}
+          <table>
+            <thead><tr><th></th><th>ID</th><th>Need ayusin</th><th>Audit</th></tr></thead>
+            <tbody>
+              ${shown.map(item => `
+                <tr>
+                  <td><input type="checkbox" data-id="${item[0]}" ${checks[item[0]] ? "checked" : ""} aria-label="Checked ${item[0]}" /></td>
+                  <td class="id">${item[0]}</td>
+                  <td>${item[2]}</td>
+                  <td><span class="pill ${item[1]}">${item[1]}</span></td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+          <p class="meta" style="margin-top:12px"><b>I-check pagkatapos:</b> ${batch.check.join(" · ")}</p>
+          <div class="prompt">
+            <button type="button" class="copy" data-copy="${batch.id}">Copy Cursor prompt for Batch ${batch.id} only</button>
+            <span class="copied hidden" id="copied-${batch.id}">Copied</span>
+            <pre id="prompt-${batch.id}">${batch.prompt.replace(/</g, "&lt;")}</pre>
+          </div>
+        `;
+        host.appendChild(section);
+      });
+
+      host.querySelectorAll("input[type=checkbox]").forEach(box => {
+        box.addEventListener("change", () => {
+          checks[box.dataset.id] = box.checked;
+          save();
+          render();
+        });
+      });
+      host.querySelectorAll(".copy").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const id = btn.dataset.copy;
+          const text = document.getElementById("prompt-" + id).textContent;
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch (e) {
+            const area = document.createElement("textarea");
+            area.value = text;
+            document.body.appendChild(area);
+            area.select();
+            document.execCommand("copy");
+            area.remove();
+          }
+          const note = document.getElementById("copied-" + id);
+          note.classList.remove("hidden");
+          setTimeout(() => note.classList.add("hidden"), 1200);
+        });
+      });
+    }
+
+    document.querySelectorAll("[data-filter]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        filter = btn.dataset.filter;
+        document.querySelectorAll("[data-filter]").forEach(b => b.classList.toggle("active", b === btn));
+        render();
+      });
+    });
+    document.getElementById("resetChecks").addEventListener("click", () => {
+      Object.keys(checks).forEach(k => delete checks[k]);
+      save();
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

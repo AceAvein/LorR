@@ -21,10 +21,10 @@ using UnityEngine.InputSystem.XR;
 public class ObjectPlacementIntroDirector : MonoBehaviour
 {
     const string WelcomeEnvironment =
-        "Welcome to the object sorting station. In this activity, you will pick up a variety of items and place them into their corresponding colored boxes. This task focuses on controlled object handling, visual sorting, and movement coordination using your non-dominant hand.";
+        "Welcome to the Object Placement station. Pick up grocery items and put them in the matching colored boxes. Use your non-dominant hand.";
 
     const string WelcomeTraining =
-        "Now, let us begin your non-dominant hand training. Check the item's category and the corresponding box color. Use grab on your non-dominant controller to pick up the item, move it to the correct box, and release it inside.";
+        "Check the item and the box color. Pick up the item with your non-dominant hand, put it in the matching box, then let go.";
 
     static ObjectPlacementIntroDirector instance;
 
