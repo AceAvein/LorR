@@ -112,4 +112,26 @@ public static class ProgressionConfig
     {
         return string.Equals(mode, ModeGuided, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>
+    /// III-02 / D2: require Guided when a phase introduces new mechanics.
+    /// Skip when the next phase keeps the same mechanic and is only faster.
+    /// Guided still never unlocks the next phase.
+    /// </summary>
+    public static bool RequiresGuidedBeforeUnguided(string moduleId, int phase)
+    {
+        phase = ClampPhase(phase);
+        if (phase <= 1)
+            return true;
+
+        // Ball Drop Phase II: same Grip catch as Phase I, faster fall.
+        if (string.Equals(moduleId, BallDrop, StringComparison.Ordinal) && phase == 2)
+            return false;
+
+        // Reaction Light Phase III: same Trigger/Grip model as Phase II, faster flash.
+        if (string.Equals(moduleId, ReactionLight, StringComparison.Ordinal) && phase == 3)
+            return false;
+
+        return true;
+    }
 }

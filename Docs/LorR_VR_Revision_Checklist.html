@@ -504,12 +504,12 @@
       {
         id: "R",
         title: "Phase lock icons and Guided-when-needed",
-        status: "TODO",
+        status: "DONE",
         blocked: [],
         goal: "Lock icon sa locked phases. Guided only when a phase introduces new mechanics.",
         items: [
-          ["III-01", "TODO", "Locked icons on inaccessible phases. Now gray disabled buttons only."],
-          ["III-02", "TODO", "Require Guided only when introducing a new phase or new mechanics. Skip Guided when the next phase is the same mechanic, only faster."]
+          ["III-01", "DONE", "Locked phases show a lock icon and stay disabled. Phase II–IV stay locked until Unguided pass. Guided never unlocks."],
+          ["III-02", "DONE", "Guided is required before Unguided when a phase adds new mechanics. Ball Drop Phase II and Reaction Light Phase III skip Guided because they keep the same mechanic and only get faster."]
         ],
         check: ["Phase II–IV locked until Unguided pass.", "Lock icon visible.", "Guided never unlocks.", "Guided prompt follows D2."],
         prompt: "Fix ONLY Batch R of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch S or any other letter.\nFollow Docs/LorR_VR_Revision_List.md. Revision wins on conflict.\nAdd lock icons to inaccessible phases. Guided never unlocks. Phase II-IV unlock only from Unguided performance.\nRequire Guided only when a phase introduces new mechanics. Skip Guided when the next phase is the same mechanic, only faster.\nWhen done, list what changed and what I should check."

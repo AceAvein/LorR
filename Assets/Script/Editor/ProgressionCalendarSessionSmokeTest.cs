@@ -80,6 +80,19 @@ public static class ProgressionCalendarSessionSmokeTest
                     plan.slot == 1,
                     moduleId + " today planned Phase 1 Session 1");
 
+                Check(log, ref fails, ProgressionConfig.RequiresGuidedBeforeUnguided(moduleId, 1),
+                    moduleId + " Phase I requires Guided");
+                Check(log, ref fails,
+                    ProgressionConfig.RequiresGuidedBeforeUnguided(moduleId, 2) ==
+                    !(moduleId == ProgressionConfig.BallDrop),
+                    moduleId + " Phase II Guided-when-needed");
+                Check(log, ref fails,
+                    ProgressionConfig.RequiresGuidedBeforeUnguided(moduleId, 3) ==
+                    !(moduleId == ProgressionConfig.ReactionLight),
+                    moduleId + " Phase III Guided-when-needed");
+                Check(log, ref fails, ProgressionConfig.RequiresGuidedBeforeUnguided(moduleId, 4),
+                    moduleId + " Phase IV requires Guided");
+
                 // Guided must NOT credit Session 1.
                 bool guidedOk = ProgressionService.RecordSession(
                     SmokeProfileId,

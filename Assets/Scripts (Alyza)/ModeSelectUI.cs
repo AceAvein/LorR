@@ -101,6 +101,7 @@ public class ModeSelectUI : MonoBehaviour
             selectPanel = FindNamed("Select Guided or Simulation");
         if (selectPanel != null)
         {
+            RecolorModeButtons();
             selectPanel.SetActive(true);
             MenuDesktopClickSupport.Apply();
         }
@@ -146,7 +147,93 @@ public class ModeSelectUI : MonoBehaviour
             Image image = button.GetComponent<Image>();
             if (image != null)
                 image.color = unlocked ? OpenColor : LockedColor;
+
+            SetLockIcon(button, !unlocked);
         }
+
+        KeepCloseWhite(phasePanel);
+    }
+
+    static void SetLockIcon(Button button, bool locked)
+    {
+        if (button == null)
+            return;
+
+        Transform existing = button.transform.Find("LockIcon");
+        GameObject iconGo = existing != null ? existing.gameObject : null;
+        if (locked && iconGo == null)
+            iconGo = CreateLockIcon(button.transform);
+
+        if (iconGo != null)
+            iconGo.SetActive(locked);
+    }
+
+    static GameObject CreateLockIcon(Transform parent)
+    {
+        GameObject iconGo = new GameObject("LockIcon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        iconGo.transform.SetParent(parent, false);
+
+        RectTransform rect = iconGo.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(1f, 0.5f);
+        rect.anchorMax = new Vector2(1f, 0.5f);
+        rect.pivot = new Vector2(1f, 0.5f);
+        rect.anchoredPosition = new Vector2(-1.2f, 0f);
+        rect.sizeDelta = new Vector2(6.4f, 6.4f);
+
+        Image image = iconGo.GetComponent<Image>();
+        image.sprite = LockSprite();
+        image.color = Color.white;
+        image.raycastTarget = false;
+        image.preserveAspect = true;
+        return iconGo;
+    }
+
+    static Sprite lockSprite;
+
+    static Sprite LockSprite()
+    {
+        if (lockSprite != null)
+            return lockSprite;
+
+        const int size = 64;
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.filterMode = FilterMode.Bilinear;
+        tex.wrapMode = TextureWrapMode.Clamp;
+        Color clear = new Color(0f, 0f, 0f, 0f);
+        Color ink = Color.white;
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+                tex.SetPixel(x, y, LockPixel(x, y, size) ? ink : clear);
+        }
+
+        tex.Apply(false, true);
+        lockSprite = Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
+        lockSprite.name = "PhaseLockIcon";
+        return lockSprite;
+    }
+
+    static bool LockPixel(int x, int y, int size)
+    {
+        float nx = (x + 0.5f) / size;
+        float ny = (y + 0.5f) / size;
+
+        // Body
+        bool body = nx >= 0.22f && nx <= 0.78f && ny >= 0.10f && ny <= 0.52f;
+        bool keyhole = (nx - 0.50f) * (nx - 0.50f) + (ny - 0.34f) * (ny - 0.34f) <= 0.028f * 0.028f
+                       || (nx >= 0.47f && nx <= 0.53f && ny >= 0.18f && ny <= 0.34f);
+        if (body && !keyhole)
+            return true;
+
+        // Shackle
+        float dx = nx - 0.50f;
+        float dy = ny - 0.52f;
+        float r = Mathf.Sqrt(dx * dx + dy * dy);
+        bool ring = r >= 0.16f && r <= 0.26f && ny >= 0.50f;
+        bool legs = ny >= 0.42f && ny <= 0.54f &&
+                    ((nx >= 0.24f && nx <= 0.34f) || (nx >= 0.66f && nx <= 0.76f));
+        return ring || legs;
     }
 
     void OnPhaseClicked(int phase)
@@ -168,6 +255,12 @@ public class ModeSelectUI : MonoBehaviour
             {
                 Debug.LogWarning("[ModeSelect] " + blockMessage);
                 return;
+            }
+
+            if (!pendingGuided && GuidedFlowAssist.NeedsGuidedFirst(profileId, moduleId, phase))
+            {
+                Debug.Log("[ModeSelect] Phase " + phase + " needs Guided before Unguided for " + moduleId);
+                pendingGuided = true;
             }
         }
 
@@ -231,9 +324,35 @@ public class ModeSelectUI : MonoBehaviour
         Button[] buttons = selectPanel.GetComponentsInChildren<Button>(true);
         for (int i = 0; i < buttons.Length; i++)
         {
+            if (buttons[i] == null)
+                continue;
+
+            string name = buttons[i].gameObject.name;
+            Image image = buttons[i].GetComponent<Image>();
+            if (image == null)
+                continue;
+
+            if (name == "Guided" || name == "Simulation")
+                image.color = OpenColor;
+            else if (name == "Close")
+                image.color = Color.white;
+        }
+    }
+
+    static void KeepCloseWhite(GameObject panel)
+    {
+        if (panel == null)
+            return;
+
+        Button[] buttons = panel.GetComponentsInChildren<Button>(true);
+        for (int i = 0; i < buttons.Length; i++)
+        {
+            if (buttons[i] == null || buttons[i].gameObject.name != "Close")
+                continue;
+
             Image image = buttons[i].GetComponent<Image>();
             if (image != null)
-                image.color = OpenColor;
+                image.color = Color.white;
         }
     }
 

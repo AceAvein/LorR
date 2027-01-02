@@ -275,8 +275,12 @@ public class TodayScheduleNotifUI : MonoBehaviour
         DismissForSession(boundProfileId);
         HideImmediate();
 
-        ProgressionSessionContext.Set(moduleId, ProgressionConfig.ModeUnguided, phase);
-        SceneManager.LoadScene(sceneName);
+        string launchMode = GuidedFlowAssist.ModeForUnguidedLaunch(boundProfileId, moduleId, phase);
+        string launchScene = GuidedFlowAssist.SceneForUnguidedLaunch(boundProfileId, moduleId, phase);
+        if (string.IsNullOrEmpty(launchScene))
+            launchScene = sceneName;
+        ProgressionSessionContext.Set(moduleId, launchMode, phase);
+        SceneManager.LoadScene(launchScene);
     }
 
     void RefreshModuleRows(string profileId, string today, out int pendingSessions, out int restCount, out bool anyPlan)

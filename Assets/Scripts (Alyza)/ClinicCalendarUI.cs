@@ -426,8 +426,12 @@ public class ClinicCalendarUI : MonoBehaviour
         if (string.IsNullOrEmpty(sceneName))
             return;
 
-        ProgressionSessionContext.Set(moduleId, ProgressionConfig.ModeUnguided, phase);
-        SceneManager.LoadScene(sceneName);
+        string launchMode = GuidedFlowAssist.ModeForUnguidedLaunch(profileId, moduleId, phase);
+        string launchScene = GuidedFlowAssist.SceneForUnguidedLaunch(profileId, moduleId, phase);
+        if (string.IsNullOrEmpty(launchScene))
+            launchScene = sceneName;
+        ProgressionSessionContext.Set(moduleId, launchMode, phase);
+        SceneManager.LoadScene(launchScene);
     }
 
     /// <summary>Phase this module should play next (per-module; may differ across modules).</summary>
