@@ -429,14 +429,14 @@
       {
         id: "M",
         title: "Pen Tracing mechanics only",
-        status: "TODO",
+        status: "DONE",
         blocked: [],
         goal: "Accuracy, path validation, off-path reset, practice retry. Pen Tracing lang.",
         items: [
-          ["II-B-09", "PARTIAL", "Results now fill closeness accuracy %, avg/max mm, lines finished, and time. Headset still needs to confirm the numbers."],
-          ["II-B-10", "PARTIAL", "Guided off-path already holds the red eye cue. Line reset and NPC retry are still open."],
-          ["II-B-15b", "TODO", "Off-path Guided: reset current line, NPC says incorrect and retry, NPC observes."],
-          ["II-B-16", "PARTIAL", "Incorrect Practice Set / trace attempts must be repeated."]
+          ["II-B-09", "DONE", "Accuracy compares the traced path with the designated line in both directions. Deviation stays in mm (0.001 Unity unit = 1 mm). Leaving the visible line lowers the score."],
+          ["II-B-10", "DONE", "Guided progress only advances while the pen stays on the designated visible line. The old 45 mm follow window is gone."],
+          ["II-B-15b", "DONE", "Guided off-path keeps the Batch H red eye cue, resets the current line, NPC says the existing incorrect/retry line, and NPC observes."],
+          ["II-B-16", "DONE", "A failed Guided Practice Set trace is repeated. Only a successful trace is kept for results."]
         ],
         check: ["Off-path Guided resets the current line.", "NPC retry line plays.", "Accuracy numbers match the agreed formula.", "Failed trace is repeated."],
         prompt: "Fix ONLY Batch M of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch N or any other letter.\nFollow Docs/LorR_VR_Revision_List.md. Revision wins on conflict.\nPen Tracing only: II-B-09, II-B-10, II-B-15 reset/NPC retry, II-B-16.\nKeep Practice Set retry: a failed trace must be repeated.\nUse the Batch H red side cue if it already exists.\nWhen done, list what changed and what I should check."

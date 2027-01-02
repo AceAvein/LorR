@@ -19,9 +19,8 @@ public class PathManager : MonoBehaviour
     public float lookAhead = 0.3f;
     public float guideWorldWidth = 0.022f;
 
-    const float ScoreSpacing = 0.01f;
+    const float ScoreSpacing = 0.004f;
     const float PerfectDistance = 0.007f;
-    const float MissDistance = 0.015f;
 
     float progress;
     float totalLength;
@@ -30,7 +29,9 @@ public class PathManager : MonoBehaviour
     float patternStartTime;
     bool patternScored;
     bool patternCompleted;
+    bool offPathLatched;
     public static event Action PatternReachedEnd;
+    public static event Action GuidedOffPath;
 
     LineRenderer coloredPath;
     readonly List<Vector3> points = new List<Vector3>();
@@ -66,7 +67,24 @@ public class PathManager : MonoBehaviour
             return;
 
         RecordInk(tip);
-        UpdateOffPathCue(tip);
+        bool offPath = DistanceToCurrentPath(tip) > OffPathCueDistance();
+        SideFeedbackIndicator.HoldWrong(offPath);
+        if (IsGuidedTrace() && offPath)
+        {
+            if (!offPathLatched)
+            {
+                offPathLatched = true;
+                ResetCurrentLine(true);
+                SideFeedbackIndicator.HoldWrong(true);
+                GuidedOffPath?.Invoke();
+            }
+
+            return;
+        }
+
+        if (!offPath)
+            offPathLatched = false;
+
         TryAdvance(tip);
         if (patternManager != null)
             patternManager.CheckStars(tip);
@@ -110,7 +128,7 @@ public class PathManager : MonoBehaviour
 
     void TryAdvance(Vector3 point)
     {
-        float limit = Mathf.Min(progress + lookAhead, totalLength);
+        float limit = Mathf.Min(progress + LookAheadDistance(), totalLength);
         float walked = 0f;
         float bestDistance = float.MaxValue;
         float bestAlong = progress;
@@ -151,18 +169,29 @@ public class PathManager : MonoBehaviour
             progress = bestAlong;
     }
 
-    void UpdateOffPathCue(Vector3 tip)
+    bool IsGuidedTrace()
     {
-        SideFeedbackIndicator.HoldWrong(DistanceToCurrentPath(tip) > OffPathCueDistance());
+        return (patternManager != null && patternManager.GuidedLessonShellActive) ||
+               PenTraceGuidedMode.IsActive ||
+               (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive);
     }
 
     float AllowedPathDistance()
     {
-        if ((patternManager != null && patternManager.GuidedLessonShellActive) ||
-            (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive))
-            return 0.045f;
+        // Guided must stay on the designated visible line, not a 45 mm follow window.
+        if (IsGuidedTrace())
+            return OffPathCueDistance();
 
         return followDistance;
+    }
+
+    float LookAheadDistance()
+    {
+        // Guided progress follows the current stretch of the designated line.
+        if (IsGuidedTrace())
+            return traceDistance;
+
+        return lookAhead;
     }
 
     float OffPathCueDistance()
@@ -179,7 +208,7 @@ public class PathManager : MonoBehaviour
             return Vector3.Distance(OnBoard(point), OnBoard(points[0]));
 
         Vector3 tip = OnBoard(point);
-        float limit = Mathf.Min(progress + lookAhead, totalLength);
+        float limit = Mathf.Min(progress + LookAheadDistance(), totalLength);
         float walked = 0f;
         float best = float.MaxValue;
         bool found = false;
@@ -271,41 +300,110 @@ public class PathManager : MonoBehaviour
         if (points.Count < 2 || ink.Count == 0 || length <= 0.01f || totalLength <= 0.01f)
             return;
 
-        float end = Mathf.Min(length, totalLength);
+        List<Vector3> guide = new List<Vector3>(points.Count);
+        for (int i = 0; i < points.Count; i++)
+            guide.Add(OnBoard(points[i]));
+
+        List<Vector3> traced = new List<Vector3>(ink.Count);
+        for (int i = 0; i < ink.Count; i++)
+            traced.Add(OnBoard(ink[i]));
+
+        // Score the designated path length being measured (full line at completion).
+        if (length < totalLength - 0.0001f)
+            TrimGuide(guide, length);
+
+        ScoreAgainstGuide(guide, traced, guideWorldWidth, out accuracy, out avgDeviationMm, out maxDeviationMm);
+    }
+
+    static void TrimGuide(List<Vector3> guide, float length)
+    {
+        if (guide.Count < 2 || length <= 0f)
+            return;
+
+        float walked = 0f;
+        for (int i = 1; i < guide.Count; i++)
+        {
+            float segment = Vector3.Distance(guide[i - 1], guide[i]);
+            if (walked + segment >= length)
+            {
+                float t = segment <= 0.0001f ? 0f : (length - walked) / segment;
+                Vector3 end = Vector3.Lerp(guide[i - 1], guide[i], Mathf.Clamp01(t));
+                guide.RemoveRange(i, guide.Count - i);
+                guide.Add(end);
+                return;
+            }
+
+            walked += segment;
+        }
+    }
+
+    /// <summary>
+    /// Bible: compare traced path vs reference path. Deviation in mm
+    /// (1 Unity unit = 1 m → 0.001 = 1 mm). Checks both coverage of the
+    /// designated line and whether the drawn ink stayed on that line.
+    /// </summary>
+    public static void ScoreAgainstGuide(
+        IList<Vector3> guide,
+        IList<Vector3> traced,
+        float guideWorldWidth,
+        out float accuracy,
+        out float avgDeviationMm,
+        out float maxDeviationMm)
+    {
+        accuracy = 0f;
+        avgDeviationMm = 0f;
+        maxDeviationMm = 0f;
+
+        if (guide == null || traced == null || guide.Count < 2 || traced.Count == 0)
+            return;
+
+        float totalLength = PolylineLength(guide);
+        if (totalLength <= 0.01f)
+            return;
+
         float scoreSum = 0f;
         float errorSum = 0f;
         float maxError = 0f;
         int samples = 0;
 
-        for (float distance = 0f; distance < end; distance += ScoreSpacing)
+        for (float distance = 0f; distance < totalLength; distance += ScoreSpacing)
         {
-            Vector3 guide = PointOnGuide(distance);
-            scoreSum += Closeness(guide);
-            float error = DistanceToInk(OnBoard(guide));
-            errorSum += error;
-            if (error > maxError)
-                maxError = error;
-            samples++;
+            AddSample(PointOnPolyline(guide, distance), traced, guideWorldWidth,
+                ref scoreSum, ref errorSum, ref maxError, ref samples);
         }
 
-        if (end >= totalLength - 0.0001f)
+        AddSample(PointOnPolyline(guide, totalLength), traced, guideWorldWidth,
+            ref scoreSum, ref errorSum, ref maxError, ref samples);
+
+        for (int i = 0; i < traced.Count; i++)
         {
-            Vector3 guide = PointOnGuide(totalLength);
-            scoreSum += Closeness(guide);
-            float error = DistanceToInk(OnBoard(guide));
-            errorSum += error;
-            if (error > maxError)
-                maxError = error;
-            samples++;
+            AddSample(traced[i], guide, guideWorldWidth,
+                ref scoreSum, ref errorSum, ref maxError, ref samples);
         }
 
         if (samples == 0)
             return;
 
         accuracy = scoreSum / samples * 100f;
-        // Bible: 1 Unity unit = 1 m → 0.001 = 1 mm
         avgDeviationMm = (errorSum / samples) * 1000f;
         maxDeviationMm = maxError * 1000f;
+    }
+
+    static void AddSample(
+        Vector3 point,
+        IList<Vector3> other,
+        float guideWorldWidth,
+        ref float scoreSum,
+        ref float errorSum,
+        ref float maxError,
+        ref int samples)
+    {
+        float error = DistanceToPolyline(point, other);
+        scoreSum += ClosenessFromError(error, guideWorldWidth);
+        errorSum += error;
+        if (error > maxError)
+            maxError = error;
+        samples++;
     }
 
     /// <summary>Record the current Guided (or leftover) trace so results can show real closeness.</summary>
@@ -324,44 +422,56 @@ public class PathManager : MonoBehaviour
         RecordFinished(patternScore, avgMm, maxMm);
     }
 
-    float Closeness(Vector3 guidePoint)
+    static float ClosenessFromError(float error, float guideWorldWidth)
     {
-        float error = DistanceToInk(OnBoard(guidePoint));
-        if (error <= PerfectDistance)
+        float half = Mathf.Max(0.004f, guideWorldWidth * 0.5f);
+        float perfect = Mathf.Min(PerfectDistance, half);
+        float miss = half;
+        if (miss <= perfect)
+            miss = perfect + 0.001f;
+
+        if (error <= perfect)
             return 1f;
 
-        return 1f - Mathf.Clamp01((error - PerfectDistance) / (MissDistance - PerfectDistance));
+        return 1f - Mathf.Clamp01((error - perfect) / (miss - perfect));
     }
 
-    Vector3 PointOnGuide(float distance)
+    static float PolylineLength(IList<Vector3> line)
+    {
+        float length = 0f;
+        for (int i = 1; i < line.Count; i++)
+            length += Vector3.Distance(line[i - 1], line[i]);
+        return length;
+    }
+
+    static Vector3 PointOnPolyline(IList<Vector3> line, float distance)
     {
         float walked = 0f;
 
-        for (int i = 1; i < points.Count; i++)
+        for (int i = 1; i < line.Count; i++)
         {
-            float segment = Vector3.Distance(points[i - 1], points[i]);
-            if (walked + segment >= distance || i == points.Count - 1)
+            float segment = Vector3.Distance(line[i - 1], line[i]);
+            if (walked + segment >= distance || i == line.Count - 1)
             {
                 float t = segment <= 0.0001f ? 0f : (distance - walked) / segment;
-                return Vector3.Lerp(points[i - 1], points[i], Mathf.Clamp01(t));
+                return Vector3.Lerp(line[i - 1], line[i], Mathf.Clamp01(t));
             }
 
             walked += segment;
         }
 
-        return points[points.Count - 1];
+        return line[line.Count - 1];
     }
 
-    float DistanceToInk(Vector3 point)
+    static float DistanceToPolyline(Vector3 point, IList<Vector3> line)
     {
-        if (ink.Count == 1)
-            return Vector3.Distance(point, ink[0]);
+        if (line.Count == 1)
+            return Vector3.Distance(point, line[0]);
 
         float best = float.MaxValue;
-
-        for (int i = 0; i < ink.Count - 1; i++)
+        for (int i = 0; i < line.Count - 1; i++)
         {
-            Vector3 closest = ClosestPointOnLine(point, ink[i], ink[i + 1]);
+            Vector3 closest = ClosestPointOnLine(point, line[i], line[i + 1]);
             float distance = Vector3.Distance(point, closest);
             if (distance < best)
                 best = distance;
@@ -641,6 +751,7 @@ public class PathManager : MonoBehaviour
         patternScored = false;
         finished.Clear();
         ink.Clear();
+        offPathLatched = false;
     }
 
     /// <summary>Clear drawn ink + visible pen strokes (used before set-complete prompt / results).</summary>
@@ -650,6 +761,7 @@ public class PathManager : MonoBehaviour
         progress = 0f;
         patternCompleted = true;
         coloredPath = null;
+        offPathLatched = false;
         SideFeedbackIndicator.HoldWrong(false);
         if (PenTrail.Active != null)
             PenTrail.Active.ClearInk();
@@ -657,11 +769,22 @@ public class PathManager : MonoBehaviour
 
     public void ResetPattern()
     {
+        ResetCurrentLine(false);
+    }
+
+    /// <summary>II-B-15: restart the current Guided line. keepWrongCue leaves the red eye cue on.</summary>
+    public void ResetCurrentLine(bool keepWrongCue)
+    {
         progress = 0f;
         patternCompleted = false;
         patternScored = false;
         ink.Clear();
-        SideFeedbackIndicator.HoldWrong(false);
+        if (!keepWrongCue)
+        {
+            offPathLatched = false;
+            SideFeedbackIndicator.HoldWrong(false);
+        }
+
         BeginPatternClock();
 
         if (PenTrail.Active != null)

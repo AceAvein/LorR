@@ -67,9 +67,9 @@ Implement once, then verify on Object Placement, Pen Tracing, Ball Drop, and Rea
 
 **Already close / keep:** Guided never unlocks. Results Exit already loads Menu. OP / Ball Drop / Reaction Light Guided already skip timed Simulation practice. Reaction Light 9999 HUD is already gone from live scenes. Several Unguided results panels already use short labels.
 
-**Still open (high impact):** How to Play is not a gate. Hallways still active. Pen Trace Guided off-path does not reset the line. Progress dashboard is a stub. Calendar is a separate menu. Rest-day / 5-day consecutive lock still exist. Admin Mode is not a real gated mode.
+**Still open (high impact):** How to Play is not a gate. Hallways still active. Progress dashboard is a stub. Calendar is a separate menu. Rest-day / 5-day consecutive lock still exist. Admin Mode is not a real gated mode.
 
-**Done in build (re-checked 2027-01-02, scene/code audit):** Batch B wording. Pause + Skip + User labels. Splash/objective pose. Eye vignette. OP miss/bin/conveyor. Guided + Unguided results fill. Batch I story cutscene then objective/Start. Batch O: Guided skips the Unguided Practice Set wait; Unguided stays 30/45/60/90s; 9999 gone; Reaction Light objective text. Headset Play Mode still needed before closing those batches with the team.
+**Done in build (re-checked 2027-01-02, scene/code audit):** Batch B wording. Pause + Skip + User labels. Splash/objective pose. Eye vignette. OP miss/bin/conveyor. Guided + Unguided results fill. Batch I story cutscene then objective/Start. Batch M: Pen Tracing accuracy, Guided path follow, off-path reset + NPC retry, Practice Set retry. Batch O: Guided skips the Unguided Practice Set wait; Unguided stays 30/45/60/90s; 9999 gone; Reaction Light objective text. Headset Play Mode still needed before closing those batches with the team.
 
 ---
 
@@ -156,6 +156,8 @@ II-A-13..17: consistent fruit/veg colors, quieter conveyor, unstuck unguided bel
 II-B-09, II-B-10, II-B-15, II-B-16: accuracy math, Guided path validation, off-path reset + NPC retry, Practice Set retry rule.
 
 D3 is resolved: keep Pen Tracing Practice Set retry, plus II-B-15 line reset. Depends on Batch H for the red side cue.
+
+**Done in build:** Accuracy compares traced vs designated path in mm. Guided follow stays on the visible line. Off-path Guided holds the red cue, resets the current line, NPC retry + observe. Failed Practice Set traces repeat.
 
 **Check:** Off-path Guided resets the current line. Accuracy numbers match the agreed formula. Failed practice/trace is repeated.
 

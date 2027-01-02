@@ -83,6 +83,16 @@ public static class PenTraceGuidedPhaseSmokeTest
                 "Guided does not call StartPractice");
             Check(log, ref fails, !lesson.Contains("PlaceAtDesk"),
                 "Guided does not teleport to desk (player walks to Table 1)");
+            Check(log, ref fails, lesson.Contains("GuidedOffPath"),
+                "Guided listens for off-path");
+            Check(log, ref fails, lesson.Contains("PlayObserve"),
+                "NPC observes while giving retry feedback");
+            Check(log, ref fails, lesson.Contains("OutsidePath") && lesson.Contains("OutsideCurve"),
+                "NPC uses existing incorrect / retry lines");
+            Check(log, ref fails, lesson.Contains("lastTraceScore >= beat.minScore"),
+                "Failed Practice Set trace is repeated");
+            Check(log, ref fails, lesson.Contains("CommitCurrentPattern"),
+                "Only a successful Practice Set trace is kept");
 
             string modeSelect = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "..",
                 "Assets", "Scripts (Alyza)", "ModeSelectUI.cs")));

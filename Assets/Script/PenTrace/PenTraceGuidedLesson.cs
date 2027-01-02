@@ -32,6 +32,7 @@ public class PenTraceGuidedLesson : MonoBehaviour
     bool awaitingTrace;
     bool lastTraceSuccess;
     float lastTraceScore;
+    bool guidedOffPath;
     bool startRequested;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -81,11 +82,13 @@ public class PenTraceGuidedLesson : MonoBehaviour
     void OnEnable()
     {
         PathManager.PatternReachedEnd += OnPathReachedEnd;
+        PathManager.GuidedOffPath += OnGuidedOffPath;
     }
 
     void OnDisable()
     {
         PathManager.PatternReachedEnd -= OnPathReachedEnd;
+        PathManager.GuidedOffPath -= OnGuidedOffPath;
         UnbindTriggers();
     }
 
@@ -398,24 +401,61 @@ public class PenTraceGuidedLesson : MonoBehaviour
 
             lastTraceSuccess = false;
             lastTraceScore = 0f;
+            guidedOffPath = false;
             awaitingTrace = true;
             patterns.ShowTutorialRecipe(recipe, guideWidth);
 
+            if (rivera != null)
+                rivera.PlayObserve();
+
             while (awaitingTrace)
+            {
+                if (guidedOffPath)
+                {
+                    guidedOffPath = false;
+                    yield return SpeakRetryFeedback();
+                    if (rivera != null)
+                        rivera.PlayObserve();
+                }
+
                 yield return null;
+            }
 
             if (lastTraceSuccess && lastTraceScore >= beat.minScore)
+            {
+                if (pathManager != null)
+                    pathManager.CommitCurrentPattern();
                 yield break;
+            }
 
-            GuidedFlowAssist.NoteCorrection();
-            GuidedFlowAssist.NoteRetry();
-            string fail = PenTraceGuidedMode.ActivePhase <= 1
-                ? PenTraceGuidedDialogue.OutsidePath
-                : PenTraceGuidedDialogue.OutsideCurve;
-            yield return Speak(fail);
-            yield return Speak(PenTraceGuidedDialogue.TraceHerePrompt);
+            // II-B-16: a failed Practice Set trace must be repeated.
+            yield return SpeakRetryFeedback();
             yield return new WaitForSeconds(retryDelay);
         }
+    }
+
+    IEnumerator SpeakRetryFeedback()
+    {
+        GuidedFlowAssist.NoteCorrection();
+        GuidedFlowAssist.NoteRetry();
+        if (rivera != null)
+            rivera.PlayObserve();
+
+        string fail = PenTraceGuidedMode.ActivePhase <= 1
+            ? PenTraceGuidedDialogue.OutsidePath
+            : PenTraceGuidedDialogue.OutsideCurve;
+        yield return Speak(fail);
+        yield return Speak(PenTraceGuidedDialogue.TraceHerePrompt);
+    }
+
+    void OnGuidedOffPath()
+    {
+        if (!IsRunning || !awaitingTrace)
+            return;
+
+        guidedOffPath = true;
+        lastTraceSuccess = false;
+        lastTraceScore = 0f;
     }
 
     void OnPathReachedEnd()
@@ -426,8 +466,6 @@ public class PenTraceGuidedLesson : MonoBehaviour
         awaitingTrace = false;
         lastTraceScore = pathManager != null ? pathManager.ScoreCurrentPattern() : 0f;
         lastTraceSuccess = true;
-        if (pathManager != null)
-            pathManager.CommitCurrentPattern();
 
         // Guided: sound only — no on-screen rating / Great.
         PenSounds.PlayRating(lastTraceScore);

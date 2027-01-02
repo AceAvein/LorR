@@ -62,6 +62,42 @@ public static class PenTracePhaseSmokeTest
 
         Check(log, ref fails, typeof(PenTracePhaseConfig) != null, "PenTracePhaseConfig type");
 
+        List<Vector3> guide = new List<Vector3>
+        {
+            new Vector3(0f, 0f, 0f),
+            new Vector3(0.20f, 0f, 0f)
+        };
+        List<Vector3> onLine = new List<Vector3>
+        {
+            new Vector3(0f, 0f, 0f),
+            new Vector3(0.10f, 0f, 0f),
+            new Vector3(0.20f, 0f, 0f)
+        };
+        PathManager.ScoreAgainstGuide(guide, onLine, PenTracePhaseConfig.WidthPhaseI,
+            out float onAccuracy, out float onAvgMm, out float onMaxMm);
+        Check(log, ref fails, onAccuracy >= 95f, "On-line accuracy " + onAccuracy.ToString("0.0"));
+        Check(log, ref fails, onAvgMm < 1f, "On-line avg mm " + onAvgMm.ToString("0.00"));
+
+        List<Vector3> offLine = new List<Vector3>
+        {
+            new Vector3(0f, 0f, 0.020f),
+            new Vector3(0.10f, 0f, 0.020f),
+            new Vector3(0.20f, 0f, 0.020f)
+        };
+        PathManager.ScoreAgainstGuide(guide, offLine, PenTracePhaseConfig.WidthPhaseIV,
+            out float offAccuracy, out float offAvgMm, out float offMaxMm);
+        Check(log, ref fails, offAccuracy < 50f, "20 mm off-line accuracy " + offAccuracy.ToString("0.0"));
+        Check(log, ref fails, Mathf.Abs(offAvgMm - 20f) < 1.5f, "20 mm off-line avg mm " + offAvgMm.ToString("0.00"));
+        Check(log, ref fails, offMaxMm >= 19f, "20 mm off-line max mm " + offMaxMm.ToString("0.00"));
+
+        string pathSource = System.IO.File.ReadAllText(System.IO.Path.GetFullPath(
+            System.IO.Path.Combine(Application.dataPath, "Script", "PenTrace", "PathManager.cs")));
+        Check(log, ref fails, pathSource.Contains("ScoreAgainstGuide"), "Accuracy compares traced vs reference");
+        Check(log, ref fails, pathSource.Contains("* 1000f"), "Deviation uses bible mm scale");
+        Check(log, ref fails, !pathSource.Contains("return 0.045f"), "Guided follow window is not 45 mm");
+        Check(log, ref fails, pathSource.Contains("GuidedOffPath"), "Guided off-path event exists");
+        Check(log, ref fails, pathSource.Contains("ResetCurrentLine"), "Guided off-path resets the current line");
+
         string summary = fails == 0 ? "PASS" : "FAIL (" + fails + ")";
         Debug.Log("[PenTracePhaseSmoke] " + summary + "\n" + log);
         if (dialog)
