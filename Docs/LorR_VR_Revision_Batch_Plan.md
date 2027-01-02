@@ -26,13 +26,13 @@ Resolved from the Revision List + the override above:
 | D3 | Follow the module lines: OP + Ball Drop Guided = instructional only, no Practice Set. Pen Tracing keeps Practice Set retry (II-B-16). Reaction Light shortens Guided Practice wait only. |
 | D4 | Keep Unguided Reaction Light 30 / 45 / 60 / 90 s × 3. The revision did not change those times. |
 | D5 | Remove hallway on OP, Pen Tracing, Ball Drop. Do not remove Reaction Light hallway. |
+| D6 | Remove the basketball ring / hoop from Ball Drop. Do not rebuild the whole space. Keep bible drop rules and Ball Drop Phase I Unguided baseline. |
 | D8 | After selecting that module: story cutscene, then objective + Start. Guided and Unguided both play it. Use storyboard cutscene cues. Do not invent canon dialogue. |
 
 Still open, because the Revision List does not name the replacement:
 
 | ID | Batch | Ask |
 |---|---|---|
-| D6 | N | Ball Drop: hide the hoop only, or rebuild the space away from the ring? |
 | D7 | Q | What is the new Calendar **Today** label? |
 | D9 | S | Admin Mode entry: hidden button, password, or separate scene? |
 | D10 | Q | Allow 2+ sessions on the **same** day, or still one session per day? III-07 only says consecutive or non-consecutive **days**. |
@@ -69,7 +69,7 @@ Implement once, then verify on Object Placement, Pen Tracing, Ball Drop, and Rea
 
 **Still open (high impact):** How to Play is not a gate. Hallways still active. Progress dashboard is a stub. Calendar is a separate menu. Rest-day / 5-day consecutive lock still exist. Admin Mode is not a real gated mode.
 
-**Done in build (re-checked 2027-01-02, scene/code audit):** Batch B wording. Pause + Skip + User labels. Splash/objective pose. Eye vignette. OP miss/bin/conveyor. Guided + Unguided results fill. Batch I story cutscene then objective/Start. Batch K: Guided approach/hand-near, highlight, one action at a time on all 4 modules. Batch M: Pen Tracing accuracy, Guided path follow, off-path reset + NPC retry, Practice Set retry. Batch O: Guided skips the Unguided Practice Set wait; Unguided stays 30/45/60/90s; 9999 gone; Reaction Light objective text. Headset Play Mode still needed before closing those batches with the team.
+**Done in build (re-checked 2027-01-02, scene/code audit):** Batch B wording. Pause + Skip + User labels. Splash/objective pose. Eye vignette. OP miss/bin/conveyor. Guided + Unguided results fill. Batch I story cutscene then objective/Start. Batch K: Guided approach/hand-near, highlight, one action at a time on all 4 modules. Batch M: Pen Tracing accuracy, Guided path follow, off-path reset + NPC retry, Practice Set retry. Batch N: Ball Drop hoop removed; drop-point cues; look-up / non-dominant catch objective. Batch O: Guided skips the Unguided Practice Set wait; Unguided stays 30/45/60/90s; 9999 gone; Reaction Light objective text. Headset Play Mode still needed before closing those batches with the team.
 
 ---
 
@@ -165,7 +165,9 @@ D3 is resolved: keep Pen Tracing Practice Set retry, plus II-B-15 line reset. De
 
 ### Batch N — Ball Drop space and drop visibility
 
-II-C-13..15. Depends on **D6**. Keep bible drop rules and Ball Drop Phase I Unguided baseline.
+II-C-13..15. D6 is resolved: remove the basketball ring / hoop. Do not rebuild the whole space. Keep bible drop rules and Ball Drop Phase I Unguided baseline.
+
+**Done in build:** Hoop is inactive in Guided and Simulation Ball Drop. Court and hangers stay. Live drop points show a cyan cue and short drop line. Objective tells the user to look up at the drop points and catch with the non-dominant hand. Phase I Unguided baseline stays 30 balls at 1.0 m/s.
 
 **Check:** Hoop/ring no longer confuses the task. Drop point is obvious. Instruction text is simple.
 

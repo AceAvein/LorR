@@ -212,7 +212,6 @@
 
   <script>
     const decisions = [
-      ["D6", "N", "Ball Drop: itago lang ang hoop, o i-rebuild palayo sa ring? Revision: ilayo sa basketball ring. Walang HOW."],
       ["D7", "Q", "Ano ang bagong label ng Calendar Today button? Revision: rename Today. Walang bagong salita."],
       ["D9", "S", "Admin Mode: hidden button, password, o separate scene? Revision: clear + authorized admins lang. Walang entry method."],
       ["D10", "Q", "Puwede 2+ sessions sa same day, o isa pa rin per day? Revision: consecutive or non-consecutive days. Hindi sinabi ang same calendar day."]
@@ -444,16 +443,16 @@
       {
         id: "N",
         title: "Ball Drop space and drop visibility",
-        status: "BLOCKED",
-        blocked: ["D6"],
+        status: "DONE",
+        blocked: [],
         goal: "Huwag malito sa basketball ring. Kita ang drop point. Simple instructions.",
         items: [
-          ["II-C-13", "TODO", "Move environment away from basketball ring. Hoop still active."],
-          ["II-C-14", "PARTIAL", "Ball drop location clearly visible."],
-          ["II-C-15", "CONFIRM", "Ball Drop objective now reads: catch the falling ball with the non-dominant hand. Confirm in the headset."]
+          ["II-C-13", "DONE", "Basketball hoop is inactive in Guided and Simulation Ball Drop. Court, hangers, and drop rules stay. Builder no longer creates a hoop."],
+          ["II-C-14", "DONE", "Each live drop point gets a bright cyan cue and a short drop line. Spawn positions stay the same."],
+          ["II-C-15", "DONE", "Objective: Look up at the drop points above you. Catch each falling ball with your non-dominant hand."]
         ],
         check: ["Ring no longer confuses the task.", "Drop point obvious.", "Bible drop rules and Ball Drop Phase I Unguided baseline stay."],
-        prompt: "Fix ONLY Batch N of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch O or any other letter.\nNeed D6 answered first: hide hoop only, or rebuild the space.\nBall Drop only: II-C-13 to II-C-15.\nKeep bible drop rules and Ball Drop Phase I Unguided baseline.\nWhen done, list what changed and what I should check."
+        prompt: "Fix ONLY Batch N of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch O or any other letter.\nD6 is resolved: remove the basketball ring / hoop. Do not rebuild the whole space.\nBall Drop only: II-C-13 to II-C-15.\nKeep bible drop rules and Ball Drop Phase I Unguided baseline.\nWhen done, list what changed and what I should check."
       },
       {
         id: "O",
@@ -588,7 +587,7 @@
 
       document.getElementById("decisions").innerHTML = `
         <h3>Sagutin muna bago ang blocked batch</h3>
-        <p class="lead">Kung conflict ang revision sa bible, sundin ang revision (override 2027-01-02). Ito na lang ang tanong na walang sagot sa Revision List. Humaharang sa N, Q, S.</p>
+        <p class="lead">Kung conflict ang revision sa bible, sundin ang revision (override 2027-01-02). Ito na lang ang tanong na walang sagot sa Revision List. Humaharang sa Q, S. D6 solved: alisin ang basketball ring.</p>
         <table>
           <thead><tr><th>ID</th><th>Batch</th><th>Tanong</th></tr></thead>
           <tbody>
