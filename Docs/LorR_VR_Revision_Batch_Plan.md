@@ -67,9 +67,9 @@ Implement once, then verify on Object Placement, Pen Tracing, Ball Drop, and Rea
 
 **Already close / keep:** Guided never unlocks. Results Exit already loads Menu. OP / Ball Drop / Reaction Light Guided already skip timed Simulation practice. Reaction Light 9999 HUD is already gone from live scenes. Several Unguided results panels already use short labels.
 
-**Still open (high impact):** How to Play is not a gate. Hallways still active. Progress dashboard is a stub. Calendar is a separate menu. Rest-day / 5-day consecutive lock still exist. Admin Mode is not a real gated mode.
+**Still open (high impact):** How to Play is not a gate. Progress dashboard is a stub. Calendar is a separate menu. Rest-day / 5-day consecutive lock still exist. Admin Mode is not a real gated mode.
 
-**Done in build (re-checked 2027-01-02, scene/code audit):** Batch B wording. Pause + Skip + User labels. Splash/objective pose. Eye vignette. OP miss/bin/conveyor. Guided + Unguided results fill. Batch I story cutscene then objective/Start. Batch K: Guided approach/hand-near, highlight, one action at a time on all 4 modules. Batch M: Pen Tracing accuracy, Guided path follow, off-path reset + NPC retry, Practice Set retry. Batch N: Ball Drop hoop removed; drop-point cues; look-up / non-dominant catch objective. Batch O: Guided skips the Unguided Practice Set wait; Unguided stays 30/45/60/90s; 9999 gone; Reaction Light objective text. Headset Play Mode still needed before closing those batches with the team.
+**Done in build (re-checked 2027-01-02, scene/code audit):** Batch B wording. Pause + Skip + User labels. Splash/objective pose. Eye vignette. OP miss/bin/conveyor. Guided + Unguided results fill. Batch I story cutscene then objective/Start. Batch J: OP / Pen Tracing / Ball Drop hallway walls off in the scene; spawn at the training stance; NPC near the user. Reaction Light keeps the hallway; NPC and dialogue circle are in reach. Batch K: Guided approach/hand-near, highlight, one action at a time on all 4 modules. Batch M: Pen Tracing accuracy, Guided path follow, off-path reset + NPC retry, Practice Set retry. Batch N: Ball Drop hoop removed; drop-point cues; look-up / non-dominant catch objective. Batch O: Guided skips the Unguided Practice Set wait; Unguided stays 30/45/60/90s; 9999 gone; Reaction Light objective text. Headset Play Mode still needed before closing those batches with the team.
 
 ---
 
@@ -129,6 +129,8 @@ Cutscene immediately after selecting **that** module → then objective + Start.
 
 D8 is resolved: story cutscene after selecting that module, then objective + Start. Guided and Unguided both play it.
 
+**Done in build:** Opening cinema is the story cutscene on all 8 play scenes. Simulation no longer opens the old tutorial cinema. Objective + Start appear after the cutscene.
+
 **Check:** Mode Select → story cutscene → objective/Start → sim. No leftover “tutorial demo as the cutscene”. Guided vs Unguided both follow the agreed order.
 
 ### Batch J — Hallway, spawn, NPC near user
@@ -137,7 +139,9 @@ OP / Pen Tracing / Ball Drop hallway removal and spawn. NPC near user + in FOV. 
 
 D5 is resolved: remove hallway on OP, Pen Tracing, Ball Drop. Keep Reaction Light hallway.
 
-**Check:** Spawn in the training room. NPC visible and close enough to talk. Reaction Light NPC interaction fixed.
+**Done in build:** OP, Pen Tracing, and Ball Drop scenes have hallway walls, door, and signage turned off, including outside Play Mode. Floor and lights stay. User starts at the training stance with Dr. Rivera nearby and in view. Reaction Light hallway stays. Reaction Light starts at the lobby spawn; NPC and Dialogue circle move into reach.
+
+**Check:** Spawn in the training room. NPC visible and close enough to talk. Reaction Light NPC interaction fixed. Reaction Light hallway still present.
 
 ### Batch K — Shared Guided teaching (all four modules)
 

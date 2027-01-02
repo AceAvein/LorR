@@ -11,8 +11,7 @@ using UnityEngine.InputSystem.XR;
 
 /// <summary>
 /// Batch I: short story cutscene as soon as THAT module scene loads.
-/// Unguided plays the narrative cinema, then objective + Start.
-/// Guided opening plays the previous-commit Simulation tutorial cinema, then objective + Start.
+/// Guided and Unguided both play the narrative cinema, then objective + Start.
 /// Captions are storyboard layout cues only — no invented Dr. Alex lines.
 /// </summary>
 [DefaultExecutionOrder(-400)]
@@ -104,19 +103,8 @@ public class StoryCutsceneDirector : MonoBehaviour
         if (!IsPlaying())
             return false;
 
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
-            TrySkipGuidedOpeningCinema();
-
         instance.skipRequested = true;
         return true;
-    }
-
-    static void TrySkipGuidedOpeningCinema()
-    {
-        ObjectPlacementIntroDirector.TrySkipGuidedCinema();
-        PenTraceIntroDirector.TrySkipGuidedCinema();
-        BallDropIntroDirector.TrySkipGuidedCinema();
-        ReactionLightIntroDirector.TrySkipGuidedCinema();
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -187,11 +175,8 @@ public class StoryCutsceneDirector : MonoBehaviour
         if (playing)
         {
             HideObjectiveScreen();
-            if (!ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
-            {
-                PreparePenTraceStoryProps();
-                PrepareReactionLightStoryBoard();
-            }
+            PreparePenTraceStoryProps();
+            PrepareReactionLightStoryBoard();
         }
     }
 
@@ -208,16 +193,14 @@ public class StoryCutsceneDirector : MonoBehaviour
         if (playing)
         {
             HideObjectiveScreen();
-            if (!ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
-            {
-                PreparePenTraceStoryProps();
-                PrepareReactionLightStoryBoard();
-            }
+            PreparePenTraceStoryProps();
+            PrepareReactionLightStoryBoard();
         }
 
         if (!cinemaActive || hmdCamera == null || cinemaCam == null)
             return;
 
+        HideObjectiveScreen();
         hmdCamera.transform.SetPositionAndRotation(cinemaCam.transform.position, cinemaCam.transform.rotation);
     }
 
@@ -229,16 +212,6 @@ public class StoryCutsceneDirector : MonoBehaviour
         LockWalk(true);
         PreparePenTraceStoryProps();
         PrepareReactionLightStoryBoard();
-
-        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
-        {
-            HideOverlay();
-            yield return null;
-            if (!skipRequested)
-                yield return PlayGuidedOpeningCinema();
-            FinishStory();
-            yield break;
-        }
 
         List<StoryShot> shots = BuildShots();
         EnsureOverlay();
@@ -290,19 +263,6 @@ public class StoryCutsceneDirector : MonoBehaviour
         SetLetterbox(false);
         SetSkipHint(false);
         FinishStory();
-    }
-
-    IEnumerator PlayGuidedOpeningCinema()
-    {
-        string scene = SceneManager.GetActiveScene().name;
-        if (ModuleScenes.IsColorSort(scene))
-            yield return ObjectPlacementIntroDirector.PlayGuidedCinematicDemo(this);
-        else if (ModuleScenes.IsPenTrace(scene))
-            yield return PenTraceIntroDirector.PlayGuidedCinematicDemo(this);
-        else if (ModuleScenes.IsBallDrop(scene))
-            yield return BallDropIntroDirector.PlayGuidedCinematicDemo(this);
-        else if (ModuleScenes.IsReactionLight(scene))
-            yield return ReactionLightIntroDirector.PlayGuidedCinematicDemo(this);
     }
 
     void FinishStory()

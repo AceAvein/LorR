@@ -345,16 +345,16 @@
         blocked: [],
         goal: "Pagpili ng module, story cutscene agad, tapos objective + Start. Hindi tutorial.",
         items: [
-          ["II-A-01", "DONE", "Object Placement story cutscene uses donation-sorting storyboard shots and captions. Tutorial cinema no longer opens the module."],
+          ["II-A-01", "DONE", "Object Placement opens with the donation-sorting story cutscene on Simulation and Guided. The old tutorial cinema is not the opening."],
           ["II-A-02", "DONE", "Story cutscene plays as soon as Color Sort / Guided Color Sort loads."],
           ["II-A-03", "DONE", "Objective + Start appear after the story cutscene. Guided waits for Start before the lesson."],
-          ["II-B-01", "DONE", "Pen Tracing story cutscene uses classroom workstation/desk shots and captions."],
+          ["II-B-01", "DONE", "Pen Tracing story cutscene uses classroom workstation/desk shots on Simulation and Guided."],
           ["II-B-02", "DONE", "Story cutscene plays as soon as Pen Control Tracing / Guided Pen Control Tracing loads."],
           ["II-B-03", "DONE", "Objective + Start appear after the Pen Tracing story cutscene."],
-          ["II-C-01", "DONE", "Ball Drop story cutscene: court 3rd-person, NPC look, enter half court, fade to 1st person."],
+          ["II-C-01", "DONE", "Ball Drop story cutscene: court 3rd-person, NPC look, enter half court, fade to 1st person. Simulation and Guided both use it."],
           ["II-C-02", "DONE", "Story cutscene plays as soon as Ball Drop / Guided Ball Drop loads."],
           ["II-C-03", "DONE", "Objective + Start appear after the Ball Drop story cutscene."],
-          ["II-D-01", "DONE", "Reaction Light story cutscene: lobby spawn view, then generator-room board shot."],
+          ["II-D-01", "DONE", "Reaction Light story cutscene: lobby spawn view, then generator-room board shot, on Simulation and Guided."],
           ["II-D-02", "DONE", "Story cutscene plays as soon as Reaction Light / Guided Reaction Light loads."],
           ["II-D-03", "DONE", "Objective + Start appear after the Reaction Light story cutscene."]
         ],
@@ -364,20 +364,20 @@
       {
         id: "J",
         title: "Hallway, spawn, NPC near user",
-        status: "TODO",
+        status: "DONE",
         blocked: [],
         goal: "Tanggalin ang hallway kung saan sinabi ng revision. Spawn sa training room. NPC malapit at kita.",
         items: [
-          ["II-A-04", "TODO", "Object Placement: remove hallway, spawn in front of conveyor. Hallway still active."],
-          ["II-A-05", "PARTIAL", "NPC near user for dialogue + voice-over."],
-          ["II-B-04", "TODO", "Pen Tracing: remove hallway, spawn in room with NPC."],
-          ["II-B-05", "PARTIAL", "NPC in user's field of view."],
-          ["II-B-06", "PARTIAL", "NPC near user for dialogue + voice-over."],
-          ["II-C-04", "TODO", "Ball Drop: remove hallway, NPC near user."],
-          ["II-C-05", "PARTIAL", "NPC near user for dialogue + voice-over."],
-          ["II-D-06", "PARTIAL", "Reaction Light: fix NPC positioning and interaction. Hallway removal is not in the Reaction Light list."]
+          ["II-A-04", "DONE", "Object Placement hallway walls, door, and signage are off in the scene. User starts in front of the conveyor."],
+          ["II-A-05", "DONE", "NPC stands near the user for dialogue. Voice-over is still Batch E."],
+          ["II-B-04", "DONE", "Pen Tracing hallway walls, door, and signage are off in the scene. User starts in the tracing room with the NPC."],
+          ["II-B-05", "DONE", "NPC is in the user's field of view at spawn."],
+          ["II-B-06", "DONE", "NPC stands near the user for dialogue. Voice-over is still Batch E."],
+          ["II-C-04", "DONE", "Ball Drop hallway walls, door, and signage are off in the scene. User starts at the training stance; NPC is near the user."],
+          ["II-C-05", "DONE", "NPC stands near the user for dialogue. Voice-over is still Batch E."],
+          ["II-D-06", "DONE", "Reaction Light keeps the hallway. User starts at the lobby spawn; NPC and dialogue circle are in reach."]
         ],
-        check: ["OP/PT/BD spawn in the training room if D5 says remove hallway.", "NPC visible and close enough to talk.", "Reaction Light NPC interaction fixed."],
+        check: ["OP/PT/BD: hallway walls off even outside Play; spawn at the training stance; NPC close and in view.", "Reaction Light hallway still there; NPC and dialogue circle reachable.", "Voice-over is not part of Batch J."],
         prompt: "Fix ONLY Batch J of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch K or any other letter.\nFollow Docs/LorR_VR_Revision_List.md. Revision wins on conflict.\nOP, Pen Tracing, Ball Drop: remove hallway; spawn in the training room; NPC near user.\nReaction Light: fix NPC position/interaction. Do not remove Reaction Light hallway.\nWhen done, list what changed and what I should check."
       },
       {
