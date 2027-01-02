@@ -256,12 +256,6 @@ public class ModeSelectUI : MonoBehaviour
                 Debug.LogWarning("[ModeSelect] " + blockMessage);
                 return;
             }
-
-            if (!pendingGuided && GuidedFlowAssist.NeedsGuidedFirst(profileId, moduleId, phase))
-            {
-                Debug.Log("[ModeSelect] Phase " + phase + " needs Guided before Unguided for " + moduleId);
-                pendingGuided = true;
-            }
         }
 
         LaunchPhase(phase);

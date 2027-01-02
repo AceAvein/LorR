@@ -934,11 +934,17 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
         demoVegInBox = 0;
         demoFocusInBox = 0;
 
+        if (guidedCinemaOnly)
+            KeepRiveraAtScenePose();
+
         yield return Fade(1f);
         if (station != null)
             station.SetScreenText("DEMO");
 
-        PlaceRiveraAtPresenter();
+        if (guidedCinemaOnly)
+            KeepRiveraAtScenePose();
+        else
+            PlaceRiveraAtPresenter();
         // Comfort: lock to Shot_Conveyor for the whole demo (no multi-angle cuts).
         SnapCinemaShot(ObjectPlacementIntroSceneSetup.ShotId.Conveyor, GetFrontConveyorFocus(), conveyorShot);
         BeginCinemaView();
@@ -1819,6 +1825,33 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
         return GetBeltSpawn() + Vector3.left * 0.8f;
     }
 
+    void KeepRiveraAtScenePose()
+    {
+        if (riveraRoot == null)
+            return;
+
+        riveraSavedPos = riveraRoot.position;
+        riveraSavedRot = riveraRoot.rotation;
+        riveraPoseSaved = true;
+        HoldRiveraAtScenePose();
+    }
+
+    void HoldRiveraAtScenePose()
+    {
+        if (riveraRoot == null)
+            return;
+
+        Vector3 pos;
+        Quaternion rot;
+        if (!ModuleHallwaySpawnFix.TryGetAuthoredRiveraPose(out pos, out rot))
+            return;
+
+        riveraRoot.SetPositionAndRotation(pos, rot);
+        DrRiveraMotion motion = riveraRoot.GetComponent<DrRiveraMotion>();
+        if (motion != null)
+            motion.TurnTo(rot);
+    }
+
     void PlaceRiveraAtPresenter()
     {
         if (riveraRoot == null || station == null)
@@ -2075,6 +2108,9 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
 
     void LateUpdate()
     {
+        if (guidedCinemaOnly && cutsceneRunning && riveraPoseSaved)
+            HoldRiveraAtScenePose();
+
         if (!cinemaActive || hmdCamera == null || cinemaCam == null)
             return;
         // Keep HMD camera locked to cinematic pose while tracking is disabled.

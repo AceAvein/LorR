@@ -343,23 +343,23 @@
         title: "Cutscene then objective/Start, all modules",
         status: "DONE",
         blocked: [],
-        goal: "Pagpili ng module, story cutscene agad, tapos objective + Start. Hindi tutorial.",
+        goal: "Simulation: narrative story cutscene, hindi tutorial, tapos objective + Start. Guided cutscene hindi ginagalaw.",
         items: [
-          ["II-A-01", "DONE", "Object Placement opens with the donation-sorting story cutscene on Simulation and Guided. The old tutorial cinema is not the opening."],
-          ["II-A-02", "DONE", "Story cutscene plays as soon as Color Sort / Guided Color Sort loads."],
-          ["II-A-03", "DONE", "Objective + Start appear after the story cutscene. Guided waits for Start before the lesson."],
-          ["II-B-01", "DONE", "Pen Tracing story cutscene uses classroom workstation/desk shots on Simulation and Guided."],
-          ["II-B-02", "DONE", "Story cutscene plays as soon as Pen Control Tracing / Guided Pen Control Tracing loads."],
-          ["II-B-03", "DONE", "Objective + Start appear after the Pen Tracing story cutscene."],
-          ["II-C-01", "DONE", "Ball Drop story cutscene: court 3rd-person, NPC look, enter half court, fade to 1st person. Simulation and Guided both use it."],
-          ["II-C-02", "DONE", "Story cutscene plays as soon as Ball Drop / Guided Ball Drop loads."],
-          ["II-C-03", "DONE", "Objective + Start appear after the Ball Drop story cutscene."],
-          ["II-D-01", "DONE", "Reaction Light story cutscene: lobby spawn view, then generator-room board shot, on Simulation and Guided."],
-          ["II-D-02", "DONE", "Story cutscene plays as soon as Reaction Light / Guided Reaction Light loads."],
-          ["II-D-03", "DONE", "Objective + Start appear after the Reaction Light story cutscene."]
+          ["II-A-01", "DONE", "Object Placement Simulation cutscene is a short donation-sorting story. It is not a tutorial demo. Guided opening is unchanged."],
+          ["II-A-02", "DONE", "Mode Select Simulation opens Color Sort, not Guided Color Sort. Story cutscene plays as soon as Simulation Color Sort loads."],
+          ["II-A-03", "DONE", "Objective + Start appear after the Simulation Color Sort cutscene."],
+          ["II-B-01", "DONE", "Pen Tracing Simulation cutscene is a short classroom story: workstation pens and desk shots. It is not a tutorial demo."],
+          ["II-B-02", "DONE", "Mode Select Simulation opens Pen Control Tracing. Story cutscene plays as soon as that Simulation scene loads."],
+          ["II-B-03", "DONE", "Objective + Start appear after the Simulation Pen Tracing cutscene."],
+          ["II-C-01", "DONE", "Ball Drop Simulation cutscene is a short court story: 3rd-person, NPC look, enter half court, fade to 1st person. It is not a tutorial demo."],
+          ["II-C-02", "DONE", "Mode Select Simulation opens Ball Drop. Story cutscene plays as soon as that Simulation scene loads."],
+          ["II-C-03", "DONE", "Objective + Start appear after the Simulation Ball Drop cutscene."],
+          ["II-D-01", "DONE", "Reaction Light Simulation cutscene is a short lobby-to-generator story. It is not a tutorial demo."],
+          ["II-D-02", "DONE", "Mode Select Simulation opens Reaction Light. Story cutscene plays as soon as that Simulation scene loads."],
+          ["II-D-03", "DONE", "Objective + Start appear after the Simulation Reaction Light cutscene."]
         ],
-        check: ["Mode Select → that module's story cutscene → objective/Start.", "Cutscene is story, not tutorial.", "Guided and Unguided follow the agreed order."],
-        prompt: "Fix ONLY Batch I of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch J or any other letter.\nFollow Docs/LorR_VR_Revision_List.md. Revision wins on conflict.\nAfter selecting THAT module, play a short narrative cutscene, then show objective + Start.\nGuided and Unguided both play the story cutscene. Use storyboard cutscene cues.\nCopy-paste: Object Placement wording under other modules means that module.\nDo not invent canon dialogue. When done, list what changed and what I should check."
+        check: ["Mode Select Simulation opens the Simulation scene, not the Guided scene.", "Simulation Color Sort / Pen Control Tracing / Ball Drop / Reaction Light: narrative story cutscene, not a tutorial, then objective/Start.", "Storyboard cues only. No invented Dr. Alex lines.", "Guided scenes and Guided opening cutscene stay unchanged."],
+        prompt: "Fix ONLY Batch I of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch J or any other letter.\nFollow Docs/LorR_VR_Revision_List.md. Revision wins on conflict.\nChange Simulation scenes only: Color Sort, Pen Control Tracing, Ball Drop, and Reaction Light.\nDo not change Guided scenes or the Guided opening cutscene.\nAfter selecting THAT module in Simulation, play a short narrative cutscene, then show objective + Start.\nUse storyboard cutscene cues.\nCopy-paste: Object Placement wording under other modules means that module.\nDo not invent canon dialogue. When done, list what changed and what I should check.\n\nnote wag gagalawin ang guided cutscene"
       },
       {
         id: "J",

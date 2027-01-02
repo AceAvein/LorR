@@ -10,8 +10,9 @@ using UnityEngine.InputSystem.XR;
 #endif
 
 /// <summary>
-/// Batch I: short story cutscene as soon as THAT module scene loads.
-/// Guided and Unguided both play the narrative cinema, then objective + Start.
+/// Batch I: Simulation opening only.
+/// After THAT Simulation module loads, play the narrative story cinema, then objective + Start.
+/// Guided opening is left unchanged.
 /// Captions are storyboard layout cues only — no invented Dr. Alex lines.
 /// </summary>
 [DefaultExecutionOrder(-400)]
@@ -103,8 +104,19 @@ public class StoryCutsceneDirector : MonoBehaviour
         if (!IsPlaying())
             return false;
 
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+            TrySkipGuidedOpeningCinema();
+
         instance.skipRequested = true;
         return true;
+    }
+
+    static void TrySkipGuidedOpeningCinema()
+    {
+        ObjectPlacementIntroDirector.TrySkipGuidedCinema();
+        PenTraceIntroDirector.TrySkipGuidedCinema();
+        BallDropIntroDirector.TrySkipGuidedCinema();
+        ReactionLightIntroDirector.TrySkipGuidedCinema();
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -137,6 +149,8 @@ public class StoryCutsceneDirector : MonoBehaviour
             finishedThisScene = true;
             PreparePenTraceStoryProps();
             ShowObjectiveNow();
+            if (ModuleScenes.IsColorSort(scene.name) && ModuleScenes.IsGuided(scene.name))
+                ModuleHallwaySpawnFix.PlaceNpcNearUserNow();
             return;
         }
 
@@ -162,8 +176,14 @@ public class StoryCutsceneDirector : MonoBehaviour
         playing = true;
         HideObjectiveScreen();
         LockWalk(true);
-        PreparePenTraceStoryProps();
-        PrepareReactionLightStoryBoard();
+        if (ModuleScenes.IsColorSort(SceneManager.GetActiveScene().name)
+            && ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+            ModuleHallwaySpawnFix.RestoreAuthoredRiveraPose();
+        if (!ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+        {
+            PreparePenTraceStoryProps();
+            PrepareReactionLightStoryBoard();
+        }
         ResolveCamera();
         EnsureOverlay();
         EnsureCinemaCamera();
@@ -175,8 +195,14 @@ public class StoryCutsceneDirector : MonoBehaviour
         if (playing)
         {
             HideObjectiveScreen();
-            PreparePenTraceStoryProps();
-            PrepareReactionLightStoryBoard();
+            if (ModuleScenes.IsColorSort(SceneManager.GetActiveScene().name)
+                && ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+                ModuleHallwaySpawnFix.RestoreAuthoredRiveraPose();
+            if (!ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+            {
+                PreparePenTraceStoryProps();
+                PrepareReactionLightStoryBoard();
+            }
         }
     }
 
@@ -193,8 +219,14 @@ public class StoryCutsceneDirector : MonoBehaviour
         if (playing)
         {
             HideObjectiveScreen();
-            PreparePenTraceStoryProps();
-            PrepareReactionLightStoryBoard();
+            if (ModuleScenes.IsColorSort(SceneManager.GetActiveScene().name)
+                && ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+                ModuleHallwaySpawnFix.RestoreAuthoredRiveraPose();
+            if (!ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+            {
+                PreparePenTraceStoryProps();
+                PrepareReactionLightStoryBoard();
+            }
         }
 
         if (!cinemaActive || hmdCamera == null || cinemaCam == null)
@@ -210,9 +242,23 @@ public class StoryCutsceneDirector : MonoBehaviour
         skipRequested = false;
         HideObjectiveScreen();
         LockWalk(true);
-        PreparePenTraceStoryProps();
-        PrepareReactionLightStoryBoard();
+        if (!ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+        {
+            PreparePenTraceStoryProps();
+            PrepareReactionLightStoryBoard();
+        }
 
+        if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+        {
+            HideOverlay();
+            yield return null;
+            if (!skipRequested)
+                yield return PlayGuidedOpeningCinema();
+            FinishStory();
+            yield break;
+        }
+
+        Debug.Log("[StoryCutscene] Simulation narrative cinema for " + SceneManager.GetActiveScene().name);
         List<StoryShot> shots = BuildShots();
         EnsureOverlay();
         SetCaption(string.Empty);
@@ -265,6 +311,19 @@ public class StoryCutsceneDirector : MonoBehaviour
         FinishStory();
     }
 
+    IEnumerator PlayGuidedOpeningCinema()
+    {
+        string scene = SceneManager.GetActiveScene().name;
+        if (ModuleScenes.IsColorSort(scene))
+            yield return ObjectPlacementIntroDirector.PlayGuidedCinematicDemo(this);
+        else if (ModuleScenes.IsPenTrace(scene))
+            yield return PenTraceIntroDirector.PlayGuidedCinematicDemo(this);
+        else if (ModuleScenes.IsBallDrop(scene))
+            yield return BallDropIntroDirector.PlayGuidedCinematicDemo(this);
+        else if (ModuleScenes.IsReactionLight(scene))
+            yield return ReactionLightIntroDirector.PlayGuidedCinematicDemo(this);
+    }
+
     void FinishStory()
     {
         if (finishedThisScene)
@@ -289,6 +348,9 @@ public class StoryCutsceneDirector : MonoBehaviour
         PreparePenTraceStoryProps();
         HideReactionLightStoryBoard();
         UnlockWalkAfterStory();
+        if (ModuleScenes.IsColorSort(SceneManager.GetActiveScene().name)
+            && ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
+            ModuleHallwaySpawnFix.PlaceNpcNearUserNow();
     }
 
     static void PreparePenTraceStoryProps()
@@ -361,7 +423,7 @@ public class StoryCutsceneDirector : MonoBehaviour
             AddShot(shots, setup != null ? setup.shotPoleOverview : null,
                 "The training court is ready.");
             shots.Add(new StoryShot { lookAtRivera = true, caption = string.Empty });
-            AddShot(shots, setup != null ? setup.shotLeftCatch : null,
+            AddShot(shots, ResolveBallDropEnterCourtShot(setup),
                 "Enter the half court.");
         }
         else if (ModuleScenes.IsReactionLight(scene))
@@ -381,6 +443,42 @@ public class StoryCutsceneDirector : MonoBehaviour
     static void AddShot(List<StoryShot> shots, Transform marker, string caption)
     {
         shots.Add(new StoryShot { marker = marker, caption = caption ?? string.Empty });
+    }
+
+    static Transform ResolveBallDropEnterCourtShot(BallDropIntroSceneSetup setup)
+    {
+        if (setup != null && setup.shotLeftCatch != null)
+            return setup.shotLeftCatch;
+
+        Transform named = FindNamed("Shot_LeftCatch");
+        if (named != null)
+            return named;
+
+        Transform existing = FindNamed("StoryShot_BallDropEnterCourt");
+        if (existing != null)
+            return existing;
+
+        Transform stance = FindNamed("TrainingStanceMarker");
+        Transform arc = FindNamed("BallDropOverheadArc");
+        Vector3 look = arc != null ? arc.position + Vector3.up * 0.85f
+            : (stance != null ? stance.position + Vector3.forward * 1.4f + Vector3.up * 0.9f : Vector3.up);
+        Vector3 from = stance != null ? stance.position : look + Vector3.back * 1.8f;
+        Vector3 away = from - look;
+        away.y = 0f;
+        if (away.sqrMagnitude < 0.01f)
+            away = Vector3.back;
+        away.Normalize();
+
+        GameObject shot = new GameObject("StoryShot_BallDropEnterCourt");
+        shot.transform.position = from + away * 1.55f + Vector3.up * 1.48f;
+        shot.transform.rotation = Quaternion.LookRotation((look - shot.transform.position).normalized, Vector3.up);
+        return shot.transform;
+    }
+
+    static Transform FindNamed(string name)
+    {
+        GameObject go = GameObject.Find(name);
+        return go != null ? go.transform : null;
     }
 
     void SnapToShot(StoryShot shot)

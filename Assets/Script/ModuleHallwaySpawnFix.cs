@@ -21,6 +21,10 @@ public class ModuleHallwaySpawnFix : MonoBehaviour
     const float PadTowardUser = 0.72f;
 
     static ModuleHallwaySpawnFix active;
+    static string authoredRiveraScene;
+    static Vector3 authoredRiveraPos;
+    static Quaternion authoredRiveraRot;
+    static bool authoredRiveraCached;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void AutoStart()
@@ -32,6 +36,8 @@ public class ModuleHallwaySpawnFix : MonoBehaviour
 
     static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        if (authoredRiveraCached && authoredRiveraScene != scene.name)
+            authoredRiveraCached = false;
         TryCreate(scene);
     }
 
@@ -76,6 +82,10 @@ public class ModuleHallwaySpawnFix : MonoBehaviour
         if (!scene.IsValid() || !ModuleScenes.IsPlayModule(scene.name))
             return;
 
+        if (authoredRiveraCached && authoredRiveraScene != scene.name)
+            authoredRiveraCached = false;
+        CacheAuthoredRiveraPose(scene.name);
+
         bool keepHallway = ModuleScenes.IsReactionLight(scene.name);
         if (!keepHallway)
             HideHallwayKeepFloorAndLights();
@@ -87,12 +97,73 @@ public class ModuleHallwaySpawnFix : MonoBehaviour
 
         PlaceSpawnMarker(spawn, look);
         SnapUser(spawn, look);
-        PlaceNpcNearUser(spawn, look);
+        if (ModuleScenes.IsColorSort(scene.name)
+            && ModuleScenes.IsGuided(scene.name)
+            && !LorRDevSettings.SkipCutscenesAndDialogue)
+            RestoreAuthoredRiveraPose();
+        else
+            PlaceNpcNearUser(spawn, look);
     }
 
     public static bool HallwayShouldStay(string sceneName)
     {
         return ModuleScenes.IsReactionLight(sceneName);
+    }
+
+    public static bool TryGetAuthoredRiveraPose(out Vector3 pos, out Quaternion rot)
+    {
+        pos = authoredRiveraPos;
+        rot = authoredRiveraRot;
+        if (!authoredRiveraCached)
+            return false;
+        string sceneName = SceneManager.GetActiveScene().name;
+        return sceneName == authoredRiveraScene;
+    }
+
+    public static void RestoreAuthoredRiveraPose()
+    {
+        Vector3 pos;
+        Quaternion rot;
+        if (!TryGetAuthoredRiveraPose(out pos, out rot))
+            return;
+
+        Transform rivera = FindNamed(RiveraName);
+        if (rivera == null)
+            return;
+
+        rivera.SetPositionAndRotation(pos, rot);
+        DrRiveraMotion motion = rivera.GetComponent<DrRiveraMotion>();
+        if (motion != null)
+            motion.TurnTo(rot);
+    }
+
+    public static void PlaceNpcNearUserNow()
+    {
+        Scene scene = SceneManager.GetActiveScene();
+        if (!scene.IsValid() || !ModuleScenes.IsPlayModule(scene.name))
+            return;
+
+        Vector3 spawn;
+        Vector3 look;
+        if (!TryResolveTrainingPose(scene.name, out spawn, out look))
+            return;
+
+        PlaceNpcNearUser(spawn, look);
+    }
+
+    static void CacheAuthoredRiveraPose(string sceneName)
+    {
+        if (authoredRiveraCached && authoredRiveraScene == sceneName)
+            return;
+
+        Transform rivera = FindNamed(RiveraName);
+        if (rivera == null)
+            return;
+
+        authoredRiveraPos = rivera.position;
+        authoredRiveraRot = rivera.rotation;
+        authoredRiveraScene = sceneName;
+        authoredRiveraCached = true;
     }
 
     static void HideHallwayKeepFloorAndLights()

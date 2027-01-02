@@ -77,14 +77,13 @@ public static class GuidedFlowAssist
 
     public static string ModeForUnguidedLaunch(string profileId, string moduleId, int phase)
     {
-        return NeedsGuidedFirst(profileId, moduleId, phase)
-            ? ProgressionConfig.ModeGuided
-            : ProgressionConfig.ModeUnguided;
+        // Simulation / Unguided stays on the Simulation scene so Batch I can play the story cutscene.
+        return ProgressionConfig.ModeUnguided;
     }
 
     public static string SceneForUnguidedLaunch(string profileId, string moduleId, int phase)
     {
-        return ModuleScenes.SceneForMode(moduleId, ModeForUnguidedLaunch(profileId, moduleId, phase));
+        return ModuleScenes.SimulationSceneName(moduleId);
     }
 
     static string CompletionKey(string profileId, string moduleId, int phase)

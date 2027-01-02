@@ -27,7 +27,7 @@ Resolved from the Revision List + the override above:
 | D4 | Keep Unguided Reaction Light 30 / 45 / 60 / 90 s × 3. The revision did not change those times. |
 | D5 | Remove hallway on OP, Pen Tracing, Ball Drop. Do not remove Reaction Light hallway. |
 | D6 | Remove the basketball ring / hoop from Ball Drop. Do not rebuild the whole space. Keep bible drop rules and Ball Drop Phase I Unguided baseline. |
-| D8 | After selecting that module: story cutscene, then objective + Start. Guided and Unguided both play it. Use storyboard cutscene cues. Do not invent canon dialogue. |
+| D8 | Simulation only: after selecting that module, story cutscene, then objective + Start. Use storyboard cutscene cues. Do not invent canon dialogue. Do not change Guided opening cutscene. |
 
 Still open, because the Revision List does not name the replacement:
 
@@ -69,7 +69,7 @@ Implement once, then verify on Object Placement, Pen Tracing, Ball Drop, and Rea
 
 **Still open (high impact):** How to Play is not a gate. Progress dashboard is a stub. Calendar is a separate menu. Rest-day / 5-day consecutive lock still exist. Admin Mode is not a real gated mode.
 
-**Done in build (re-checked 2027-01-02, scene/code audit):** Batch B wording. Pause + Skip + User labels. Splash/objective pose. Eye vignette. OP miss/bin/conveyor. Guided + Unguided results fill. Batch I story cutscene then objective/Start. Batch J: OP / Pen Tracing / Ball Drop hallway walls off in the scene; spawn at the training stance; NPC near the user. Reaction Light keeps the hallway; NPC and dialogue circle are in reach. Batch K: Guided approach/hand-near, highlight, one action at a time on all 4 modules. Batch M: Pen Tracing accuracy, Guided path follow, off-path reset + NPC retry, Practice Set retry. Batch N: Ball Drop hoop removed; drop-point cues; look-up / non-dominant catch objective. Batch O: Guided skips the Unguided Practice Set wait; Unguided stays 30/45/60/90s; 9999 gone; Reaction Light objective text. Headset Play Mode still needed before closing those batches with the team.
+**Done in build (re-checked 2027-01-02, scene/code audit):** Batch B wording. Pause + Skip + User labels. Splash/objective pose. Eye vignette. OP miss/bin/conveyor. Guided + Unguided results fill. Batch I: Simulation story cutscene then objective/Start. Guided opening cutscene left unchanged. Batch J: OP / Pen Tracing / Ball Drop hallway walls off in the scene; spawn at the training stance; NPC near the user. Reaction Light keeps the hallway; NPC and dialogue circle are in reach. Batch K: Guided approach/hand-near, highlight, one action at a time on all 4 modules. Batch M: Pen Tracing accuracy, Guided path follow, off-path reset + NPC retry, Practice Set retry. Batch N: Ball Drop hoop removed; drop-point cues; look-up / non-dominant catch objective. Batch O: Guided skips the Unguided Practice Set wait; Unguided stays 30/45/60/90s; 9999 gone; Reaction Light objective text. Headset Play Mode still needed before closing those batches with the team.
 
 ---
 
@@ -127,11 +127,11 @@ I-12, II-B-15 red side cue, II-D-12 stronger correct/incorrect.
 
 Cutscene immediately after selecting **that** module → then objective + Start. Narrative, not a tutorial.
 
-D8 is resolved: story cutscene after selecting that module, then objective + Start. Guided and Unguided both play it.
+D8 is resolved: cutscene after selecting that module, then objective + Start.
 
-**Done in build:** Opening cinema is the story cutscene on all 8 play scenes. Simulation no longer opens the old tutorial cinema. Objective + Start appear after the cutscene.
+**Done in build:** Simulation opening is a narrative story cutscene, not a tutorial, then objective + Start. Guided opening cutscene is left unchanged.
 
-**Check:** Mode Select → story cutscene → objective/Start → sim. No leftover “tutorial demo as the cutscene”. Guided vs Unguided both follow the agreed order.
+**Check:** Mode Select Simulation opens the Simulation scene. Then narrative story cutscene, not tutorial, then objective/Start. Do not change Guided scenes or Guided opening.
 
 ### Batch J — Hallway, spawn, NPC near user
 
