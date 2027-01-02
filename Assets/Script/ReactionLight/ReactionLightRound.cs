@@ -155,6 +155,7 @@ public class ReactionLightRound : MonoBehaviour
         EnsureWorldStartButton();
         HideWord();
         SetNamedActive("ResultsScreen", false);
+        ClearPlaceholderHud();
         ShowObjective();
     }
 
@@ -310,7 +311,10 @@ public class ReactionLightRound : MonoBehaviour
     {
         if (running || countingDown)
             return;
-        if (!ReactionLightGuidedMode.IsActive && !ReactionLightIntroDirector.IsTrainingUnlocked)
+        // Guided is instructional only — do not start the Unguided 30/45/60/90s Practice Set.
+        if (ReactionLightGuidedMode.IsActive)
+            return;
+        if (!ReactionLightIntroDirector.IsTrainingUnlocked)
             return;
 
         ProfileManager.TryGetNonDominantLeft(out bool leftHand);
@@ -702,6 +706,8 @@ public class ReactionLightRound : MonoBehaviour
     {
         if (running || countingDown)
             return;
+        if (ReactionLightGuidedMode.IsActive)
+            return;
 
         useRightHand = rightHand;
         if (selectHand != null)
@@ -768,6 +774,9 @@ public class ReactionLightRound : MonoBehaviour
 
     void StartRound()
     {
+        if (ReactionLightGuidedMode.IsActive)
+            return;
+
         ActivePhase = ReactionLightPhaseConfig.ActivePhase;
         phaseSettings = ReactionLightPhaseConfig.Get(ActivePhase);
         setTotal = Mathf.Max(1, phaseSettings.setCount);
@@ -1587,6 +1596,30 @@ public class ReactionLightRound : MonoBehaviour
         FindTexts("Level Value", levelValues);
         FindTexts("Timer Value", timerValues);
         FindTexts("Sets Value", setValues);
+    }
+
+    /// <summary>II-D-13: never leave 9999 placeholder copy on the console or HUD.</summary>
+    void ClearPlaceholderHud()
+    {
+        TMP_Text[] labels = FindObjectsByType<TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < labels.Length; i++)
+        {
+            TMP_Text label = labels[i];
+            if (label == null || string.IsNullOrEmpty(label.text))
+                continue;
+            if (label.text.IndexOf("9999", System.StringComparison.Ordinal) < 0)
+                continue;
+
+            if (label.gameObject.name == "ResultLabel")
+                label.text = "Ready";
+            else
+                label.text = string.Empty;
+        }
+
+        if (boardUi == null)
+            boardUi = FindFirstObjectByType<ReactionLightBoard>(FindObjectsInactive.Include);
+        if (boardUi != null)
+            boardUi.ShowReady();
     }
 
     void HideWristHud()

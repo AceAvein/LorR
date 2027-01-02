@@ -69,7 +69,7 @@ Implement once, then verify on Object Placement, Pen Tracing, Ball Drop, and Rea
 
 **Still open (high impact):** How to Play is not a gate. Hallways still active. Pen Trace Guided off-path does not reset the line. Progress dashboard is a stub. Calendar is a separate menu. Rest-day / 5-day consecutive lock still exist. Admin Mode is not a real gated mode.
 
-**Done in build (re-checked 2027-01-02, scene/code audit):** Batch B wording. Pause + Skip + User labels. Splash/objective pose. Eye vignette. OP miss/bin/conveyor. Guided + Unguided results fill. Batch I story cutscene then objective/Start. Headset Play Mode still needed before closing those batches with the team.
+**Done in build (re-checked 2027-01-02, scene/code audit):** Batch B wording. Pause + Skip + User labels. Splash/objective pose. Eye vignette. OP miss/bin/conveyor. Guided + Unguided results fill. Batch I story cutscene then objective/Start. Batch O: Guided skips the Unguided Practice Set wait; Unguided stays 30/45/60/90s; 9999 gone; Reaction Light objective text. Headset Play Mode still needed before closing those batches with the team.
 
 ---
 
@@ -168,6 +168,8 @@ II-C-13..15. Depends on **D6**. Keep bible drop rules and Ball Drop Phase I Ungu
 ### Batch O — Reaction Light leftovers
 
 II-D-11, II-D-13, II-D-14. D3 / D4 are resolved: shorten Guided Practice wait only. Keep Unguided 30 / 45 / 60 / 90 s. 9999 already looks removed; confirm in Play Mode.
+
+**Done in build:** Guided does not start the Unguided timed Practice Set. Unguided stays 3 × 30 / 45 / 60 / 90 s. ResultLabel is Ready. Objective is Reaction Light poke text.
 
 **Check:** No 9999. Instruction text is Reaction Light. Practice wait is shorter only where agreed.
 

@@ -458,13 +458,13 @@
       {
         id: "O",
         title: "Reaction Light leftovers",
-        status: "TODO",
+        status: "DONE",
         blocked: [],
         goal: "Practice wait, 9999, Reaction Light instruction text. Keep Unguided 30/45/60/90s.",
         items: [
-          ["II-D-11", "TODO", "Shorten Guided Practice Set wait. Keep Unguided 30/45/60/90s."],
-          ["II-D-13", "CONFIRM", "9999 placeholder already gone from live scenes. Confirm in Play Mode."],
-          ["II-D-14", "CONFIRM", "Reaction Light objective now reads: poke the active lights with the non-dominant hand only. Word file wrongly said Ball Drop."]
+          ["II-D-11", "DONE", "Guided no longer waits through the Unguided Practice Set. Lesson ends on results. Unguided stays 3×30/45/60/90s."],
+          ["II-D-13", "DONE", "Live Reaction Light scenes show Ready, not 9999. Runtime also clears leftover 9999 copy."],
+          ["II-D-14", "DONE", "Reaction Light objective: poke the active lights with the non-dominant hand only."]
         ],
         check: ["No 9999 in Play Mode.", "Instruction text is Reaction Light.", "Practice wait shortened only where agreed."],
         prompt: "Fix ONLY Batch O of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch P or any other letter.\nFollow Docs/LorR_VR_Revision_List.md. Revision wins on conflict.\nReaction Light leftovers: II-D-11, II-D-13, II-D-14.\nShorten Guided Practice wait only. Keep Unguided 30/45/60/90s.\nWhen done, list what changed and what I should check."

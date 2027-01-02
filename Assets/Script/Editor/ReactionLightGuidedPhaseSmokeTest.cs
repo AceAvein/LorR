@@ -74,6 +74,13 @@ public static class ReactionLightGuidedPhaseSmokeTest
             Check(log, ref fails, !lesson.Contains("EndGuidedLessonAndStartPractice"),
                 "Guided does not call StartPractice");
 
+            string round = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "Script",
+                "ReactionLight", "ReactionLightRound.cs")));
+            Check(log, ref fails, round.Contains("if (ReactionLightGuidedMode.IsActive)"),
+                "Guided cannot start the Unguided timed Practice Set");
+            Check(log, ref fails, round.Contains("ClearPlaceholderHud"),
+                "Placeholder 9999 HUD is cleared");
+
             string modeSelect = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "..",
                 "Assets", "Scripts (Alyza)", "ModeSelectUI.cs")));
             Check(log, ref fails, modeSelect.Contains("GuidedSceneFromPending"), "ModeSelect loads Guided Reaction Light scene");

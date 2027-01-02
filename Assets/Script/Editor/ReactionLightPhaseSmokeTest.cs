@@ -27,8 +27,10 @@ public static class ReactionLightPhaseSmokeTest
         Check(log, ref fails, ReactionLightPhaseConfig.Get(1).setDurationSec == 30f && ReactionLightPhaseConfig.Get(1).setCount == 3, "Phase I 3×30s");
         Check(log, ref fails, Mathf.Approximately(ReactionLightPhaseConfig.Get(2).flashIntervalSec, 1.5f), "Phase II flash 1.5s");
         Check(log, ref fails, ReactionLightPhaseConfig.Get(2).mode == ReactionLightRuleMode.TwoColor, "Phase II TwoColor");
+        Check(log, ref fails, ReactionLightPhaseConfig.Get(2).setDurationSec == 45f && ReactionLightPhaseConfig.Get(2).setCount == 3, "Phase II 3×45s");
         Check(log, ref fails, Mathf.Approximately(ReactionLightPhaseConfig.Get(3).flashIntervalSec, 0.8f), "Phase III flash 0.8s");
         Check(log, ref fails, ReactionLightPhaseConfig.Get(3).mode == ReactionLightRuleMode.MultiAssign, "Phase III MultiAssign");
+        Check(log, ref fails, ReactionLightPhaseConfig.Get(3).setDurationSec == 60f && ReactionLightPhaseConfig.Get(3).setCount == 3, "Phase III 3×60s");
         Check(log, ref fails, Mathf.Approximately(ReactionLightPhaseConfig.Get(4).flashIntervalSec, 0.5f), "Phase IV flash 0.5s");
         Check(log, ref fails, ReactionLightPhaseConfig.Get(4).mode == ReactionLightRuleMode.ColorPosition, "Phase IV ColorPosition");
         Check(log, ref fails, ReactionLightPhaseConfig.Get(4).setDurationSec == 90f, "Phase IV 3×90s");

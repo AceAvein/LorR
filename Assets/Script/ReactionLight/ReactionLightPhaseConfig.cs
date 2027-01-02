@@ -3,6 +3,7 @@ using UnityEngine;
 /// <summary>
 /// Reaction Light Phase I–IV (same scene / 3 set rooms).
 /// Phase picks flash interval, set duration, and Trigger/Grip mapping.
+/// Unguided set times stay 30 / 45 / 60 / 90 s × 3. Guided does not run this timed Practice Set.
 /// </summary>
 public enum ReactionLightInputNeed
 {
