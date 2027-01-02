@@ -191,6 +191,16 @@ public class PenTraceGuidedLesson : MonoBehaviour
             PenTraceGuidedBeat beat = beats[i];
             if (beat.kind == PenTraceGuidedBeatKind.Talk)
             {
+                if (beat.line == PenTraceGuidedDialogue.PickAnyPen ||
+                    beat.line == PenTraceGuidedDialogue.ApproachTable1)
+                {
+                    Transform readyTarget = beat.line == PenTraceGuidedDialogue.PickAnyPen
+                        ? GuidedTeach.FindPenStation()
+                        : PenTraceBoards.FindSet(0);
+                    yield return GuidedTeach.WaitUntilReady(readyTarget);
+                    GuidedTeach.Highlight(readyTarget);
+                }
+
                 yield return Speak(beat.line);
                 yield return new WaitForSeconds(beat.waitAfter);
                 continue;
@@ -213,11 +223,13 @@ public class PenTraceGuidedLesson : MonoBehaviour
 
             if (beat.kind == PenTraceGuidedBeatKind.WaitNearTable)
             {
-                while (!IsNearTable1())
-                    yield return null;
+                Transform table = PenTraceBoards.FindSet(0);
+                yield return GuidedTeach.WaitUntilReady(table);
+                GuidedTeach.Highlight(table);
                 if (rivera != null)
                     rivera.Agree();
                 yield return new WaitForSeconds(beat.waitAfter);
+                GuidedTeach.Clear();
                 continue;
             }
 
@@ -238,10 +250,14 @@ public class PenTraceGuidedLesson : MonoBehaviour
 
             if (beat.kind == PenTraceGuidedBeatKind.WaitPenPickup)
             {
+                Transform pens = GuidedTeach.FindPenStation();
+                yield return GuidedTeach.WaitUntilReady(pens);
+                GuidedTeach.Highlight(pens);
                 if (penSelect != null)
                     penSelect.AllowGuidedPlayerPickup();
 
                 yield return WaitForPenPickupForever();
+                GuidedTeach.Clear();
                 if (rivera != null)
                     rivera.Agree();
                 yield return new WaitForSeconds(beat.waitAfter);
@@ -253,10 +269,14 @@ public class PenTraceGuidedLesson : MonoBehaviour
             if (beat.kind == PenTraceGuidedBeatKind.TriggerDemo)
             {
                 // Legacy Phase II–IV path.
+                Transform pens = GuidedTeach.FindPenStation();
+                yield return GuidedTeach.WaitUntilReady(pens);
+                GuidedTeach.Highlight(pens);
                 yield return Speak(beat.line);
                 if (penSelect != null)
                     penSelect.AllowGuidedPlayerPickup();
                 yield return WaitForPenPickupForever();
+                GuidedTeach.Clear();
                 yield return WaitForTriggerSqueeze(ndhRight);
                 if (rivera != null)
                     rivera.Agree();
@@ -274,8 +294,12 @@ public class PenTraceGuidedLesson : MonoBehaviour
                 rivera.SetTalking(true);
             }
 
+            Transform board = PenTraceBoards.FindSet(0);
+            yield return GuidedTeach.WaitUntilReady(board);
+            GuidedTeach.Highlight(board);
             yield return Speak(beat.line);
             yield return WaitForSuccessfulTrace(beat);
+            GuidedTeach.Clear();
             yield return Speak(PenTraceGuidedDialogue.NiceTrace);
             if (rivera != null)
                 rivera.Agree();
@@ -287,6 +311,7 @@ public class PenTraceGuidedLesson : MonoBehaviour
         if (patterns != null)
             patterns.HideGuidedPath();
 
+        GuidedTeach.Clear();
         SetTalkVisible(false);
         if (rivera != null)
             rivera.PlayObserve();

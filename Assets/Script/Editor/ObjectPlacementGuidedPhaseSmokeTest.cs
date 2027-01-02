@@ -109,6 +109,10 @@ public static class ObjectPlacementGuidedPhaseSmokeTest
                 "Guided ends with results (no practice round)");
             Check(log, ref fails, !lesson.Contains("EndGuidedLessonAndStartPractice"),
                 "Guided does not call StartPractice");
+            Check(log, ref fails, lesson.Contains("GuidedTeach.WaitUntilReady"),
+                "Guided waits for approach / hand near");
+            Check(log, ref fails, lesson.Contains("GuidedTeach.Highlight"),
+                "Guided highlights the current object");
             Check(log, ref fails, lesson.Contains("WaitGesture") || lesson.Contains("WaitForControllerGesture"),
                 "Guided lesson waits for controller gestures");
             Check(log, ref fails, lesson.Contains("WaitForStartButtonPress") || lesson.Contains("WaitStartButton"),

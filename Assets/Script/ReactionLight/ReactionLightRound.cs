@@ -363,6 +363,17 @@ public class ReactionLightRound : MonoBehaviour
             boardUi.ShowReady();
     }
 
+    public Transform GuidedLiveTargetTransform()
+    {
+        for (int i = 0; i < liveTargets.Count; i++)
+        {
+            if (liveTargets[i] != null && liveTargets[i].transform != null)
+                return liveTargets[i].transform;
+        }
+
+        return null;
+    }
+
     public void GuidedSpawnTutorialFlash(ReactionLightGuidedBeat beat)
     {
         if (!guidedLessonShell)

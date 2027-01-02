@@ -137,6 +137,14 @@ public class ReactionLightGuidedLesson : MonoBehaviour
             ReactionLightGuidedBeat beat = beats[i];
             if (beat.kind == ReactionLightGuidedBeatKind.Talk)
             {
+                if (beat.line == ReactionLightGuidedDialogue.TeachStartButton ||
+                    beat.line == ReactionLightGuidedDialogue.PressStartNow)
+                {
+                    Transform startTalk = GuidedTeach.FindStartButton();
+                    yield return GuidedTeach.WaitUntilReady(startTalk);
+                    GuidedTeach.Highlight(startTalk);
+                }
+
                 yield return Speak(beat.line);
                 yield return new WaitForSeconds(beat.waitAfter);
                 continue;
@@ -165,7 +173,11 @@ public class ReactionLightGuidedLesson : MonoBehaviour
 
             if (beat.kind == ReactionLightGuidedBeatKind.WaitStartButton)
             {
+                Transform startButton = GuidedTeach.FindStartButton();
+                yield return GuidedTeach.WaitUntilReady(startButton);
+                GuidedTeach.Highlight(startButton);
                 yield return WaitForStartButtonPress();
+                GuidedTeach.Clear();
                 if (rivera != null)
                     rivera.Agree();
                 yield return new WaitForSeconds(beat.waitAfter);
@@ -174,8 +186,10 @@ public class ReactionLightGuidedLesson : MonoBehaviour
 
             if (beat.kind == ReactionLightGuidedBeatKind.WaitGesture)
             {
+                GuidedTeach.HighlightHand();
                 yield return Speak(beat.line);
                 yield return WaitForControllerGesture(beat);
+                GuidedTeach.Clear();
                 if (rivera != null)
                     rivera.Agree();
                 yield return new WaitForSeconds(beat.waitAfter);
@@ -192,8 +206,11 @@ public class ReactionLightGuidedLesson : MonoBehaviour
                 rivera.SetTalking(true);
             }
 
+            Transform board = GuidedTeach.FindReactionBoard();
+            yield return GuidedTeach.WaitUntilReady(board);
             yield return Speak(beat.line);
             yield return WaitForSuccessfulFlash(beat);
+            GuidedTeach.Clear();
             if (rivera != null)
                 rivera.Agree();
             yield return new WaitForSeconds(beat.waitAfter);
@@ -201,6 +218,7 @@ public class ReactionLightGuidedLesson : MonoBehaviour
                 rivera.SetTalking(true);
         }
 
+        GuidedTeach.Clear();
         SetTalkVisible(false);
         if (rivera != null)
             rivera.PlayObserve();
@@ -243,6 +261,8 @@ public class ReactionLightGuidedLesson : MonoBehaviour
                 yield break;
 
             round.GuidedSpawnTutorialFlash(beat);
+            Transform live = round.GuidedLiveTargetTransform();
+            GuidedTeach.Highlight(live != null ? live : GuidedTeach.FindReactionBoard());
             while (round.GuidedAwaitingTutorialResult)
                 yield return null;
 

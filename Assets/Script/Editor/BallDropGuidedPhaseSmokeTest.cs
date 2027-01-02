@@ -76,6 +76,10 @@ public static class BallDropGuidedPhaseSmokeTest
                 "Guided ends with results (no practice round)");
             Check(log, ref fails, !lesson.Contains("StartGuidedPracticeAfterLesson"),
                 "Guided does not call StartPractice");
+            Check(log, ref fails, lesson.Contains("GuidedTeach.WaitUntilReady"),
+                "Guided waits for approach / hand near");
+            Check(log, ref fails, lesson.Contains("GuidedTeach.Highlight"),
+                "Guided highlights the current object");
 
             string modeSelect = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "..",
                 "Assets", "Scripts (Alyza)", "ModeSelectUI.cs")));

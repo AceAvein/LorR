@@ -69,7 +69,7 @@ Implement once, then verify on Object Placement, Pen Tracing, Ball Drop, and Rea
 
 **Still open (high impact):** How to Play is not a gate. Hallways still active. Progress dashboard is a stub. Calendar is a separate menu. Rest-day / 5-day consecutive lock still exist. Admin Mode is not a real gated mode.
 
-**Done in build (re-checked 2027-01-02, scene/code audit):** Batch B wording. Pause + Skip + User labels. Splash/objective pose. Eye vignette. OP miss/bin/conveyor. Guided + Unguided results fill. Batch I story cutscene then objective/Start. Batch M: Pen Tracing accuracy, Guided path follow, off-path reset + NPC retry, Practice Set retry. Batch O: Guided skips the Unguided Practice Set wait; Unguided stays 30/45/60/90s; 9999 gone; Reaction Light objective text. Headset Play Mode still needed before closing those batches with the team.
+**Done in build (re-checked 2027-01-02, scene/code audit):** Batch B wording. Pause + Skip + User labels. Splash/objective pose. Eye vignette. OP miss/bin/conveyor. Guided + Unguided results fill. Batch I story cutscene then objective/Start. Batch K: Guided approach/hand-near, highlight, one action at a time on all 4 modules. Batch M: Pen Tracing accuracy, Guided path follow, off-path reset + NPC retry, Practice Set retry. Batch O: Guided skips the Unguided Practice Set wait; Unguided stays 30/45/60/90s; 9999 gone; Reaction Light objective text. Headset Play Mode still needed before closing those batches with the team.
 
 ---
 
@@ -142,6 +142,8 @@ D5 is resolved: remove hallway on OP, Pen Tracing, Ball Drop. Keep Reaction Ligh
 ### Batch K — Shared Guided teaching (all four modules)
 
 One instruction at a time, advance only after the correct action, start when the user approaches / hand is near, highlight the object to use. OP and Ball Drop stay instructional-only. Pen Tracing keeps Practice Set retry.
+
+**Done in build:** All four Guided lessons wait for the correct action, start interactive steps after approach + non-dominant hand near, and highlight the current object. OP and Ball Drop still have no Practice Set.
 
 **Check:** Guided on all four modules. Wrong action does not skip ahead. Highlight appears on the current target.
 

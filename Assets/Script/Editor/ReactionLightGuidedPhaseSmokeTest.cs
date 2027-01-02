@@ -73,6 +73,10 @@ public static class ReactionLightGuidedPhaseSmokeTest
                 "Guided ends with results (no practice round)");
             Check(log, ref fails, !lesson.Contains("EndGuidedLessonAndStartPractice"),
                 "Guided does not call StartPractice");
+            Check(log, ref fails, lesson.Contains("GuidedTeach.WaitUntilReady"),
+                "Guided waits for approach / hand near");
+            Check(log, ref fails, lesson.Contains("GuidedTeach.Highlight"),
+                "Guided highlights the current object");
 
             string round = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "Script",
                 "ReactionLight", "ReactionLightRound.cs")));

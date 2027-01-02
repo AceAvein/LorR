@@ -171,6 +171,14 @@ public class BallDropGuidedLesson : MonoBehaviour
             BallDropGuidedBeat beat = beats[i];
             if (beat.kind == BallDropGuidedBeatKind.Talk)
             {
+                if (beat.line == BallDropGuidedDialogue.TeachStartButton ||
+                    beat.line == BallDropGuidedDialogue.PressStartNow)
+                {
+                    Transform startTalk = GuidedTeach.FindStartButton();
+                    yield return GuidedTeach.WaitUntilReady(startTalk);
+                    GuidedTeach.Highlight(startTalk);
+                }
+
                 yield return Speak(beat.line);
                 yield return new WaitForSeconds(beat.waitAfter);
                 continue;
@@ -178,8 +186,10 @@ public class BallDropGuidedLesson : MonoBehaviour
 
             if (beat.kind == BallDropGuidedBeatKind.WaitGesture)
             {
+                GuidedTeach.HighlightHand();
                 yield return Speak(beat.line);
                 yield return WaitForControllerGesture(beat);
+                GuidedTeach.Clear();
                 if (rivera != null)
                     rivera.Agree();
                 yield return new WaitForSeconds(beat.waitAfter);
@@ -188,7 +198,11 @@ public class BallDropGuidedLesson : MonoBehaviour
 
             if (beat.kind == BallDropGuidedBeatKind.WaitStartButton)
             {
+                Transform startButton = GuidedTeach.FindStartButton();
+                yield return GuidedTeach.WaitUntilReady(startButton);
+                GuidedTeach.Highlight(startButton);
                 yield return WaitForStartButtonPress();
+                GuidedTeach.Clear();
                 if (rivera != null)
                     rivera.Agree();
                 yield return new WaitForSeconds(beat.waitAfter);
@@ -224,8 +238,11 @@ public class BallDropGuidedLesson : MonoBehaviour
                 rivera.SetTalking(true);
             }
 
+            Transform drop = dropSystem != null ? dropSystem.transform : GuidedTeach.FindNamed("BallDropSystem");
+            yield return GuidedTeach.WaitUntilReady(drop);
             yield return Speak(beat.line);
             yield return WaitForSuccessfulCatch(beat);
+            GuidedTeach.Clear();
             yield return Speak(BallDropGuidedDialogue.NiceCatch);
             if (rivera != null)
                 rivera.Agree();
@@ -234,6 +251,7 @@ public class BallDropGuidedLesson : MonoBehaviour
                 rivera.SetTalking(true);
         }
 
+        GuidedTeach.Clear();
         SetTalkVisible(false);
         if (rivera != null)
             rivera.PlayObserve();
@@ -301,6 +319,7 @@ public class BallDropGuidedLesson : MonoBehaviour
                 continue; // Never proceed without a real catch.
             }
 
+            GuidedTeach.Highlight(spawned.transform);
             while (round.GuidedAwaitingTutorialResult)
                 yield return null;
 

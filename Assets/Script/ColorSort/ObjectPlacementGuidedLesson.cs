@@ -160,20 +160,40 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
             switch (beat.kind)
             {
                 case ObjectPlacementGuidedBeatKind.Talk:
+                    if (beat.line == ObjectPlacementGuidedDialogue.TeachStartButton ||
+                        beat.line == ObjectPlacementGuidedDialogue.PressStartNow)
+                    {
+                        Transform startTalk = GuidedTeach.FindStartButton();
+                        yield return GuidedTeach.WaitUntilReady(startTalk);
+                        GuidedTeach.Highlight(startTalk);
+                    }
+                    else if (beat.line == ObjectPlacementGuidedDialogue.YourTurnBoxes)
+                    {
+                        Transform boxTalk = phaseRound != null ? phaseRound.GuidedDeliveryBox(0) : null;
+                        yield return GuidedTeach.WaitUntilReady(boxTalk);
+                        GuidedTeach.Highlight(boxTalk);
+                    }
+
                     yield return Speak(beat.line);
                     yield return new WaitForSeconds(beat.waitAfter);
                     break;
 
                 case ObjectPlacementGuidedBeatKind.WaitGesture:
+                    GuidedTeach.HighlightHand();
                     yield return Speak(beat.line);
                     yield return WaitForControllerGesture(beat);
+                    GuidedTeach.Clear();
                     if (rivera != null)
                         rivera.Agree();
                     yield return new WaitForSeconds(beat.waitAfter);
                     break;
 
                 case ObjectPlacementGuidedBeatKind.WaitStartButton:
+                    Transform startButton = GuidedTeach.FindStartButton();
+                    yield return GuidedTeach.WaitUntilReady(startButton);
+                    GuidedTeach.Highlight(startButton);
                     yield return WaitForStartButtonPress();
+                    GuidedTeach.Clear();
                     if (rivera != null)
                         rivera.Agree();
                     yield return new WaitForSeconds(beat.waitAfter);
@@ -220,6 +240,11 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
                         rivera.SetTalking(true);
                     }
 
+                    Transform yellowBox = phaseRound != null ? phaseRound.GuidedDeliveryBox(0) : null;
+                    Transform redBox = phaseRound != null ? phaseRound.GuidedDeliveryBox(1) : null;
+                    yield return GuidedTeach.WaitUntilReady(yellowBox != null ? yellowBox : redBox);
+                    GuidedTeach.Highlight(yellowBox, redBox);
+
                     if (phaseRound != null)
                     {
                         phaseRound.GuidedBeginAwaitBoxDelivery();
@@ -227,6 +252,7 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
                             yield return null;
                     }
 
+                    GuidedTeach.Clear();
                     if (rivera != null)
                         rivera.Agree();
                     yield return new WaitForSeconds(beat.waitAfter);
@@ -236,6 +262,9 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
 
                 case ObjectPlacementGuidedBeatKind.EnsureConveyor:
                     // Legacy Phase II–IV: wait for world Start if belt not running.
+                    Transform conveyorStart = GuidedTeach.FindStartButton();
+                    yield return GuidedTeach.WaitUntilReady(conveyorStart);
+                    GuidedTeach.Highlight(conveyorStart);
                     yield return Speak(beat.line);
                     if (phaseRound != null && !phaseRound.BeltIsRunning)
                     {
@@ -243,6 +272,8 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
                         while (phaseRound.GuidedAwaitingStartButton)
                             yield return null;
                     }
+
+                    GuidedTeach.Clear();
 
                     yield return new WaitForSeconds(beat.waitAfter);
                     break;
@@ -255,8 +286,11 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
                         rivera.SetTalking(true);
                     }
 
+                    Transform placeStation = station != null ? station.transform : null;
+                    yield return GuidedTeach.WaitUntilReady(placeStation);
                     yield return Speak(beat.line);
                     yield return WaitForCorrectPlacement(beat.placeKind);
+                    GuidedTeach.Clear();
                     yield return Speak(ObjectPlacementGuidedDialogue.NicePlace);
                     if (rivera != null)
                         rivera.Agree();
@@ -267,6 +301,7 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
             }
         }
 
+        GuidedTeach.Clear();
         SetTalkVisible(false);
         if (rivera != null)
             rivera.PlayObserve();
@@ -319,6 +354,14 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
                 phaseRound.GuidedEnsureConveyorRunning();
 
             phaseRound.GuidedSpawnTutorialItem(kind);
+
+            float itemWaitUntil = Time.time + 2f;
+            while (phaseRound.GuidedLiveItemTransform() == null && Time.time < itemWaitUntil)
+                yield return null;
+
+            Transform item = phaseRound.GuidedLiveItemTransform();
+            Transform box = phaseRound.GuidedBoxForKind(kind);
+            GuidedTeach.Highlight(item, box);
 
             while (phaseRound.GuidedHasUnresolvedTutorialItem)
                 yield return null;

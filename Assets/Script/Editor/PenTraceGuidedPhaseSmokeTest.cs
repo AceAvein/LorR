@@ -83,6 +83,10 @@ public static class PenTraceGuidedPhaseSmokeTest
                 "Guided does not call StartPractice");
             Check(log, ref fails, !lesson.Contains("PlaceAtDesk"),
                 "Guided does not teleport to desk (player walks to Table 1)");
+            Check(log, ref fails, lesson.Contains("GuidedTeach.WaitUntilReady"),
+                "Guided waits for approach / hand near");
+            Check(log, ref fails, lesson.Contains("GuidedTeach.Highlight"),
+                "Guided highlights pens / board");
             Check(log, ref fails, lesson.Contains("GuidedOffPath"),
                 "Guided listens for off-path");
             Check(log, ref fails, lesson.Contains("PlayObserve"),

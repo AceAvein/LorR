@@ -924,6 +924,31 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
 
     public bool GuidedLastTutorialCorrect => guidedLastTutorialCorrect;
 
+    public Transform GuidedLiveItemTransform()
+    {
+        for (int i = 0; i < live.Count; i++)
+        {
+            if (live[i] != null)
+                return live[i].transform;
+        }
+
+        return null;
+    }
+
+    public Transform GuidedBoxForKind(ObjectPlacementGroceryKind kind)
+    {
+        return BoxTransform(ObjectPlacementPhaseConfig.BoxForKind(kind));
+    }
+
+    public Transform GuidedDeliveryBox(int index)
+    {
+        if (index == 0)
+            return yellowBox;
+        if (index == 1)
+            return redBox;
+        return null;
+    }
+
     /// <summary>Obsolete path — Guided must not start Simulation play.</summary>
     public void EndGuidedLessonAndStartPractice()
     {
