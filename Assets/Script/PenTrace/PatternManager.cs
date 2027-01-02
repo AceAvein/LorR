@@ -78,6 +78,7 @@ public class PatternManager : MonoBehaviour
                 if (patterns[i] != null)
                     patterns[i].SetActive(false);
             }
+            HideAllSetCompletePrompts();
             return;
         }
 
@@ -439,6 +440,13 @@ public class PatternManager : MonoBehaviour
         HideTrainingPatternForSetPrompt();
 
         HideAllSetCompletePrompts();
+        // Table 1 paper stays blank. Next-table text is only for later desks.
+        if (CurrentSetIndex <= 0)
+        {
+            yield return new WaitForSeconds(Mathf.Max(0.5f, holdSeconds));
+            yield break;
+        }
+
         GameObject prompt = FindSetCompletePrompt(CurrentSetIndex);
         if (prompt != null)
         {
@@ -480,7 +488,7 @@ public class PatternManager : MonoBehaviour
         }
     }
 
-    void HideAllSetCompletePrompts()
+    public void HideAllSetCompletePrompts()
     {
         for (int i = 0; i < PenTraceBoards.SetCount; i++)
         {
@@ -488,6 +496,19 @@ public class PatternManager : MonoBehaviour
             if (prompt != null)
                 prompt.SetActive(false);
         }
+    }
+
+    public static void HideTable1SetCompletePrompt()
+    {
+        Transform paper = PenTraceBoards.FindSet(0);
+        if (paper == null)
+            return;
+
+        Transform child = paper.Find(PenTraceSetCompletePrompt.AnchorName + "/" + PenTraceSetCompletePrompt.ObjectName);
+        if (child == null)
+            child = paper.Find(PenTraceSetCompletePrompt.ObjectName);
+        if (child != null)
+            child.gameObject.SetActive(false);
     }
 
     static GameObject FindSetCompletePrompt(int setIndex)

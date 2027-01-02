@@ -542,18 +542,25 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
 
     void ShowObjective()
     {
+        if (StoryCutsceneDirector.IsBlockingObjective())
+        {
+            if (objectiveScreen != null)
+                objectiveScreen.SetActive(false);
+            return;
+        }
+
         if (objectiveScreen != null)
             objectiveScreen.SetActive(true);
     }
 
     void OnStartPressed()
     {
-        // Guided: UI Btn_Start never starts Simulation. World Start is Btn_Start_World.
+        if (!StoryCutsceneDirector.CanPressStart())
+            return;
+
+        // Guided: Objective Start begins the lesson after the story cutscene.
         if (ObjectPlacementGuidedMode.IsActive)
         {
-            if (objectiveScreen != null)
-                objectiveScreen.SetActive(false);
-
             if (GuidedConsumeStartButtonPress())
                 return;
 
@@ -561,16 +568,15 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
             if (lesson == null)
                 lesson = Object.FindAnyObjectByType<ObjectPlacementGuidedLesson>();
 
-            // Lesson auto-boots; ignore stray UI Start while teaching / after Results.
-            if (lesson != null && (lesson.IsRunning || !lesson.IsComplete))
-                return;
+            if (lesson != null && !lesson.IsRunning && !lesson.IsComplete)
+                lesson.BeginFromStartButton();
             return;
         }
 
         if (countingDown || running)
             return;
 
-        // Unguided: intro director owns the first Btn_Start (walk → dialogue → cutscene).
+        // Unguided: intro director owns the first Btn_Start (walk → dialogue).
         if (!ObjectPlacementIntroDirector.HasCompleted)
         {
             ObjectPlacementIntroDirector.TryConsumeStartButton();

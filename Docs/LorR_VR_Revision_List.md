@@ -4,11 +4,12 @@
 **Status:** Client product revision checklist. Use with the three bibles.
 
 When this list changes a **product / UX / flow / layout / scheduling** item, follow this list for that item.  
+**Team override (2027-01-02):** if this list conflicts with the Comprehensive bible, Flow + Dialogue, or storyboard, follow this list.  
 Training metrics, phase params, and controller mapping still follow the Comprehensive bible unless this list explicitly changes them.  
 Canon spoken Dr. Alex lines still follow `LorR_VR_Flow_and_Dialogue.pdf` (new front section only).  
 Unlock gating stays: Phase I always available; Phase II–IV unlock only from Unguided performance; Guided never unlocks.
 
-If this list conflicts with a bible rule, **stop and ask** before changing protocol. Recorded conflicts are in `Docs/LorR_VR_Revision_Batch_Plan.md`.
+If this list does not name a replacement value or method, stop and ask. Recorded decisions are in `Docs/LorR_VR_Revision_Batch_Plan.md`.
 
 ## Copy-paste notes (corrected reading)
 

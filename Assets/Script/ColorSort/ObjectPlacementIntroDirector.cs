@@ -11,9 +11,9 @@ using UnityEngine.InputSystem.XR;
 
 /// <summary>
 /// Color Sort intro:
+/// Story cutscene plays first, then Objective + Start.
 /// Btn_Start → unlock walk → visible Dialogue pad → Rivera welcome
-/// → cinematic cam cutscene (player body stays) with letterbox/fade/guides
-/// → longer conveyor demos → back to HMD → arm training.
+/// → arm training. Tutorial cinema is not the opening cutscene.
 /// Phase I: Yellow/Red. Phase II–IV: prior boxes stay visible; demo highlights only the new color.
 /// </summary>
 [DefaultExecutionOrder(200)]
@@ -27,20 +27,73 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
         "Check the item and the box color. Pick up the item with your non-dominant hand, put it in the matching box, then let go.";
 
     static ObjectPlacementIntroDirector instance;
+    static ObjectPlacementIntroDirector guidedCinema;
+    public static bool GuidedCinemaBootstrap;
 
     public static bool HasCompleted { get; private set; }
 
     public static bool IsIntroPlaying()
     {
-        return instance != null && !HasCompleted && instance.startConsumed;
+        return IsGuidedCinemaPlaying()
+            || (instance != null && !HasCompleted && instance.startConsumed);
+    }
+
+    public static bool IsGuidedCinemaPlaying()
+    {
+        return guidedCinema != null && guidedCinema.cutsceneRunning;
     }
 
     public static bool TrySkipIntro()
     {
+        if (TrySkipGuidedCinema())
+            return true;
         if (!IsIntroPlaying())
             return false;
         instance.SkipIntro();
         return true;
+    }
+
+    public static bool TrySkipGuidedCinema()
+    {
+        if (!IsGuidedCinemaPlaying())
+            return false;
+        guidedCinema.SkipGuidedCinema();
+        return true;
+    }
+
+    /// <summary>Guided: play the old Simulation tutorial cinema.</summary>
+    public static IEnumerator PlayGuidedCinematicDemo(MonoBehaviour runner)
+    {
+        if (runner == null)
+            yield break;
+        if (LorRDevSettings.SkipCutscenesAndDialogue)
+            yield break;
+
+        GameObject host = null;
+        try
+        {
+            GuidedCinemaBootstrap = true;
+            host = new GameObject("ObjectPlacementGuidedCinema");
+            Scene scene = runner.gameObject.scene;
+            if (scene.IsValid())
+                SceneManager.MoveGameObjectToScene(host, scene);
+
+            ObjectPlacementIntroDirector demo = host.AddComponent<ObjectPlacementIntroDirector>();
+            GuidedCinemaBootstrap = false;
+            guidedCinema = demo;
+            demo.guidedCinemaFinished = false;
+            demo.StartCoroutine(demo.RunGuidedCinemaRoutine());
+            while (demo != null && !demo.guidedCinemaFinished)
+                yield return null;
+        }
+        finally
+        {
+            GuidedCinemaBootstrap = false;
+            guidedCinema = null;
+            if (host != null)
+                Object.Destroy(host);
+            ColorSortWalk.MovementLocked = false;
+        }
     }
 
     [Header("Timing")]
@@ -157,6 +210,8 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
     bool startConsumed;
     bool dialogueStarted;
     bool cutsceneRunning;
+    bool guidedCinemaOnly;
+    bool guidedCinemaFinished;
     BoxAnimState pendingYellowRestore;
     BoxAnimState pendingRedRestore;
     BoxAnimState pendingFocusRestore;
@@ -236,6 +291,29 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
 
     void Awake()
     {
+        if (GuidedCinemaBootstrap)
+        {
+            GuidedCinemaBootstrap = false;
+            guidedCinemaOnly = true;
+            station = Object.FindAnyObjectByType<ObjectPlacementStation>();
+            if (station != null)
+            {
+                conveyor = station.GetComponent<ObjectPlacementConveyorController>();
+                ObjectPlacementRubberFlap.WireStationFlaps(station);
+            }
+            phaseRound = Object.FindAnyObjectByType<ObjectPlacementPhaseIRound>();
+            sceneSetup = Object.FindAnyObjectByType<ObjectPlacementIntroSceneSetup>();
+            xrOrigin = Object.FindFirstObjectByType<XROrigin>();
+            hmdCamera = xrOrigin != null && xrOrigin.Camera != null ? xrOrigin.Camera : Camera.main;
+            ResolveRivera();
+            ResolveTalkUi();
+            ObjectPlacementItemLibrary.EnsureLoaded();
+            EnsureEffectsUi();
+            EnsureCinemaCamera();
+            SetTalkVisible(false);
+            return;
+        }
+
         instance = this;
         HasCompleted = false;
         ColorSortWalk.MovementLocked = true;
@@ -267,6 +345,10 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
     {
         if (instance == this)
             instance = null;
+        if (guidedCinema == this)
+            guidedCinema = null;
+        if (guidedCinemaOnly)
+            EndCinemaView();
         RestorePoseDrivers();
         RestoreHighlights();
         RestoreIntroHiddenBoxes();
@@ -277,6 +359,8 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
 
     bool HandleStartPressed()
     {
+        if (!StoryCutsceneDirector.CanPressStart())
+            return false;
         if (startConsumed || HasCompleted)
             return false;
 
@@ -751,18 +835,6 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
 
         if (rivera != null)
         {
-            rivera.Point();
-            yield return new WaitForSeconds(0.9f);
-            rivera.SetTalking(true);
-        }
-
-        yield return TypeLine("Watch this demonstration. I will show you how sorting works on the conveyor.");
-        yield return new WaitForSeconds(0.7f);
-
-        yield return RunCinematicDemo();
-
-        if (rivera != null)
-        {
             rivera.ReturnToIdle();
             rivera.PlayObserve();
         }
@@ -925,6 +997,48 @@ public class ObjectPlacementIntroDirector : MonoBehaviour
 
         yield return Fade(0f);
         cutsceneRunning = false;
+    }
+
+    IEnumerator RunGuidedCinemaRoutine()
+    {
+        yield return RunCinematicDemo();
+        guidedCinemaFinished = true;
+    }
+
+    void SkipGuidedCinema()
+    {
+        if (!guidedCinemaOnly)
+            return;
+
+        StopAllCoroutines();
+        cutsceneRunning = false;
+        ClearDemoPlacedProps();
+        if (hasPendingBoxRestore)
+        {
+            RestoreBoxState(station != null ? station.yellowBox : null, pendingYellowRestore);
+            RestoreBoxState(station != null ? station.redBox : null, pendingRedRestore);
+            if (pendingFocusBox != null)
+                RestoreBoxState(pendingFocusBox, pendingFocusRestore);
+            hasPendingBoxRestore = false;
+            pendingFocusBox = null;
+        }
+        RestoreIntroHiddenBoxes();
+        if (conveyor != null)
+            conveyor.ResetLeftBeltDirection();
+        EndCinemaView();
+        if (riveraPoseSaved)
+            RestoreRivera();
+        ClearGuide();
+        RestoreHighlights();
+        SetLetterbox(0f);
+        if (fadeImage != null)
+        {
+            Color fade = fadeImage.color;
+            fade.a = 0f;
+            fadeImage.color = fade;
+        }
+        ColorSortWalk.MovementLocked = false;
+        guidedCinemaFinished = true;
     }
 
     IEnumerator RunPhase1Demo()

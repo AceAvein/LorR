@@ -62,18 +62,27 @@ public class PenSelect : MonoBehaviour
 
     public void Open()
     {
-        // Same-scene Guided: lesson auto-boots — ignore Objective Start (no Start-button step).
+        // Guided: Objective Start begins the lesson after the story cutscene.
         if (PenTraceGuidedMode.IsActive)
         {
-            if (countdown != null && countdown.objectiveScreen != null)
-                countdown.objectiveScreen.SetActive(false);
+            if (!StoryCutsceneDirector.CanPressStart())
+                return;
+
+            PenTraceGuidedLesson lesson = PenTraceGuidedLesson.Instance;
+            if (lesson == null)
+                lesson = Object.FindAnyObjectByType<PenTraceGuidedLesson>();
+            if (lesson != null && !lesson.IsRunning && !lesson.IsComplete)
+                lesson.BeginFromStartButton();
             return;
         }
 
         if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name))
             return;
 
-        // UI Start: first press starts intro (Dialogue circle). Gameplay only after cutscene unlock.
+        if (!StoryCutsceneDirector.CanPressStart())
+            return;
+
+        // UI Start: first press starts intro (Dialogue circle). Gameplay only after welcome unlock.
         if (PenTraceIntroDirector.TryConsumeStartButton())
             return;
         if (!PenTraceIntroDirector.IsTrainingUnlocked)

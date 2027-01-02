@@ -129,16 +129,23 @@ public class BallAssignController : MonoBehaviour
 
     void OnObjectiveStartPressed()
     {
+        if (!StoryCutsceneDirector.CanPressStart())
+            return;
+
         if (BallDropGuidedMode.IsActive)
         {
-            // Lesson auto-boots; ignore Objective Start during Guided.
-            if (objectiveScreen != null)
-                objectiveScreen.SetActive(false);
+            BallDropGuidedLesson lesson = BallDropGuidedLesson.Instance;
+            if (lesson == null)
+                lesson = Object.FindAnyObjectByType<BallDropGuidedLesson>();
+            if (lesson != null && !lesson.IsRunning && !lesson.IsComplete)
+                lesson.BeginFromStartButton();
             return;
         }
 
         // Unguided: first Start unlocks walk + Dialogue circle; game starts later via pole StartButton.
         if (BallDropIntroDirector.TryConsumeStartButton())
+            return;
+        if (!BallDropIntroDirector.HasCompleted)
             return;
 
         StartFromObjective();
@@ -153,11 +160,26 @@ public class BallAssignController : MonoBehaviour
 
     public void ShowObjective()
     {
-        // Guided: lesson owns the flow — keep Objective / Press Here off.
-        if (BallDropGuidedMode.IsActive)
+        if (StoryCutsceneDirector.IsBlockingObjective())
         {
             if (objectiveScreen != null)
                 objectiveScreen.SetActive(false);
+            return;
+        }
+
+        // Guided after the story cutscene: show Objective + Start. Lesson shell still hides Press Here.
+        if (BallDropGuidedMode.IsActive)
+        {
+            BallDropGuidedLesson lesson = BallDropGuidedLesson.Instance;
+            if (lesson != null && (lesson.IsRunning || lesson.IsComplete))
+            {
+                if (objectiveScreen != null)
+                    objectiveScreen.SetActive(false);
+                return;
+            }
+
+            if (objectiveScreen != null)
+                objectiveScreen.SetActive(true);
             if (handCanvas != null)
                 handCanvas.SetActive(false);
             if (assignCanvas != null)
@@ -170,9 +192,6 @@ public class BallAssignController : MonoBehaviour
                 round.HideWristHud();
                 round.SetPressHereVisible(false);
             }
-            ScreenHudFit guidedHud = FindFirstObjectByType<ScreenHudFit>(FindObjectsInactive.Include);
-            if (guidedHud != null)
-                guidedHud.HideGameplay();
             return;
         }
 

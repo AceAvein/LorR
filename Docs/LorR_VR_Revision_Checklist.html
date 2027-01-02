@@ -212,16 +212,10 @@
 
   <script>
     const decisions = [
-      ["D1", "Q", "Tanggalin ang rest-day / fixed-day lock, basta 4 sessions? Panatilihin ang Phase III/IV 2 consecutive qualifying days?"],
-      ["D2", "R", "Guided optional pa rin, pero skip sa Phase II kung same mechanic lang na pinabilis? O required sa first intro lang?"],
-      ["D3", "K / M / O", "OP + Ball Drop Guided = instructional only? Pen Tracing Practice Set = retry practice o line retry? Reaction Light shorten = Guided wait lang?"],
-      ["D4", "O", "Huwag baguhin ang Unguided Reaction Light 30/45/60/90s, tama?"],
-      ["D5", "J", "Tanggalin ang hallway sa OP, Pen Tracing, Ball Drop? Reaction Light list walang hallway line."],
-      ["D6", "N", "Ball Drop: itago lang ang hoop, o i-rebuild palayo sa ring?"],
-      ["D7", "Q", "Ano ang bagong label ng Calendar Today button?"],
-      ["D8", "I", "Story cutscene: Guided din ba? Anong style per module? Walang invented canon dialogue."],
-      ["D9", "S", "Admin Mode: hidden button, password, o separate scene?"],
-      ["D10", "Q", "Puwede 2+ sessions sa same day, o isa pa rin per day?"]
+      ["D6", "N", "Ball Drop: itago lang ang hoop, o i-rebuild palayo sa ring? Revision: ilayo sa basketball ring. Walang HOW."],
+      ["D7", "Q", "Ano ang bagong label ng Calendar Today button? Revision: rename Today. Walang bagong salita."],
+      ["D9", "S", "Admin Mode: hidden button, password, o separate scene? Revision: clear + authorized admins lang. Walang entry method."],
+      ["D10", "Q", "Puwede 2+ sessions sa same day, o isa pa rin per day? Revision: consecutive or non-consecutive days. Hindi sinabi ang same calendar day."]
     ];
 
     const batches = [
@@ -240,22 +234,22 @@
       {
         id: "B",
         title: "Shared wording and placeholders",
-        status: "TODO",
+        status: "DONE",
         blocked: [],
         goal: "Isang wording pass para sa buong app. Player → User. Tanggalin ang placeholder. Simple, pang-bata.",
         items: [
-          ["I-03", "PARTIAL", "Gawing simple, pang-bata ang instructions at UI texts."],
-          ["I-04", "TODO", "Palitan ang Player ng User. Menu still says SELECT PLAYER / CREATE NEW PLAYER."],
-          ["I-16", "TODO", "Ayusin ang malabo o maling dialogue, instructions, HUD. May leftover test at maling module label."],
-          ["I-17", "TODO", "Tanggalin ang placeholder: test, Coming Soon, Option A, Month Year."],
-          ["I-18", "PARTIAL", "Simple terms sa statistics at results."],
-          ["II-A-06", "CONFIRM", "Object Placement stats: simple language. Current panel already uses Accuracy / Correct / Incorrect."],
-          ["II-B-07", "CONFIRM", "Pen Tracing stats: simple language."],
-          ["II-C-06", "CONFIRM", "Ball Drop stats: simple language."],
-          ["II-C-17", "PARTIAL", "Ball Drop instructions/feedback: simple, non-technical."],
-          ["II-D-04", "CONFIRM", "Reaction Light stats: simple language."],
-          ["II-D-16", "PARTIAL", "Reaction Light instructions/feedback: simple, non-technical."],
-          ["III-09", "PARTIAL", "Results/stats simple. Tanggalin ang leftover Moderate / Level HUD."]
+          ["I-03", "DONE", "Live UI and module instructions use short, plain words. Canon Dr. Alex lines were left as written."],
+          ["I-04", "DONE", "Menu and profile UI say User: SELECT USER, CREATE NEW USER, CHOOSE A USER, DELETE THIS USER?, USER PROFILES."],
+          ["I-16", "DONE", "HUD titles match the module. Level is Phase. Color Sort no longer says Reaction Light."],
+          ["I-17", "DONE", "Live scenes have no leftover test, Coming Soon, Option A, or Month Year. Training Range says Not ready yet."],
+          ["I-18", "DONE", "Results use simple labels: Accuracy, Catch rate, How close, Lines finished."],
+          ["II-A-06", "DONE", "Object Placement results: Accuracy, Completion time, Correct, Incorrect."],
+          ["II-B-07", "DONE", "Pen Tracing results: How close, Farthest from line, Lines finished, Time."],
+          ["II-C-06", "DONE", "Ball Drop results: Catch rate, Caught, Missed, Average time."],
+          ["II-C-17", "DONE", "Ball Drop objective: catch the falling ball with the non-dominant hand."],
+          ["II-D-04", "DONE", "Reaction Light results: Average time, Accuracy, Correct, Incorrect, Missed."],
+          ["II-D-16", "DONE", "Reaction Light objective: poke the active lights with the non-dominant hand only."],
+          ["III-09", "DONE", "HUD says Phase, not Level / Moderate. Results stay in plain words."]
         ],
         check: ["Menu profile labels say User.", "Walang user-facing Player.", "Walang m_text: test sa 8 sim scenes.", "Results at HUD simple."],
         prompt: "Fix ONLY Batch B of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch C or any other letter.\nFollow Docs/LorR_VR_Revision_List.md.\nShared wording: Player to User, simple child-level text, remove placeholders, simple stats labels.\nApply once, then verify Menu + all 4 modules, Guided and Unguided.\nDo not invent canon dialogue. When done, list what changed and what I should check."
@@ -276,12 +270,12 @@
       {
         id: "D",
         title: "How to Play gate + Trigger/Grip",
-        status: "TODO",
+        status: "PARTIAL",
         blocked: [],
         goal: "Kailangan munang matapos ang How to Play bago makapasok sa training. Malinaw ang Trigger at Grip.",
         items: [
-          ["I-07", "TODO", "How to Play is the Training Range / training module scene, like Simulation. That scene is not ready yet, so the new-user gate is skipped for now."],
-          ["I-08", "DONE", "Trigger and Grip named clearly. Index finger = Trigger. Middle finger = Grip. Basic Controls no longer says Grab only."]
+          ["I-07", "TODO", "How to Play is the Training Range / training module scene, like Simulation. That scene still says Not ready yet, and a new user can still open training."],
+          ["I-08", "DONE", "Basic Controls art says Index finger = Trigger and Middle finger = Grip."]
         ],
         check: ["Bagong user hindi makakapasok sa sim kung hindi tapos ang How to Play.", "Trigger at Grip named clearly."],
         prompt: "Fix ONLY Batch D of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch E or any other letter.\nFollow Docs/LorR_VR_Revision_List.md items I-07 and I-08.\nRequire How to Play general + control instructions before training simulations.\nExplain Trigger and Grip clearly. Map Index=Trigger, Middle=Grip.\nWhen done, list what changed and what I should check."
@@ -348,31 +342,31 @@
       {
         id: "I",
         title: "Cutscene then objective/Start, all modules",
-        status: "BLOCKED",
-        blocked: ["D8"],
+        status: "DONE",
+        blocked: [],
         goal: "Pagpili ng module, story cutscene agad, tapos objective + Start. Hindi tutorial.",
         items: [
-          ["II-A-01", "TODO", "Object Placement: short narrative cutscene, story not tutorial."],
-          ["II-A-02", "TODO", "Show cutscene immediately after selecting Object Placement."],
-          ["II-A-03", "TODO", "Objective + Start after the cutscene. Now Objective appears first."],
-          ["II-B-01", "TODO", "Pen Tracing: same narrative cutscene approach."],
-          ["II-B-02", "TODO", "Show cutscene immediately after selecting Pen Tracing. Word file wrongly says Object Placement."],
-          ["II-B-03", "TODO", "Objective + Start after cutscene."],
-          ["II-C-01", "TODO", "Ball Drop narrative cutscene."],
-          ["II-C-02", "TODO", "Show cutscene immediately after selecting Ball Drop."],
-          ["II-C-03", "TODO", "Objective + Start after cutscene."],
-          ["II-D-01", "TODO", "Reaction Light narrative cutscene."],
-          ["II-D-02", "TODO", "Show cutscene immediately after selecting Reaction Light."],
-          ["II-D-03", "TODO", "Objective + Start after cutscene."]
+          ["II-A-01", "DONE", "Object Placement story cutscene uses donation-sorting storyboard shots and captions. Tutorial cinema no longer opens the module."],
+          ["II-A-02", "DONE", "Story cutscene plays as soon as Color Sort / Guided Color Sort loads."],
+          ["II-A-03", "DONE", "Objective + Start appear after the story cutscene. Guided waits for Start before the lesson."],
+          ["II-B-01", "DONE", "Pen Tracing story cutscene uses classroom workstation/desk shots and captions."],
+          ["II-B-02", "DONE", "Story cutscene plays as soon as Pen Control Tracing / Guided Pen Control Tracing loads."],
+          ["II-B-03", "DONE", "Objective + Start appear after the Pen Tracing story cutscene."],
+          ["II-C-01", "DONE", "Ball Drop story cutscene: court 3rd-person, NPC look, enter half court, fade to 1st person."],
+          ["II-C-02", "DONE", "Story cutscene plays as soon as Ball Drop / Guided Ball Drop loads."],
+          ["II-C-03", "DONE", "Objective + Start appear after the Ball Drop story cutscene."],
+          ["II-D-01", "DONE", "Reaction Light story cutscene: lobby spawn view, then generator-room board shot."],
+          ["II-D-02", "DONE", "Story cutscene plays as soon as Reaction Light / Guided Reaction Light loads."],
+          ["II-D-03", "DONE", "Objective + Start appear after the Reaction Light story cutscene."]
         ],
         check: ["Mode Select → that module's story cutscene → objective/Start.", "Cutscene is story, not tutorial.", "Guided and Unguided follow the agreed order."],
-        prompt: "Fix ONLY Batch I of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch J or any other letter.\nNeed D8 answered first: cutscene style, and whether Guided also plays it.\nFollow Docs/LorR_VR_Revision_List.md.\nAfter selecting THAT module, play a short narrative cutscene, then show objective + Start.\nCopy-paste: Object Placement wording under other modules means that module.\nDo not invent canon dialogue. When done, list what changed and what I should check."
+        prompt: "Fix ONLY Batch I of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch J or any other letter.\nFollow Docs/LorR_VR_Revision_List.md. Revision wins on conflict.\nAfter selecting THAT module, play a short narrative cutscene, then show objective + Start.\nGuided and Unguided both play the story cutscene. Use storyboard cutscene cues.\nCopy-paste: Object Placement wording under other modules means that module.\nDo not invent canon dialogue. When done, list what changed and what I should check."
       },
       {
         id: "J",
         title: "Hallway, spawn, NPC near user",
-        status: "BLOCKED",
-        blocked: ["D5"],
+        status: "TODO",
+        blocked: [],
         goal: "Tanggalin ang hallway kung saan sinabi ng revision. Spawn sa training room. NPC malapit at kita.",
         items: [
           ["II-A-04", "TODO", "Object Placement: remove hallway, spawn in front of conveyor. Hallway still active."],
@@ -385,17 +379,17 @@
           ["II-D-06", "PARTIAL", "Reaction Light: fix NPC positioning and interaction. Hallway removal is not in the Reaction Light list."]
         ],
         check: ["OP/PT/BD spawn in the training room if D5 says remove hallway.", "NPC visible and close enough to talk.", "Reaction Light NPC interaction fixed."],
-        prompt: "Fix ONLY Batch J of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch K or any other letter.\nNeed D5 answered first for hallway removal.\nFollow Docs/LorR_VR_Revision_List.md.\nOP, Pen Tracing, Ball Drop: remove hallway only if confirmed; spawn in the training room; NPC near user.\nReaction Light: fix NPC position/interaction. Do not remove Reaction Light hallway unless I say so.\nWhen done, list what changed and what I should check."
+        prompt: "Fix ONLY Batch J of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch K or any other letter.\nFollow Docs/LorR_VR_Revision_List.md. Revision wins on conflict.\nOP, Pen Tracing, Ball Drop: remove hallway; spawn in the training room; NPC near user.\nReaction Light: fix NPC position/interaction. Do not remove Reaction Light hallway.\nWhen done, list what changed and what I should check."
       },
       {
         id: "K",
         title: "Shared Guided teaching, all modules",
-        status: "BLOCKED",
-        blocked: ["D3"],
+        status: "TODO",
+        blocked: [],
         goal: "Guided = one step at a time. Advance after correct action. Start on approach. Highlight the target.",
         items: [
           ["II-A-08", "CONFIRM", "Object Placement Guided already instructional, not simulated practice."],
-          ["II-A-09", "CONFIRM", "Object Placement Guided Practice Set already removed. Confirm D3."],
+          ["II-A-09", "CONFIRM", "Object Placement Guided Practice Set already removed. Keep instructional only."],
           ["II-A-10", "PARTIAL", "One instruction at a time; wait for correct action. Some Talk beats auto-advance."],
           ["II-A-11", "TODO", "Start instructions when user approaches item / hand near."],
           ["II-A-12", "PARTIAL", "Highlight green button and selectable items."],
@@ -404,7 +398,7 @@
           ["II-B-13", "PARTIAL", "Approach gate exists on Phase I table only."],
           ["II-B-14", "TODO", "Highlight pens/boards to select."],
           ["II-C-08", "CONFIRM", "Ball Drop Guided already instructional."],
-          ["II-C-09", "CONFIRM", "Ball Drop Guided Practice Set already removed. Confirm D3."],
+          ["II-C-09", "CONFIRM", "Ball Drop Guided Practice Set already removed. Keep instructional only."],
           ["II-C-10", "CONFIRM", "Ball Drop already one beat at a time."],
           ["II-C-11", "TODO", "Start on approach / hand near."],
           ["II-C-12", "PARTIAL", "Highlight interactive objects."],
@@ -414,7 +408,7 @@
           ["II-D-10", "PARTIAL", "Highlight interactive objects."]
         ],
         check: ["Wrong action does not skip ahead.", "Highlight on current target.", "Approach/hand-near starts the step.", "All 4 Guided modules."],
-        prompt: "Fix ONLY Batch K of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch L or any other letter.\nNeed D3 answered first for Practice Set rules.\nFollow Docs/LorR_VR_Revision_List.md.\nShared Guided teaching on all 4 modules: one instruction at a time, advance only after the correct action, start when user approaches / hand is near, highlight the current object.\nOP and Ball Drop stay instructional-only if D3 confirms.\nWhen done, list what changed and what I should check."
+        prompt: "Fix ONLY Batch K of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch L or any other letter.\nFollow Docs/LorR_VR_Revision_List.md. Revision wins on conflict.\nShared Guided teaching on all 4 modules: one instruction at a time, advance only after the correct action, start when user approaches / hand is near, highlight the current object.\nOP and Ball Drop stay instructional-only. No Practice Set.\nWhen done, list what changed and what I should check."
       },
       {
         id: "L",
@@ -435,17 +429,17 @@
       {
         id: "M",
         title: "Pen Tracing mechanics only",
-        status: "BLOCKED",
-        blocked: ["D3"],
+        status: "TODO",
+        blocked: [],
         goal: "Accuracy, path validation, off-path reset, practice retry. Pen Tracing lang.",
         items: [
-          ["II-B-09", "PARTIAL", "Fix Pen Tracing accuracy computation."],
-          ["II-B-10", "PARTIAL", "Guided validation: on-path vs off-path."],
+          ["II-B-09", "PARTIAL", "Results now fill closeness accuracy %, avg/max mm, lines finished, and time. Headset still needs to confirm the numbers."],
+          ["II-B-10", "PARTIAL", "Guided off-path already holds the red eye cue. Line reset and NPC retry are still open."],
           ["II-B-15b", "TODO", "Off-path Guided: reset current line, NPC says incorrect and retry, NPC observes."],
           ["II-B-16", "PARTIAL", "Incorrect Practice Set / trace attempts must be repeated."]
         ],
         check: ["Off-path Guided resets the current line.", "NPC retry line plays.", "Accuracy numbers match the agreed formula.", "Failed trace is repeated."],
-        prompt: "Fix ONLY Batch M of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch N or any other letter.\nNeed D3 answered first for Practice Set meaning.\nPen Tracing only: II-B-09, II-B-10, II-B-15 reset/NPC retry, II-B-16.\nUse the Batch H red side cue if it already exists.\nWhen done, list what changed and what I should check."
+        prompt: "Fix ONLY Batch M of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch N or any other letter.\nFollow Docs/LorR_VR_Revision_List.md. Revision wins on conflict.\nPen Tracing only: II-B-09, II-B-10, II-B-15 reset/NPC retry, II-B-16.\nKeep Practice Set retry: a failed trace must be repeated.\nUse the Batch H red side cue if it already exists.\nWhen done, list what changed and what I should check."
       },
       {
         id: "N",
@@ -456,7 +450,7 @@
         items: [
           ["II-C-13", "TODO", "Move environment away from basketball ring. Hoop still active."],
           ["II-C-14", "PARTIAL", "Ball drop location clearly visible."],
-          ["II-C-15", "CONFIRM", "Ball Drop instruction text already exists. Confirm it is clear and simple."]
+          ["II-C-15", "CONFIRM", "Ball Drop objective now reads: catch the falling ball with the non-dominant hand. Confirm in the headset."]
         ],
         check: ["Ring no longer confuses the task.", "Drop point obvious.", "Bible drop rules and Ball Drop Phase I Unguided baseline stay."],
         prompt: "Fix ONLY Batch N of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch O or any other letter.\nNeed D6 answered first: hide hoop only, or rebuild the space.\nBall Drop only: II-C-13 to II-C-15.\nKeep bible drop rules and Ball Drop Phase I Unguided baseline.\nWhen done, list what changed and what I should check."
@@ -464,16 +458,16 @@
       {
         id: "O",
         title: "Reaction Light leftovers",
-        status: "BLOCKED",
-        blocked: ["D3", "D4"],
-        goal: "Practice wait, 9999, Reaction Light instruction text. Huwag galawin ang bible Unguided times unless D4 says so.",
+        status: "TODO",
+        blocked: [],
+        goal: "Practice wait, 9999, Reaction Light instruction text. Keep Unguided 30/45/60/90s.",
         items: [
-          ["II-D-11", "BLOCKED", "Shorten Practice Set duration. Confirm Guided wait vs Unguided bible times."],
+          ["II-D-11", "TODO", "Shorten Guided Practice Set wait. Keep Unguided 30/45/60/90s."],
           ["II-D-13", "CONFIRM", "9999 placeholder already gone from live scenes. Confirm in Play Mode."],
-          ["II-D-14", "CONFIRM", "Instruction text already describes Reaction Light. Word file wrongly said Ball Drop."]
+          ["II-D-14", "CONFIRM", "Reaction Light objective now reads: poke the active lights with the non-dominant hand only. Word file wrongly said Ball Drop."]
         ],
         check: ["No 9999 in Play Mode.", "Instruction text is Reaction Light.", "Practice wait shortened only where agreed."],
-        prompt: "Fix ONLY Batch O of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch P or any other letter.\nNeed D3 and D4 answered first.\nReaction Light leftovers: II-D-11, II-D-13, II-D-14.\nDo not shorten Unguided 30/45/60/90s unless I explicitly override.\nWhen done, list what changed and what I should check."
+        prompt: "Fix ONLY Batch O of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch P or any other letter.\nFollow Docs/LorR_VR_Revision_List.md. Revision wins on conflict.\nReaction Light leftovers: II-D-11, II-D-13, II-D-14.\nShorten Guided Practice wait only. Keep Unguided 30/45/60/90s.\nWhen done, list what changed and what I should check."
       },
       {
         id: "P",
@@ -495,30 +489,30 @@
         id: "Q",
         title: "Progress dashboard and calendar",
         status: "BLOCKED",
-        blocked: ["D1", "D7", "D10"],
-        goal: "Progress = dashboard. Calendar nasa loob. Tanggal Snooze. Rename Today. Rest-day rule ayon sa sagot.",
+        blocked: ["D7", "D10"],
+        goal: "Progress = dashboard. Calendar nasa loob. Tanggal Snooze. Rename Today. Tanggal rest-day lock. 4 sessions pa rin.",
         items: [
           ["III-03", "TODO", "Move Calendar inside Progress. Now Calendar is a separate Menu button."],
           ["III-04", "TODO", "Progress dashboard of overall training progress. Current Progress window is a stub."],
           ["III-05", "TODO", "Remove Snooze. Current Snooze is on Today's schedule popup."],
           ["III-06", "BLOCKED", "Rename Today. Need D7 label."],
-          ["III-07", "BLOCKED", "Remove fixed training days and rest days; 4 sessions consecutive or not. Need D1 and D10."]
+          ["III-07", "BLOCKED", "Remove fixed training days and rest days; 4 sessions consecutive or not. D1 done. Same-day sessions still need D10."]
         ],
         check: ["Progress shows overall training.", "Calendar inside Progress.", "No Snooze.", "Today renamed.", "Four sessions still required."],
-        prompt: "Fix ONLY Batch Q of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch R or any other letter.\nNeed D1, D7, and D10 answered first.\nProgress dashboard + Calendar inside it. Remove Snooze. Rename Today to the agreed label.\nKeep 4 sessions per phase. Follow the agreed rest-day / same-day rule.\nWhen done, list what changed and what I should check."
+        prompt: "Fix ONLY Batch Q of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch R or any other letter.\nNeed D7 and D10 answered first.\nProgress dashboard + Calendar inside it. Remove Snooze. Rename Today to the agreed label.\nKeep 4 sessions per phase. Remove rest-day / fixed-day locks. Follow the agreed same-day rule.\nWhen done, list what changed and what I should check."
       },
       {
         id: "R",
         title: "Phase lock icons and Guided-when-needed",
-        status: "BLOCKED",
-        blocked: ["D2"],
-        goal: "Lock icon sa locked phases. Guided only when new mechanics, if D2 confirms.",
+        status: "TODO",
+        blocked: [],
+        goal: "Lock icon sa locked phases. Guided only when a phase introduces new mechanics.",
         items: [
           ["III-01", "TODO", "Locked icons on inaccessible phases. Now gray disabled buttons only."],
-          ["III-02", "BLOCKED", "Require Guided only when introducing a new phase or new mechanics. Need D2."]
+          ["III-02", "TODO", "Require Guided only when introducing a new phase or new mechanics. Skip Guided when the next phase is the same mechanic, only faster."]
         ],
         check: ["Phase II–IV locked until Unguided pass.", "Lock icon visible.", "Guided never unlocks.", "Guided prompt follows D2."],
-        prompt: "Fix ONLY Batch R of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch S or any other letter.\nNeed D2 answered first for Guided-when-needed.\nAdd lock icons to inaccessible phases. Guided never unlocks. Phase II-IV unlock only from Unguided performance.\nWhen done, list what changed and what I should check."
+        prompt: "Fix ONLY Batch R of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch S or any other letter.\nFollow Docs/LorR_VR_Revision_List.md. Revision wins on conflict.\nAdd lock icons to inaccessible phases. Guided never unlocks. Phase II-IV unlock only from Unguided performance.\nRequire Guided only when a phase introduces new mechanics. Skip Guided when the next phase is the same mechanic, only faster.\nWhen done, list what changed and what I should check."
       },
       {
         id: "S",
@@ -594,7 +588,7 @@
 
       document.getElementById("decisions").innerHTML = `
         <h3>Sagutin muna bago ang blocked batch</h3>
-        <p class="lead">Huwag hulaan. Ito ang mga tanong na humaharang sa I, J, K, M, N, O, Q, R, S.</p>
+        <p class="lead">Kung conflict ang revision sa bible, sundin ang revision (override 2027-01-02). Ito na lang ang tanong na walang sagot sa Revision List. Humaharang sa N, Q, S.</p>
         <table>
           <thead><tr><th>ID</th><th>Batch</th><th>Tanong</th></tr></thead>
           <tbody>

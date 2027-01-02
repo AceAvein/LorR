@@ -38,8 +38,10 @@ public class PenTraceIntroDirector : MonoBehaviour
 
     /// <summary>Set before AddComponent so Awake boots a Guided-only demo (no intro takeover).</summary>
     public static bool GuidedDemoBootstrap;
+    static PenTraceIntroDirector guidedCinema;
 
     bool guidedDemoOnly;
+    bool guidedCinemaFinished;
 
     [Header("Timing")]
     [SerializeField] float typeCharsPerSecond = 42f;
@@ -72,15 +74,78 @@ public class PenTraceIntroDirector : MonoBehaviour
 
     public static bool IsIntroPlaying()
     {
-        return instance != null && !HasCompleted && instance.startConsumed && !instance.guidedDemoOnly;
+        return IsGuidedCinemaPlaying()
+            || (instance != null && !HasCompleted && instance.startConsumed && !instance.guidedDemoOnly);
+    }
+
+    public static bool IsGuidedCinemaPlaying()
+    {
+        return guidedCinema != null && guidedCinema.cutsceneRunning;
     }
 
     public static bool TrySkipIntro()
     {
+        if (TrySkipGuidedCinema())
+            return true;
         if (!IsIntroPlaying())
             return false;
         instance.SkipIntro();
         return true;
+    }
+
+    public static bool TrySkipGuidedCinema()
+    {
+        if (!IsGuidedCinemaPlaying())
+            return false;
+        guidedCinema.SkipGuidedCinema();
+        return true;
+    }
+
+    /// <summary>Guided: play the old Simulation tutorial cinema.</summary>
+    public static IEnumerator PlayGuidedCinematicDemo(MonoBehaviour runner)
+    {
+        if (runner == null)
+            yield break;
+        if (LorRDevSettings.SkipCutscenesAndDialogue)
+            yield break;
+
+        GameObject host = null;
+        try
+        {
+            GuidedDemoBootstrap = true;
+            host = new GameObject("PenTraceGuidedCinema");
+            Scene scene = runner.gameObject.scene;
+            if (scene.IsValid())
+                SceneManager.MoveGameObjectToScene(host, scene);
+
+            PenTraceIntroDirector demo = host.AddComponent<PenTraceIntroDirector>();
+            GuidedDemoBootstrap = false;
+            demo.PrepareGuidedCinema();
+            guidedCinema = demo;
+            demo.guidedCinemaFinished = false;
+            demo.StartCoroutine(demo.RunGuidedCinemaRoutine());
+            while (demo != null && !demo.guidedCinemaFinished)
+                yield return null;
+        }
+        finally
+        {
+            GuidedDemoBootstrap = false;
+            guidedCinema = null;
+            if (host != null)
+                Object.Destroy(host);
+            PenSelect pens = Object.FindFirstObjectByType<PenSelect>(FindObjectsInactive.Include);
+            if (pens != null)
+                pens.ShowStationPensLockedForDemo();
+            PenTraceWalk.MovementLocked = false;
+        }
+    }
+
+    void PrepareGuidedCinema()
+    {
+        ResolveTalkUi();
+        EnsureEffectsUi();
+        EnsureCinemaCamera();
+        SetTalkVisible(false);
     }
 
     PenTraceIntroSceneSetup sceneSetup;
@@ -229,6 +294,10 @@ public class PenTraceIntroDirector : MonoBehaviour
     {
         if (instance == this)
             instance = null;
+        if (guidedCinema == this)
+            guidedCinema = null;
+        if (guidedDemoOnly)
+            EndCinemaView();
         RestorePoseDrivers();
         if (!guidedDemoOnly)
         {
@@ -487,6 +556,8 @@ public class PenTraceIntroDirector : MonoBehaviour
 
     bool HandleStartPressed()
     {
+        if (!StoryCutsceneDirector.CanPressStart())
+            return false;
         if (startConsumed || HasCompleted)
             return false;
 
@@ -546,10 +617,6 @@ public class PenTraceIntroDirector : MonoBehaviour
         yield return TypeLine(RiveraDialoguePager.WithPhase(WelcomeTraining, phase));
         StopTalk();
         yield return RiveraDialoguePager.WaitSkippable(pauseBetweenLines);
-
-        // Pen-select explanation happens on camera at the station (pens visible).
-        SetTalkVisible(false);
-        yield return RunCinematicDemo();
 
         RestoreRivera();
         if (rivera != null)
@@ -767,6 +834,38 @@ public class PenTraceIntroDirector : MonoBehaviour
         RestorePathManager();
         yield return Fade(0f);
         cutsceneRunning = false;
+    }
+
+    IEnumerator RunGuidedCinemaRoutine()
+    {
+        yield return RunCinematicDemo();
+        guidedCinemaFinished = true;
+    }
+
+    void SkipGuidedCinema()
+    {
+        if (!guidedDemoOnly)
+            return;
+
+        StopAllCoroutines();
+        cutsceneRunning = false;
+        SetTalkVisible(false);
+        if (talkText != null)
+            talkText.text = string.Empty;
+        SetGuideVisible(false);
+        ClearCutsceneOverlay();
+        ClearDemoProps();
+        RestoreHiddenStationPen();
+        if (patternManager != null)
+            patternManager.HideIntroDemoPath();
+        RestorePathManager();
+        EndCinemaView();
+        RestoreRivera();
+        StopTalk();
+        if (penSelect != null)
+            penSelect.ShowStationPensLockedForDemo();
+        PenTraceWalk.MovementLocked = false;
+        guidedCinemaFinished = true;
     }
 
     IEnumerator DemonstratePencilPickup()

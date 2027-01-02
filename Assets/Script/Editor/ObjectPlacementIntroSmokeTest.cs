@@ -213,6 +213,15 @@ public class ObjectPlacementIntroSmokeRunner : MonoBehaviour
         }
 
         Check(ColorSortWalk.MovementLocked, "Walk locked at start");
+        Check(StoryCutsceneDirector.IsPlaying() || StoryCutsceneDirector.HasFinished, "Story cutscene started or skipped");
+
+        float storyWait = 20f;
+        while (!StoryCutsceneDirector.HasFinished && storyWait > 0f)
+        {
+            storyWait -= Time.deltaTime;
+            yield return null;
+        }
+        Check(StoryCutsceneDirector.HasFinished, "Story cutscene finished before Objective Start");
 
         bool consumed = ObjectPlacementIntroDirector.TryConsumeStartButton();
         Check(consumed, "Btn_Start consumed by intro");

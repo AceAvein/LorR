@@ -27,8 +27,10 @@ public class ReactionLightIntroDirector : MonoBehaviour
 
     /// <summary>Set before AddComponent so Awake boots a Guided-only hand demo (no intro takeover).</summary>
     public static bool GuidedDemoBootstrap;
+    static ReactionLightIntroDirector guidedCinema;
 
     bool guidedDemoOnly;
+    bool guidedCinemaFinished;
 
     [Header("Timing")]
     [SerializeField] float typeCharsPerSecond = 42f;
@@ -60,15 +62,75 @@ public class ReactionLightIntroDirector : MonoBehaviour
 
     public static bool IsIntroPlaying()
     {
-        return instance != null && !HasCompleted && instance.startConsumed && !instance.guidedDemoOnly;
+        return IsGuidedCinemaPlaying()
+            || (instance != null && !HasCompleted && instance.startConsumed && !instance.guidedDemoOnly);
+    }
+
+    public static bool IsGuidedCinemaPlaying()
+    {
+        return guidedCinema != null && guidedCinema.cutsceneRunning;
     }
 
     public static bool TrySkipIntro()
     {
+        if (TrySkipGuidedCinema())
+            return true;
         if (!IsIntroPlaying())
             return false;
         instance.SkipIntro();
         return true;
+    }
+
+    public static bool TrySkipGuidedCinema()
+    {
+        if (!IsGuidedCinemaPlaying())
+            return false;
+        guidedCinema.SkipGuidedCinema();
+        return true;
+    }
+
+    /// <summary>Guided: play the old Simulation tutorial cinema.</summary>
+    public static IEnumerator PlayGuidedCinematicDemo(MonoBehaviour runner)
+    {
+        if (runner == null)
+            yield break;
+        if (LorRDevSettings.SkipCutscenesAndDialogue)
+            yield break;
+
+        GameObject host = null;
+        try
+        {
+            GuidedDemoBootstrap = true;
+            host = new GameObject("ReactionLightGuidedCinema");
+            Scene scene = runner.gameObject.scene;
+            if (scene.IsValid())
+                SceneManager.MoveGameObjectToScene(host, scene);
+
+            ReactionLightIntroDirector demo = host.AddComponent<ReactionLightIntroDirector>();
+            GuidedDemoBootstrap = false;
+            demo.PrepareGuidedCinema();
+            guidedCinema = demo;
+            demo.guidedCinemaFinished = false;
+            demo.StartCoroutine(demo.RunGuidedCinemaRoutine());
+            while (demo != null && !demo.guidedCinemaFinished)
+                yield return null;
+        }
+        finally
+        {
+            GuidedDemoBootstrap = false;
+            guidedCinema = null;
+            if (host != null)
+                Object.Destroy(host);
+            ReactionLightWalk.MovementLocked = false;
+        }
+    }
+
+    void PrepareGuidedCinema()
+    {
+        ResolveTalkUi();
+        EnsureEffectsUi();
+        EnsureCinemaCamera();
+        SetTalkVisible(false);
     }
 
     ReactionLightIntroSceneSetup sceneSetup;
@@ -205,6 +267,10 @@ public class ReactionLightIntroDirector : MonoBehaviour
     {
         if (instance == this)
             instance = null;
+        if (guidedCinema == this)
+            guidedCinema = null;
+        if (guidedDemoOnly)
+            EndCinemaView();
         if (!guidedDemoOnly)
             RestoreRivera();
         RestorePoseDrivers();
@@ -405,6 +471,8 @@ public class ReactionLightIntroDirector : MonoBehaviour
 
     bool HandleStartPressed()
     {
+        if (!StoryCutsceneDirector.CanPressStart())
+            return false;
         if (startConsumed || HasCompleted)
             return false;
 
@@ -465,19 +533,6 @@ public class ReactionLightIntroDirector : MonoBehaviour
         yield return TypeLine(RiveraDialoguePager.WithPhase(WelcomeTraining, phase));
         StopTalk();
         yield return RiveraDialoguePager.WaitSkippable(pauseBetweenLines);
-
-        if (rivera != null)
-        {
-            rivera.Point();
-            yield return new WaitForSeconds(0.85f);
-            rivera.SetTalking(true);
-        }
-
-        yield return TypeLine("Watch this demonstration. I will show you how to poke green lights — and why red is wrong.");
-        StopTalk();
-        yield return new WaitForSeconds(0.6f);
-
-        yield return RunCinematicDemo();
 
         if (rivera != null)
         {
@@ -660,6 +715,36 @@ public class ReactionLightIntroDirector : MonoBehaviour
             round.ResetResultLabelReady();
         yield return Fade(0f);
         cutsceneRunning = false;
+    }
+
+    IEnumerator RunGuidedCinemaRoutine()
+    {
+        yield return RunCinematicDemo();
+        guidedCinemaFinished = true;
+    }
+
+    void SkipGuidedCinema()
+    {
+        if (!guidedDemoOnly)
+            return;
+
+        StopAllCoroutines();
+        cutsceneRunning = false;
+        SetTalkVisible(false);
+        if (talkText != null)
+            talkText.text = string.Empty;
+        SetGuideVisible(false);
+        ClearCutsceneOverlay();
+        ClearDemoProps();
+        EndCinemaView();
+        RestoreRivera();
+        StopTalk();
+        if (round == null)
+            round = Object.FindFirstObjectByType<ReactionLightRound>(FindObjectsInactive.Include);
+        if (round != null)
+            round.PrepareBoardForIntro();
+        ReactionLightWalk.MovementLocked = false;
+        guidedCinemaFinished = true;
     }
 
     IEnumerator DemoPhaseInputCutscene(int phase)

@@ -216,6 +216,13 @@ public class ReactionLightRound : MonoBehaviour
 
     void ShowObjective()
     {
+        if (StoryCutsceneDirector.IsBlockingObjective())
+        {
+            if (objectiveScreen != null)
+                objectiveScreen.SetActive(false);
+            return;
+        }
+
         if (objectiveScreen != null)
             objectiveScreen.SetActive(true);
         if (selectHand != null)
@@ -234,6 +241,9 @@ public class ReactionLightRound : MonoBehaviour
 
     public void StartFromObjective()
     {
+        if (!StoryCutsceneDirector.CanPressStart())
+            return;
+
         if (ReactionLightGuidedMode.IsActive)
         {
             if (GuidedConsumeStartButtonPress())
@@ -243,7 +253,11 @@ public class ReactionLightRound : MonoBehaviour
             if (lesson == null)
                 lesson = Object.FindAnyObjectByType<ReactionLightGuidedLesson>();
             if (lesson != null && !lesson.IsRunning && !lesson.IsComplete)
+            {
+                if (objectiveScreen != null)
+                    objectiveScreen.SetActive(false);
                 lesson.BeginFromStartButton();
+            }
             return;
         }
 
@@ -263,6 +277,9 @@ public class ReactionLightRound : MonoBehaviour
     /// <summary>World Btn_Start_World poke — Guided: lesson step / Unguided: countdown.</summary>
     public void StartFromWorldButton()
     {
+        if (!StoryCutsceneDirector.CanPressStart())
+            return;
+
         if (ReactionLightGuidedMode.IsActive)
         {
             if (GuidedConsumeStartButtonPress())
@@ -1700,6 +1717,26 @@ public class ReactionLightRound : MonoBehaviour
             FindBalls();
         SetBallsVisible(true);
         PaintAll(LightKind.Red);
+    }
+
+    /// <summary>Story cutscene: show the board with red lights and one green.</summary>
+    public void ShowStoryCutsceneBoard()
+    {
+        PrepareBoardForIntro();
+        if (balls.Count == 0)
+            return;
+
+        int greenIndex = Mathf.Clamp(balls.Count / 2, 0, balls.Count - 1);
+        SetIntroLightGreen(greenIndex, true);
+    }
+
+    /// <summary>Hide story-cutscene lights until the round or Guided lesson starts.</summary>
+    public void HideStoryCutsceneBoard()
+    {
+        if (balls.Count == 0 || AnyBallMissing())
+            FindBalls();
+        PaintAll(LightKind.Red);
+        SetBallsVisible(false);
     }
 
     /// <summary>Cheap intro recolor without rediscovery / visibility churn.</summary>

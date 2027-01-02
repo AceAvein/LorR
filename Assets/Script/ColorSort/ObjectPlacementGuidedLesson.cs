@@ -22,6 +22,7 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
     GameObject talkCanvas;
     TMP_Text talkText;
     Coroutine lessonRoutine;
+    bool startRequested;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void AutoStart()
@@ -62,7 +63,7 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
         phaseRound = Object.FindAnyObjectByType<ObjectPlacementPhaseIRound>();
         ResolveRiveraAndTalk();
         SetTalkVisible(false);
-        ColorSortWalk.MovementLocked = false;
+        ColorSortWalk.MovementLocked = true;
         StartCoroutine(BootLesson());
     }
 
@@ -91,8 +92,12 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
         if (hud != null)
             hud.HideGameplay();
 
+        ColorSortWalk.MovementLocked = true;
+        yield return StoryCutsceneDirector.WaitUntilFinished();
         ColorSortWalk.MovementLocked = false;
-        yield return new WaitForSeconds(0.4f);
+        StoryCutsceneDirector.ShowObjectiveNow();
+        while (!startRequested && !IsRunning && !IsComplete)
+            yield return null;
         if (!IsRunning && !IsComplete)
             BeginLesson();
     }
@@ -101,7 +106,7 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
     {
         if (IsRunning)
             return;
-        BeginLesson();
+        startRequested = true;
     }
 
     void BeginLesson()
@@ -132,6 +137,10 @@ public class ObjectPlacementGuidedLesson : MonoBehaviour
             phaseRound.HideResultsScreen();
             phaseRound.BeginGuidedLessonShell();
         }
+
+        GameObject objective = GameObject.Find("ObjectiveScreen");
+        if (objective != null)
+            objective.SetActive(false);
 
         // Keep Dr. at scene pose.
         if (rivera != null)

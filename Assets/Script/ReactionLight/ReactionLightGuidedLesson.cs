@@ -19,6 +19,7 @@ public class ReactionLightGuidedLesson : MonoBehaviour
     GameObject talkCanvas;
     TMP_Text talkText;
     Coroutine lessonRoutine;
+    bool startRequested;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void AutoStart()
@@ -56,7 +57,7 @@ public class ReactionLightGuidedLesson : MonoBehaviour
         round = Object.FindAnyObjectByType<ReactionLightRound>();
         ResolveRiveraAndTalk();
         SetTalkVisible(false);
-        ReactionLightWalk.MovementLocked = false;
+        ReactionLightWalk.MovementLocked = true;
         StartCoroutine(BootLesson());
     }
 
@@ -78,17 +79,22 @@ public class ReactionLightGuidedLesson : MonoBehaviour
         // Press Here! starts hidden; only shown on gated Start step.
         round?.SetPressHereVisible(false);
 
-        yield return new WaitForSeconds(0.4f);
+        ReactionLightWalk.MovementLocked = true;
+        yield return StoryCutsceneDirector.WaitUntilFinished();
+        ReactionLightWalk.MovementLocked = false;
+        StoryCutsceneDirector.ShowObjectiveNow();
+        while (!startRequested && !IsRunning && !IsComplete)
+            yield return null;
         if (!IsRunning && !IsComplete)
             BeginLesson();
     }
 
-    /// <summary>Legacy entry from world Start before lesson began — now also used if boot was skipped.</summary>
+    /// <summary>Objective Start after the story cutscene begins the Guided lesson.</summary>
     public void BeginFromStartButton()
     {
         if (IsRunning)
             return;
-        BeginLesson();
+        startRequested = true;
     }
 
     void BeginLesson()

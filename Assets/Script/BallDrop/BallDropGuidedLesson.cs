@@ -21,6 +21,7 @@ public class BallDropGuidedLesson : MonoBehaviour
     GameObject talkCanvas;
     TMP_Text talkText;
     Coroutine lessonRoutine;
+    bool startRequested;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void AutoStart()
@@ -60,7 +61,7 @@ public class BallDropGuidedLesson : MonoBehaviour
         dropSystem = Object.FindAnyObjectByType<BallDropSystem>();
         ResolveRiveraAndTalk();
         SetTalkVisible(false);
-        BallDropWalk.MovementLocked = false;
+        BallDropWalk.MovementLocked = true;
         StartCoroutine(BootLesson());
     }
 
@@ -98,9 +99,15 @@ public class BallDropGuidedLesson : MonoBehaviour
 
         BallDropWalk walk = BallDropWalk.FindActive();
         if (walk != null)
-            walk.SetWalkLocked(false);
+            walk.SetWalkLocked(true);
 
-        yield return new WaitForSeconds(0.4f);
+        yield return StoryCutsceneDirector.WaitUntilFinished();
+        if (walk != null)
+            walk.SetWalkLocked(false);
+        BallDropWalk.MovementLocked = false;
+        StoryCutsceneDirector.ShowObjectiveNow();
+        while (!startRequested && !IsRunning && !IsComplete)
+            yield return null;
         if (!IsRunning && !IsComplete)
             BeginLesson();
     }
@@ -109,7 +116,7 @@ public class BallDropGuidedLesson : MonoBehaviour
     {
         if (IsRunning)
             return;
-        BeginLesson();
+        startRequested = true;
     }
 
     void BeginLesson()

@@ -32,6 +32,7 @@ public class PenTraceGuidedLesson : MonoBehaviour
     bool awaitingTrace;
     bool lastTraceSuccess;
     float lastTraceScore;
+    bool startRequested;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void AutoStart()
@@ -72,7 +73,7 @@ public class PenTraceGuidedLesson : MonoBehaviour
         countdown = Object.FindFirstObjectByType<Countdown>(FindObjectsInactive.Include);
         ResolveRiveraAndTalk();
         SetTalkVisible(false);
-        PenTraceWalk.MovementLocked = false;
+        PenTraceWalk.MovementLocked = true;
         BindTriggers();
         StartCoroutine(BootLesson());
     }
@@ -112,8 +113,12 @@ public class PenTraceGuidedLesson : MonoBehaviour
         if (hud != null)
             hud.HideGameplay();
 
+        PenTraceWalk.MovementLocked = true;
+        yield return StoryCutsceneDirector.WaitUntilFinished();
         PenTraceWalk.MovementLocked = false;
-        yield return new WaitForSeconds(0.4f);
+        StoryCutsceneDirector.ShowObjectiveNow();
+        while (!startRequested && !IsRunning && !IsComplete)
+            yield return null;
         if (!IsRunning && !IsComplete)
             BeginLesson();
     }
@@ -122,7 +127,7 @@ public class PenTraceGuidedLesson : MonoBehaviour
     {
         if (IsRunning)
             return;
-        BeginLesson();
+        startRequested = true;
     }
 
     void BeginLesson()

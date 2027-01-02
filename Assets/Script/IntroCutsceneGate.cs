@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Intro / cutscene input: pause is blocked so cinema cannot freeze stuck.
-/// Left controller X skips the remaining intro on all 4 unguided modules.
+/// Left controller X skips the opening cutscene (Guided: previous Simulation cinema; Unguided: story), then the remaining unguided intro.
 /// </summary>
 public class IntroCutsceneGate : MonoBehaviour
 {
@@ -43,7 +43,8 @@ public class IntroCutsceneGate : MonoBehaviour
 
     public static bool IsIntroPlaying()
     {
-        return ObjectPlacementIntroDirector.IsIntroPlaying()
+        return StoryCutsceneDirector.IsPlaying()
+            || ObjectPlacementIntroDirector.IsIntroPlaying()
             || PenTraceIntroDirector.IsIntroPlaying()
             || BallDropIntroDirector.IsIntroPlaying()
             || ReactionLightIntroDirector.IsIntroPlaying();
@@ -51,6 +52,8 @@ public class IntroCutsceneGate : MonoBehaviour
 
     public static bool TrySkipIntro()
     {
+        if (StoryCutsceneDirector.TrySkip())
+            return true;
         if (ObjectPlacementIntroDirector.TrySkipIntro())
             return true;
         if (PenTraceIntroDirector.TrySkipIntro())

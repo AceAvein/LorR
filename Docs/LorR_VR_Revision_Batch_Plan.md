@@ -7,26 +7,35 @@
 **Do not start coding a batch until the previous batch is accepted.**  
 Visual checklist + copy-paste Cursor prompts: `Docs/LorR_VR_Revision_Checklist.html`
 
-Status below is from a 2027-01-01 code/scene audit (no Play Mode). Re-check in headset before closing a batch.
+Status below is from a 2027-01-02 code/scene audit (no Play Mode). Re-check in headset before closing a batch.
 
 ---
 
-## Needs team decision before the matching batch
+## Team override (2027-01-02)
 
-These conflict with a bible, or the Revision List does not name the replacement value. Do not guess.
+If the Revision List conflicts with the Comprehensive bible, Flow + Dialogue, or storyboard, follow the **Revision List**. Still keep metrics, Trigger/Grip mapping, canon Dr. Alex lines, unlock gating, and fade-to-results. Do not invent a label or method the Revision List never named.
 
-| ID | Revision says | Bible / current build | Ask |
-|---|---|---|---|
-| D1 | III-07: remove fixed training days and rest days; 4 sessions may be consecutive or non-consecutive | Comprehensive: sessions on separate days; rest days between. Current: P-R-P-R calendar, Rest Day UI, hard block on 5th consecutive play day | Confirm revision wins for calendar/rest locks. Keep “4 Unguided sessions” and Phase III/IV “2 consecutive qualifying days”? |
-| D2 | III-02: require Guided only when a phase introduces new mechanics | Flow: Guided is optional and never unlocks. Guided is currently offered on every unlocked phase | Confirm: Guided stays optional, but Phase II+ skips Guided when mechanics did not change? Or Guided becomes required on first intro only? |
-| D3 | II-A-09 / II-C-09: remove Guided Practice Set. II-B-16 still mentions Practice Set. II-D-11: shorten Practice Set | Flow Guided flow includes Guided Practice. Current Guided lessons already skip timed Simulation practice | Confirm OP + Ball Drop Guided stay instructional-only. Pen Tracing Practice Set: keep a short retry practice, or treat as Guided line retry? Reaction Light “shorten”: Guided wait only, or Unguided set seconds too? |
-| D4 | II-D-11 shorten Practice Set | Bible Unguided Reaction Light sets: 30 / 45 / 60 / 90 s × 3 | Do **not** shorten Unguided bible durations unless the team overrides. |
-| D5 | II-A-04, II-B-04, II-C-04: remove hallway | Storyboard uses hallway / spawn room / walk-in | Confirm revision wins for layout. Reaction Light list does **not** say remove hallway. |
-| D6 | II-C-13: move Ball Drop away from the basketball ring | Storyboard / bible: half court facing the ring | Confirm the new court look: hide hoop only, or rebuild the space? |
-| D7 | III-06: rename “Today” | No replacement label given | Pick the new Calendar button label. |
-| D8 | Narrative cutscene after module select | Storyboard cutscenes are layout/flow cues, not full scripts. Do not invent canon dialogue | Confirm cutscene style per module, and whether Guided also plays the story cutscene. |
-| D9 | IV Admin Mode for authorized admins | Current: SuperAdmin profile, auto-created, no password | Confirm Admin entry method (hidden button, password, separate scene). |
-| D10 | III-07 consecutive or non-consecutive days | Current hard lock: one Unguided session per Manila day | Allow 2+ sessions on the **same** day, or still one session per day? |
+## Decisions
+
+Resolved from the Revision List + the override above:
+
+| ID | Decision |
+|---|---|
+| D1 | Follow III-07: remove fixed training days and rest days. Keep 4 sessions. Keep Phase III/IV “2 consecutive qualifying days” because the revision did not remove that rule. |
+| D2 | Follow III-02: require Guided only when a phase introduces new mechanics. Skip Guided when the next phase is the same mechanic, only faster. Guided still never unlocks. |
+| D3 | Follow the module lines: OP + Ball Drop Guided = instructional only, no Practice Set. Pen Tracing keeps Practice Set retry (II-B-16). Reaction Light shortens Guided Practice wait only. |
+| D4 | Keep Unguided Reaction Light 30 / 45 / 60 / 90 s × 3. The revision did not change those times. |
+| D5 | Remove hallway on OP, Pen Tracing, Ball Drop. Do not remove Reaction Light hallway. |
+| D8 | After selecting that module: story cutscene, then objective + Start. Guided and Unguided both play it. Use storyboard cutscene cues. Do not invent canon dialogue. |
+
+Still open, because the Revision List does not name the replacement:
+
+| ID | Batch | Ask |
+|---|---|---|
+| D6 | N | Ball Drop: hide the hoop only, or rebuild the space away from the ring? |
+| D7 | Q | What is the new Calendar **Today** label? |
+| D9 | S | Admin Mode entry: hidden button, password, or separate scene? |
+| D10 | Q | Allow 2+ sessions on the **same** day, or still one session per day? III-07 only says consecutive or non-consecutive **days**. |
 
 Copy-paste readings (already applied in the working list):
 
@@ -58,7 +67,9 @@ Implement once, then verify on Object Placement, Pen Tracing, Ball Drop, and Rea
 
 **Already close / keep:** Guided never unlocks. Results Exit already loads Menu. OP / Ball Drop / Reaction Light Guided already skip timed Simulation practice. Reaction Light 9999 HUD is already gone from live scenes. Several Unguided results panels already use short labels.
 
-**Still open (high impact):** How to Play is not a gate. Pause is disabled. No Skip. UI still says Player. Hallways still active. Cutscene is after Objective + walk, not right after Mode Select. OP misses return to the belt. Pen Trace Guided off-path does not reset the line or show a red side cue. Progress dashboard is a stub. Calendar is a separate menu. Rest-day / 5-day consecutive lock still exist. Admin Mode is not a real gated mode.
+**Still open (high impact):** How to Play is not a gate. Hallways still active. Pen Trace Guided off-path does not reset the line. Progress dashboard is a stub. Calendar is a separate menu. Rest-day / 5-day consecutive lock still exist. Admin Mode is not a real gated mode.
+
+**Done in build (re-checked 2027-01-02, scene/code audit):** Batch B wording. Pause + Skip + User labels. Splash/objective pose. Eye vignette. OP miss/bin/conveyor. Guided + Unguided results fill. Batch I story cutscene then objective/Start. Headset Play Mode still needed before closing those batches with the team.
 
 ---
 
@@ -116,7 +127,7 @@ I-12, II-B-15 red side cue, II-D-12 stronger correct/incorrect.
 
 Cutscene immediately after selecting **that** module → then objective + Start. Narrative, not a tutorial.
 
-Depends on **D8**.
+D8 is resolved: story cutscene after selecting that module, then objective + Start. Guided and Unguided both play it.
 
 **Check:** Mode Select → story cutscene → objective/Start → sim. No leftover “tutorial demo as the cutscene”. Guided vs Unguided both follow the agreed order.
 
@@ -124,13 +135,13 @@ Depends on **D8**.
 
 OP / Pen Tracing / Ball Drop hallway removal and spawn. NPC near user + in FOV. Reaction Light: NPC position/interaction only, unless the team also wants hallway removed there.
 
-Depends on **D5**. Storyboard walk-in is overridden only where the revision says so.
+D5 is resolved: remove hallway on OP, Pen Tracing, Ball Drop. Keep Reaction Light hallway.
 
 **Check:** Spawn in the training room. NPC visible and close enough to talk. Reaction Light NPC interaction fixed.
 
 ### Batch K — Shared Guided teaching (all four modules)
 
-One instruction at a time, advance only after the correct action, start when the user approaches / hand is near, highlight the object to use. OP and Ball Drop stay instructional-only if D3 confirms.
+One instruction at a time, advance only after the correct action, start when the user approaches / hand is near, highlight the object to use. OP and Ball Drop stay instructional-only. Pen Tracing keeps Practice Set retry.
 
 **Check:** Guided on all four modules. Wrong action does not skip ahead. Highlight appears on the current target.
 
@@ -144,7 +155,7 @@ II-A-13..17: consistent fruit/veg colors, quieter conveyor, unstuck unguided bel
 
 II-B-09, II-B-10, II-B-15, II-B-16: accuracy math, Guided path validation, off-path reset + NPC retry, Practice Set retry rule.
 
-Depends on **D3** for Practice Set meaning. Depends on Batch H for the red side cue.
+D3 is resolved: keep Pen Tracing Practice Set retry, plus II-B-15 line reset. Depends on Batch H for the red side cue.
 
 **Check:** Off-path Guided resets the current line. Accuracy numbers match the agreed formula. Failed practice/trace is repeated.
 
@@ -156,7 +167,7 @@ II-C-13..15. Depends on **D6**. Keep bible drop rules and Ball Drop Phase I Ungu
 
 ### Batch O — Reaction Light leftovers
 
-II-D-11, II-D-13, II-D-14. Depends on **D3 / D4**. 9999 already looks removed; confirm in Play Mode. Do not change bible Unguided set times unless overridden.
+II-D-11, II-D-13, II-D-14. D3 / D4 are resolved: shorten Guided Practice wait only. Keep Unguided 30 / 45 / 60 / 90 s. 9999 already looks removed; confirm in Play Mode.
 
 **Check:** No 9999. Instruction text is Reaction Light. Practice wait is shorter only where agreed.
 
@@ -168,13 +179,13 @@ II-A-18, II-B-17, II-C-16, II-D-15, III-08. Fill Guided results with the same me
 
 ### Batch Q — Progress dashboard and calendar
 
-III-03..07. Depends on **D1, D7, D10**. Snooze currently lives on Today’s schedule, not on the Calendar panel; remove that Snooze too if it is the client’s target.
+III-03..07. D1 is resolved. Still depends on **D7** and **D10**. Snooze currently lives on Today’s schedule, not on the Calendar panel; remove that Snooze too if it is the client’s target.
 
 **Check:** Progress is a dashboard. Calendar is inside it. No Snooze. Today renamed. Rest-day locks follow the agreed D1/D10 rule. Four sessions still required.
 
 ### Batch R — Phase locks and Guided-when-needed
 
-III-01, III-02. Depends on **D2**. Locked phases get a lock icon. Guided never unlocks.
+III-01, III-02. D2 is resolved: lock icons on locked phases; require Guided only when a phase introduces new mechanics. Guided never unlocks.
 
 **Check:** Phase II–IV locked until Unguided pass. Guided prompt follows the agreed new-mechanics rule.
 
