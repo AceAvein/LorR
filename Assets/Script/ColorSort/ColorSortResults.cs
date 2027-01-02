@@ -13,6 +13,9 @@ public class ColorSortResults : MonoBehaviour
 {
     public void Show(ColorSortReport report)
     {
+        bool guided = ObjectPlacementGuidedMode.IsActive ||
+                      ProgressionConfig.IsGuided(ProgressionSessionContext.SelectedMode);
+
         ProgressionSessionRecorder.Record(
             ProgressionConfig.ObjectPlacement,
             report.accuracy,
@@ -23,7 +26,7 @@ public class ColorSortResults : MonoBehaviour
                 { "correct", report.correct },
                 { "incorrect", report.incorrect },
                 { "phase", ObjectPlacementPhaseConfig.ActivePhase },
-                { "mode", ObjectPlacementGuidedMode.IsActive
+                { "mode", guided
                     ? ProgressionConfig.ModeGuided
                     : ProgressionConfig.ModeUnguided }
             });
@@ -32,20 +35,12 @@ public class ColorSortResults : MonoBehaviour
         if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !ObjectPlacementGuidedMode.IsActive)
             return;
 
-        // Guided: show scene-authored ResultsScreen as-is (Simulation + Exit). Do not rebuild / inject.
-        if (ObjectPlacementGuidedMode.IsActive)
-        {
-            gameObject.SetActive(true);
-            Transform guidedPanel = transform.Find("ResultsPanel");
-            if (guidedPanel != null)
-                guidedPanel.gameObject.SetActive(true);
-            return;
-        }
-
+        gameObject.SetActive(true);
         Transform panel = transform.Find("ResultsPanel");
         if (panel == null)
             panel = transform;
         panel.gameObject.SetActive(true);
+        ResultsPanelStyle.HidePlaceholderCopy(panel);
         ResultsPanelStyle.FitPanel(panel, "ColorSort/ResultsPanel");
         ResultsPanelStyle.ClearValues(panel);
 
@@ -53,5 +48,8 @@ public class ColorSortResults : MonoBehaviour
         ResultsPanelStyle.AddValue(panel, "Value_CompletionTime", 1).text = report.completionTime + "s";
         ResultsPanelStyle.AddValue(panel, "Value_Correct", 2).text = report.correct.ToString();
         ResultsPanelStyle.AddValue(panel, "Value_Incorrect", 3).text = report.incorrect.ToString();
+
+        if (guided)
+            ResultsPanelStyle.AppendGuidanceSummary(transform);
     }
 }

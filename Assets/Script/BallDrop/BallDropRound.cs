@@ -547,6 +547,7 @@ public class BallDropRound : MonoBehaviour
             // Guided: sound only — no Caught / Great on screen.
             BallDropSounds.PlayCatch();
             SideFeedbackIndicator.ShowCorrect();
+            records.Add(MakeRecord(ball, true, reaction));
             return;
         }
 
@@ -579,6 +580,7 @@ public class BallDropRound : MonoBehaviour
             BallDropSounds.PlayMiss();
             SideFeedbackIndicator.ShowWrong();
             ShowFeedback(false);
+            records.Add(MakeRecord(ball, false, 0f));
             Destroy(ball.gameObject);
             RefreshHud();
             return;

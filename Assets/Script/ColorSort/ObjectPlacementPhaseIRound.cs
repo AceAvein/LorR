@@ -645,6 +645,7 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         guidedAwaitingBoxDelivery = true;
         boxesDelivered = 0;
         boxDeliveryPhase = true;
+        ScoreUnresolvedAssignedAsMisses();
         ClearUnresolvedLive();
         spawnQueue.Clear();
         RebuildActiveSortBoxes();
@@ -853,6 +854,7 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         guidedGestureHeldFor = 0f;
         ClearTutorialNotes();
         SetPressHereVisible(false);
+        ScoreUnresolvedAssignedAsMisses();
         ClearUnresolvedLive();
         spawnQueue.Clear();
         running = false;
@@ -875,9 +877,9 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
             results = resultsScreen.AddComponent<ColorSortResults>();
 
         ColorSortReport report = new ColorSortReport();
-        report.accuracy = placedTotal > 0 ? (100f * placedCorrect / placedTotal) : 100f;
+        report.accuracy = placedTotal > 0 ? (100f * placedCorrect / placedTotal) : 0f;
         report.completionTime = Mathf.Max(0, Mathf.RoundToInt(Time.time - roundStartedAt));
-        report.correct = Mathf.Max(placedCorrect, setCorrect);
+        report.correct = placedCorrect;
         report.incorrect = Mathf.Max(0, placedTotal - placedCorrect);
         results.Show(report);
     }
@@ -887,6 +889,7 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         if (!guidedLessonShell)
             BeginGuidedLessonShell();
 
+        ScoreUnresolvedAssignedAsMisses();
         ClearUnresolvedLive();
         beltQueue.Clear();
         spawnQueue.Clear();
@@ -1536,6 +1539,10 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         if (!setOpen || guidedLessonShell)
             return;
 
+        // Bible: accuracy uses total assigned objects. Time-up leftovers and unspawned items are misses.
+        ScoreUnresolvedAssignedAsMisses();
+        ClearUnresolvedLive();
+        spawnQueue.Clear();
         setOpen = false;
 
         if (setCorrect >= Mathf.CeilToInt(settings.itemsPerSet * 0.8f))
@@ -1643,7 +1650,9 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         setOpen = false;
         boxDeliveryPhase = false;
         SetSortBoxesGrabEnabled(false);
+        ScoreUnresolvedAssignedAsMisses();
         ClearUnresolvedLive();
+        spawnQueue.Clear();
         if (conveyor != null)
             conveyor.StopConveyors();
         station.SetScreenText("DONE");
@@ -1671,6 +1680,29 @@ public class ObjectPlacementPhaseIRound : MonoBehaviour
         report.correct = placedCorrect;
         report.incorrect = Mathf.Max(0, placedTotal - placedCorrect);
         results.Show(report);
+    }
+
+    /// <summary>
+    /// Count unpicked, falling, and unspawned assigned items as misses.
+    /// Bible: (correct / total valid attempts) × 100, assigned objects included.
+    /// </summary>
+    void ScoreUnresolvedAssignedAsMisses()
+    {
+        int misses = 0;
+        for (int i = 0; i < live.Count; i++)
+        {
+            ObjectPlacementGroceryItem item = live[i];
+            if (item == null || item.Resolved)
+                continue;
+            misses++;
+        }
+
+        misses += spawnQueue.Count;
+        if (misses <= 0)
+            return;
+
+        placedTotal += misses;
+        setWrong += misses;
     }
 
     void ClearUnresolvedLive()

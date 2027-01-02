@@ -478,15 +478,15 @@
       {
         id: "P",
         title: "Results computation, all modules",
-        status: "TODO",
+        status: "DONE",
         blocked: [],
         goal: "Guided at Unguided results may tunay na numbers. Same metrics. Unlock still Unguided-only.",
         items: [
-          ["II-A-18", "PARTIAL", "Object Placement Guided + Unguided results. Guided panel skips metric fill. Misses not in placedTotal."],
-          ["II-B-17", "PARTIAL", "Pen Tracing Guided + Unguided results. Guided skips metric fill."],
-          ["II-C-16", "PARTIAL", "Ball Drop Guided + Unguided results. Guided skips metric fill."],
-          ["II-D-15", "PARTIAL", "Reaction Light Guided + Unguided results. Guided skips metric fill."],
-          ["III-08", "PARTIAL", "Proper Guided and Unguided result computations across the system."]
+          ["II-A-18", "DONE", "Object Placement Guided and Unguided fill Accuracy, Completion time, Correct, Incorrect. Misses, leftovers, and unspawned assigned items count in the total."],
+          ["II-B-17", "DONE", "Pen Tracing Guided and Unguided fill average/max deviation, lines finished with closeness accuracy %, and time."],
+          ["II-C-16", "DONE", "Ball Drop Guided and Unguided fill Catch rate, Caught, Missed, and Average time from recorded drops."],
+          ["II-D-15", "DONE", "Reaction Light Guided and Unguided fill Average time (tap RT), Accuracy, Correct, Incorrect, Missed."],
+          ["III-08", "DONE", "Same bible metrics on Guided and Unguided for all 4 modules. Guidance Summary stays on Guided. Guided saves and never unlocks."]
         ],
         check: ["Guided and Unguided panels show real numbers.", "OP misses included.", "Pen Trace accuracy shown correctly.", "Guidance Summary present on Guided."],
         prompt: "Fix ONLY Batch P of Docs/LorR_VR_Revision_Checklist.html.\nDo not start Batch Q or any other letter.\nFollow Docs/LorR_VR_Revision_List.md results items and Comprehensive bible formulas.\nFill Guided and Unguided results with real metrics on all 4 modules.\nKeep Guidance Summary. Guided never unlocks.\nWhen done, list what changed and what I should check."

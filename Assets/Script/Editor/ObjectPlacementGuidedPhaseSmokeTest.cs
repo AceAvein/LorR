@@ -148,8 +148,8 @@ public static class ObjectPlacementGuidedPhaseSmokeTest
 
             string results = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "Script",
                 "ColorSort", "ColorSortResults.cs")));
-            Check(log, ref fails, results.Contains("as-is") || results.Contains("Do not rebuild"),
-                "ColorSortResults Guided hierarchy-only");
+            Check(log, ref fails, results.Contains("Value_Accuracy") && results.Contains("AppendGuidanceSummary"),
+                "ColorSortResults Guided fills metrics and keeps Guidance Summary");
 
             string conveyor = File.ReadAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "Script",
                 "ColorSort", "ObjectPlacementConveyorController.cs")));

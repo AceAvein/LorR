@@ -58,6 +58,7 @@ public class PatternManager : MonoBehaviour
     readonly List<float> starDistances = new List<float>();
     int nextRecipe = -1;
     bool guidedLessonShell;
+    float guidedStartedAt;
     static Mesh starMesh;
     static Material starMaterial;
 
@@ -122,6 +123,7 @@ public class PatternManager : MonoBehaviour
     public void BeginGuidedLessonShell()
     {
         guidedLessonShell = true;
+        guidedStartedAt = Time.time;
         for (int i = 0; i < patterns.Length; i++)
         {
             if (patterns[i] != null)
@@ -205,9 +207,13 @@ public class PatternManager : MonoBehaviour
         if (results == null)
             results = screen.AddComponent<ResultsScreen>();
 
+        if (pathManager != null)
+            pathManager.CommitCurrentPattern();
+
+        float timeUsed = guidedStartedAt > 0f ? Time.time - guidedStartedAt : 0f;
         RoundReport report = new RoundReport();
         if (pathManager != null)
-            report = pathManager.BuildReport(0f, 0f, true);
+            report = pathManager.BuildReport(timeUsed, 0f, true);
         results.Show(report);
     }
 
@@ -1194,6 +1200,34 @@ public class PatternManager : MonoBehaviour
     public int PatternTotal()
     {
         return easyCount + moderateCount + hardCount;
+    }
+
+    public int GuidedTraceTotal()
+    {
+        int total = 0;
+        PenTraceGuidedBeat[] beats = PenTraceGuidedBeats.ForPhase(PenTracePhaseConfig.ActivePhase);
+        for (int i = 0; i < beats.Length; i++)
+        {
+            if (beats[i].kind == PenTraceGuidedBeatKind.PlayerTrace)
+                total++;
+        }
+
+        return Mathf.Max(1, total);
+    }
+
+    public float GuidedMinScore()
+    {
+        float minScore = 100f;
+        PenTraceGuidedBeat[] beats = PenTraceGuidedBeats.ForPhase(PenTracePhaseConfig.ActivePhase);
+        for (int i = 0; i < beats.Length; i++)
+        {
+            if (beats[i].kind == PenTraceGuidedBeatKind.PlayerTrace &&
+                beats[i].minScore > 0f &&
+                beats[i].minScore < minScore)
+                minScore = beats[i].minScore;
+        }
+
+        return minScore < 100f ? minScore : 70f;
     }
 
     public int StarsCollected()

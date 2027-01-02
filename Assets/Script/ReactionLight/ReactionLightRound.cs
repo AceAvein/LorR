@@ -83,6 +83,9 @@ public class ReactionLightRound : MonoBehaviour
     string inputFlash;
     float inputFlashUntil;
     int flashMisses;
+    float flashStartedAt;
+    float hitReactionSum;
+    int hitReactionCount;
 
     bool guidedLessonShell;
     bool guidedAwaitingTutorial;
@@ -315,6 +318,9 @@ public class ReactionLightRound : MonoBehaviour
         greenHits = 0;
         redHits = 0;
         flashMisses = 0;
+        hitReactionSum = 0f;
+        hitReactionCount = 0;
+        flashStartedAt = 0f;
         timeRemaining = 0f;
         setOpen = true;
         flashOpen = false;
@@ -364,6 +370,7 @@ public class ReactionLightRound : MonoBehaviour
         liveTargets.Add(ball);
         PaintPhase4Distractor(ball);
         flashOpen = true;
+        flashStartedAt = Time.time;
         flashEndsAt = float.PositiveInfinity;
         guidedAwaitingTutorial = true;
         guidedLastTutorialSuccess = false;
@@ -750,6 +757,9 @@ public class ReactionLightRound : MonoBehaviour
 
         greenHits = 0;
         redHits = 0;
+        hitReactionSum = 0f;
+        hitReactionCount = 0;
+        flashStartedAt = 0f;
         setsCleared = 0;
         setIndex = 0;
         announcedTier = -1;
@@ -851,6 +861,7 @@ public class ReactionLightRound : MonoBehaviour
         liveTargets.Add(ball);
         PaintPhase4Distractor(ball);
         flashOpen = true;
+        flashStartedAt = Time.time;
         flashEndsAt = Time.time + phaseSettings.flashIntervalSec;
         inputFlash = ReactionLightPhaseConfig.InputHint(need);
         inputFlashUntil = Time.time + Mathf.Min(0.9f, phaseSettings.flashIntervalSec * 0.6f);
@@ -871,6 +882,7 @@ public class ReactionLightRound : MonoBehaviour
             guidedLastWasDistraction = false;
             ShowWord("Oops");
             BallDropSounds.PlayMiss();
+            flashMisses++;
             ClearTutorialNotes();
             ClearLiveTargets();
             PaintAll(LightKind.Red);
@@ -1040,32 +1052,34 @@ public class ReactionLightRound : MonoBehaviour
 
     ReactionLightReport BuildReport()
     {
-        float reactionSum = 0f;
-        int reactionCount = 0;
         int missed = 0;
 
         for (int i = 0; i < records.Count; i++)
         {
-            SetRecord record = records[i];
-            if (!record.cleared)
-            {
+            if (!records[i].cleared)
                 missed++;
-                continue;
-            }
-
-            reactionSum += record.reaction;
-            reactionCount++;
         }
 
         int missedTotal = missed + flashMisses;
         int attempts = greenHits + redHits + missedTotal;
         ReactionLightReport report = new ReactionLightReport();
-        report.averageReactionMs = reactionCount == 0 ? 0f : (reactionSum / reactionCount) * 1000f;
+        // Bible: average reaction time of successful taps, not set duration.
+        report.averageReactionMs = hitReactionCount == 0 ? 0f : (hitReactionSum / hitReactionCount) * 1000f;
         report.accuracy = attempts == 0 ? 0f : greenHits * 100f / attempts;
         report.correct = greenHits;
         report.incorrect = redHits;
         report.missed = missedTotal;
         return report;
+    }
+
+    void NoteCorrectHit()
+    {
+        greenHits++;
+        if (flashStartedAt > 0f)
+        {
+            hitReactionSum += Mathf.Max(0f, Time.time - flashStartedAt);
+            hitReactionCount++;
+        }
     }
 
     string LastSetText()
@@ -1117,6 +1131,7 @@ public class ReactionLightRound : MonoBehaviour
                 guidedLastWasDistraction = true;
                 ShowWord("Wrong");
                 BallDropSounds.PlayMiss();
+                redHits++;
                 flashOpen = false;
                 ClearLiveTargets();
                 PaintAll(LightKind.Red);
@@ -1148,6 +1163,7 @@ public class ReactionLightRound : MonoBehaviour
                     guidedLastWasMiss = false;
                     ShowWord("Wrong");
                     BallDropSounds.PlayMiss();
+                    redHits++;
                     flashOpen = false;
                     ClearLiveTargets();
                     PaintAll(LightKind.Red);
@@ -1177,6 +1193,7 @@ public class ReactionLightRound : MonoBehaviour
                 guidedLastWasMiss = false;
                 ShowWord("Great");
                 BallDropSounds.PlayCatch();
+                NoteCorrectHit();
                 flashOpen = false;
                 flashEndsAt = float.PositiveInfinity;
                 ClearLiveTargets();
@@ -1186,7 +1203,7 @@ public class ReactionLightRound : MonoBehaviour
                 return;
             }
 
-            greenHits++;
+            NoteCorrectHit();
             ShowWord("Great");
             BallDropSounds.PlayCatch();
             flashOpen = false;
@@ -1209,6 +1226,7 @@ public class ReactionLightRound : MonoBehaviour
             guidedLastWasDistraction = false;
             ShowWord("Wrong");
             BallDropSounds.PlayMiss();
+            flashMisses++;
             flashOpen = false;
             ClearLiveTargets();
             PaintAll(LightKind.Red);

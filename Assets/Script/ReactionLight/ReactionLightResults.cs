@@ -21,6 +21,9 @@ public class ReactionLightResults : MonoBehaviour
 {
     public void Show(ReactionLightReport report)
     {
+        bool guided = ReactionLightGuidedMode.IsActive ||
+                      ProgressionConfig.IsGuided(ProgressionSessionContext.SelectedMode);
+
         ProgressionSessionRecorder.Record(
             ProgressionConfig.ReactionLight,
             report.accuracy,
@@ -34,7 +37,7 @@ public class ReactionLightResults : MonoBehaviour
                 { "phase", ReactionLightRound.Instance != null
                     ? ReactionLightRound.Instance.ActivePhase
                     : ReactionLightPhaseConfig.ActivePhase },
-                { "mode", ReactionLightGuidedMode.IsActive
+                { "mode", guided
                     ? ProgressionConfig.ModeGuided
                     : ProgressionConfig.ModeUnguided }
             });
@@ -43,20 +46,12 @@ public class ReactionLightResults : MonoBehaviour
         if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !ReactionLightGuidedMode.IsActive)
             return;
 
-        // Guided: show scene-authored ResultsScreen as-is (Simulation + Exit). Do not inject UI.
-        if (ReactionLightGuidedMode.IsActive)
-        {
-            gameObject.SetActive(true);
-            Transform panel = transform.Find("ResultsPanel");
-            if (panel != null)
-                panel.gameObject.SetActive(true);
-            return;
-        }
-
+        gameObject.SetActive(true);
         Transform resultsPanel = transform.Find("ResultsPanel");
         if (resultsPanel == null)
             resultsPanel = CreatePanel();
         resultsPanel.gameObject.SetActive(true);
+        ResultsPanelStyle.HidePlaceholderCopy(resultsPanel);
         ResultsPanelStyle.FitPanel(resultsPanel, "ReactionLight/ResultsPanel");
         ResultsPanelStyle.ClearValues(resultsPanel);
 
@@ -67,6 +62,9 @@ public class ReactionLightResults : MonoBehaviour
         ResultsPanelStyle.AddValue(resultsPanel, "Value_Correct", 2).text = report.correct.ToString();
         ResultsPanelStyle.AddValue(resultsPanel, "Value_Incorrect", 3).text = report.incorrect.ToString();
         ResultsPanelStyle.AddValue(resultsPanel, "Value_Missed", 4).text = report.missed.ToString();
+
+        if (guided)
+            ResultsPanelStyle.AppendGuidanceSummary(transform);
     }
 
     Transform CreatePanel()

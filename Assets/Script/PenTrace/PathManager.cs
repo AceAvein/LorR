@@ -308,6 +308,22 @@ public class PathManager : MonoBehaviour
         maxDeviationMm = maxError * 1000f;
     }
 
+    /// <summary>Record the current Guided (or leftover) trace so results can show real closeness.</summary>
+    public void CommitCurrentPattern()
+    {
+        if (patternScored)
+            return;
+        if (ink.Count == 0 && progress <= 0.01f)
+            return;
+
+        if (tracePath != null)
+            RebuildPath();
+
+        float length = progress > 0.01f ? progress : totalLength;
+        SamplePath(length, out float patternScore, out float avgMm, out float maxMm);
+        RecordFinished(patternScore, avgMm, maxMm);
+    }
+
     float Closeness(Vector3 guidePoint)
     {
         float error = DistanceToInk(OnBoard(guidePoint));
@@ -492,13 +508,29 @@ public class PathManager : MonoBehaviour
         }
 
         int patternTotal = patternManager != null ? patternManager.PatternTotal() : 30;
-        if (patternTotal <= 0)
+        if (PenTraceGuidedMode.IsActive && patternManager != null)
+            patternTotal = Mathf.Max(1, patternManager.GuidedTraceTotal());
+        else if (patternTotal <= 0)
             patternTotal = 30;
 
+        int completed = finished.Count;
+        if (PenTraceGuidedMode.IsActive)
+        {
+            completed = 0;
+            float minScore = patternManager != null ? patternManager.GuidedMinScore() : 70f;
+            for (int i = 0; i < finished.Count; i++)
+            {
+                if (finished[i].accuracy >= minScore)
+                    completed++;
+            }
+            completed = Mathf.Min(completed, patternTotal);
+        }
+
         RoundReport report = new RoundReport();
+        report.accuracy = GetAccuracy();
         report.avgDeviationMm = sampleCount == 0 ? 0f : avgSum / sampleCount;
         report.maxDeviationMm = maxMm;
-        report.patternsCompleted = finished.Count;
+        report.patternsCompleted = completed;
         report.patternTotal = patternTotal;
         report.timeUsed = Mathf.Max(0, Mathf.RoundToInt(timeUsed));
         return report;

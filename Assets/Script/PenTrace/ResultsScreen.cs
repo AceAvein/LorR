@@ -15,6 +15,7 @@ public struct FinishedPattern
 
 public struct RoundReport
 {
+    public float accuracy;
     public float avgDeviationMm;
     public float maxDeviationMm;
     public int patternsCompleted;
@@ -41,8 +42,7 @@ public class ResultsScreen : MonoBehaviour
             return;
         }
 
-        if (!PenTraceGuidedMode.IsActive)
-            EnsureVisuals();
+        EnsureVisuals();
         gameObject.SetActive(false);
     }
 
@@ -51,79 +51,56 @@ public class ResultsScreen : MonoBehaviour
         if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !PenTraceGuidedMode.IsActive)
             return;
 
-        // Guided: show scene-authored ResultsScreen as-is (Simulation + Exit). Do not rebuild / inject.
-        if (PenTraceGuidedMode.IsActive)
-        {
-            gameObject.SetActive(true);
-            Transform panel = transform.Find("ResultsPanel");
-            if (panel != null)
-                panel.gameObject.SetActive(true);
-
-            float completionPct = report.patternTotal <= 0
-                ? 100f
-                : (100f * report.patternsCompleted / Mathf.Max(1, report.patternTotal));
-            try
-            {
-                ProgressionSessionRecorder.Record(
-                    ProgressionConfig.PenTrace,
-                    completionPct,
-                    new System.Collections.Generic.Dictionary<string, object>
-                    {
-                        { "avgDeviationMm", report.avgDeviationMm },
-                        { "maxDeviationMm", report.maxDeviationMm },
-                        { "patternsCompleted", report.patternsCompleted },
-                        { "patternTotal", report.patternTotal },
-                        { "timeUsed", report.timeUsed },
-                        { "completionPct", completionPct },
-                        { "phase", PenTracePhaseConfig.ActivePhase },
-                        { "mode", ProgressionConfig.ModeGuided }
-                    });
-            }
-            catch (System.Exception ex)
-            {
-                Debug.LogWarning("ResultsScreen: progression record failed: " + ex.Message);
-            }
-
-            return;
-        }
+        bool guided = PenTraceGuidedMode.IsActive ||
+                      ProgressionConfig.IsGuided(ProgressionSessionContext.SelectedMode);
 
         gameObject.SetActive(true);
         EnsureVisuals();
+
+        if (valueRoot != null)
+            ResultsPanelStyle.HidePlaceholderCopy(valueRoot);
 
         if (avgDeviation != null)
             avgDeviation.text = report.avgDeviationMm.ToString("0.0") + " mm";
         if (maxDeviation != null)
             maxDeviation.text = report.maxDeviationMm.ToString("0.0") + " mm";
         if (pathCompletion != null)
-            pathCompletion.text = report.patternsCompleted + " / " + report.patternTotal;
+            pathCompletion.text = report.patternsCompleted + " / " + report.patternTotal +
+                                  "  " + report.accuracy.ToString("0") + "%";
         if (timeUsed != null)
             timeUsed.text = report.timeUsed + "s";
 
-        float unguidedPct = report.patternTotal <= 0
+        float completionPct = report.patternTotal <= 0
             ? 0f
-            : (100f * report.patternsCompleted / report.patternTotal);
+            : (100f * report.patternsCompleted / Mathf.Max(1, report.patternTotal));
 
         try
         {
             ProgressionSessionRecorder.Record(
                 ProgressionConfig.PenTrace,
-                unguidedPct,
+                report.accuracy,
                 new System.Collections.Generic.Dictionary<string, object>
                 {
+                    { "accuracy", report.accuracy },
                     { "avgDeviationMm", report.avgDeviationMm },
                     { "maxDeviationMm", report.maxDeviationMm },
                     { "patternsCompleted", report.patternsCompleted },
                     { "patternTotal", report.patternTotal },
                     { "timeUsed", report.timeUsed },
-                    { "completionPct", unguidedPct },
+                    { "completionPct", completionPct },
                     { "phase", PenTracePhaseConfig.ActivePhase },
-                    { "mode", ProgressionConfig.ModeUnguided }
+                    { "mode", guided
+                        ? ProgressionConfig.ModeGuided
+                        : ProgressionConfig.ModeUnguided }
                 });
         }
         catch (System.Exception ex)
         {
             Debug.LogWarning("ResultsScreen: progression record failed: " + ex.Message);
         }
+
+        if (guided)
+            ResultsPanelStyle.AppendGuidanceSummary(transform);
     }
 
     void EnsureVisuals()

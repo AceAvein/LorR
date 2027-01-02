@@ -5,6 +5,9 @@ public class BallDropResults : MonoBehaviour
 {
     public void Show(BallDropReport report)
     {
+        bool guided = BallDropGuidedMode.IsActive ||
+                      ProgressionConfig.IsGuided(ProgressionSessionContext.SelectedMode);
+
         ProgressionSessionRecorder.Record(
             ProgressionConfig.BallDrop,
             report.interceptionRate,
@@ -15,7 +18,7 @@ public class BallDropResults : MonoBehaviour
                 { "fail", report.fail },
                 { "averageReaction", report.averageReaction },
                 { "phase", BallDropRound.Instance != null ? BallDropRound.Instance.ActivePhase : BallDropPhaseConfig.ActivePhase },
-                { "mode", BallDropGuidedMode.IsActive
+                { "mode", guided
                     ? ProgressionConfig.ModeGuided
                     : ProgressionConfig.ModeUnguided }
             });
@@ -24,20 +27,12 @@ public class BallDropResults : MonoBehaviour
         if (ModuleScenes.IsGuided(SceneManager.GetActiveScene().name) && !BallDropGuidedMode.IsActive)
             return;
 
-        // Guided: show scene-authored ResultsScreen as-is (Simulation + Exit). Do not rebuild / inject.
-        if (BallDropGuidedMode.IsActive)
-        {
-            gameObject.SetActive(true);
-            Transform panel = transform.Find("ResultsPanel");
-            if (panel != null)
-                panel.gameObject.SetActive(true);
-            return;
-        }
-
+        gameObject.SetActive(true);
         Transform resultsPanel = transform.Find("ResultsPanel");
         if (resultsPanel == null)
             resultsPanel = CreatePanel();
         resultsPanel.gameObject.SetActive(true);
+        ResultsPanelStyle.HidePlaceholderCopy(resultsPanel);
         ResultsPanelStyle.FitPanel(resultsPanel, "BallDrop/ResultsPanel");
         ResultsPanelStyle.ClearValues(resultsPanel);
 
@@ -47,6 +42,9 @@ public class BallDropResults : MonoBehaviour
         ResultsPanelStyle.AddValue(resultsPanel, "Value_Fail", 2).text = report.fail.ToString();
         ResultsPanelStyle.AddValue(resultsPanel, "Value_AvgReaction", 3).text =
             report.averageReaction.ToString("0.0") + "s";
+
+        if (guided)
+            ResultsPanelStyle.AppendGuidanceSummary(transform);
     }
 
     Transform CreatePanel()

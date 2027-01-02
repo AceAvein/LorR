@@ -421,6 +421,8 @@ public class PenTraceGuidedLesson : MonoBehaviour
         awaitingTrace = false;
         lastTraceScore = pathManager != null ? pathManager.ScoreCurrentPattern() : 0f;
         lastTraceSuccess = true;
+        if (pathManager != null)
+            pathManager.CommitCurrentPattern();
 
         // Guided: sound only — no on-screen rating / Great.
         PenSounds.PlayRating(lastTraceScore);

@@ -102,4 +102,65 @@ public static class ResultsPanelStyle
                 Object.Destroy(child.gameObject);
         }
     }
+
+    /// <summary>Hide Guided placeholder copy so bible metric rows can show.</summary>
+    public static void HidePlaceholderCopy(Transform panel)
+    {
+        if (panel == null)
+            return;
+
+        TMP_Text[] texts = panel.GetComponentsInChildren<TMP_Text>(true);
+        for (int i = 0; i < texts.Length; i++)
+        {
+            TMP_Text text = texts[i];
+            if (text == null)
+                continue;
+            if (text.GetComponentInParent<UnityEngine.UI.Button>() != null)
+                continue;
+            if (text.gameObject.name.StartsWith("Value_"))
+                continue;
+
+            string copy = text.text ?? string.Empty;
+            if (copy.IndexOf("Great job", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                copy.IndexOf("finished the guided", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                text.gameObject.SetActive(false);
+        }
+    }
+
+    /// <summary>
+    /// Flow + Dialogue Guidance Summary: NPC corrections + retries.
+    /// Kept separate from accuracy scoring. Guided still never unlocks.
+    /// </summary>
+    public static void AppendGuidanceSummary(Transform host)
+    {
+        if (host == null)
+            return;
+
+        Transform existing = host.Find("Value_GuidanceSummary");
+        if (existing != null)
+            Object.Destroy(existing.gameObject);
+
+        string summary = GuidedFlowAssist.WithFinalLine(GuidedFlowAssist.GuidanceSummaryText());
+
+        GameObject go = new GameObject("Value_GuidanceSummary");
+        go.transform.SetParent(host, false);
+        RectTransform rect = go.AddComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0.08f, 0.00f);
+        rect.anchorMax = new Vector2(0.92f, 0.16f);
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+        rect.anchoredPosition = new Vector2(0f, -26f);
+
+        TextMeshProUGUI text = go.AddComponent<TextMeshProUGUI>();
+        text.font = TMP_Settings.defaultFontAsset;
+        if (text.font == null)
+            text.font = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
+        text.fontSize = 2.2f;
+        text.fontStyle = FontStyles.Bold;
+        text.alignment = TextAlignmentOptions.Center;
+        text.color = new Color(0.1f, 0.25f, 0.35f, 1f);
+        text.enableWordWrapping = true;
+        text.raycastTarget = false;
+        text.text = summary;
+    }
 }
